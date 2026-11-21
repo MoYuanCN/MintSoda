@@ -82,7 +82,6 @@ import {testNotification} from "@/js/http.js";
 const {t} = useI18n()
 let notificationConfig = ref({
   "comment": t("nocomment"),
-  "notificationTemplate": "${text}",
   "notificationType": "TELEGRAM",
   "telegramBotToken": "",
   "telegramChatId": "",

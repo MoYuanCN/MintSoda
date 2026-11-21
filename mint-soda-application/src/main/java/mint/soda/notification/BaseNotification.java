@@ -58,9 +58,9 @@ public interface BaseNotification {
     default String replaceNotificationTemplate(Ani ani, NotificationConfig notificationConfig, String text, NotificationStatusEnum notificationStatusEnum) {
         String notificationTemplate = Optional.ofNullable(getSelectedTemplate(notificationConfig))
                 .filter(template -> !"JSON".equalsIgnoreCase(template.getType()))
-                .map(template -> StrUtil.blankToDefault(template.getContent(), template.getTelegramTemplate()))
+                .map(NotificationTemplate::getContent)
                 .filter(StrUtil::isNotBlank)
-                .orElse(notificationConfig.getNotificationTemplate());
+                .orElse(NotificationTemplate.DEFAULT_TEXT_CONTENT);
 
         String comment = Opt.ofNullable(notificationConfig)
                 .map(NotificationConfig::getComment)

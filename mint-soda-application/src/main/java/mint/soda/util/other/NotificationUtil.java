@@ -35,14 +35,12 @@ public class NotificationUtil {
     private static final Map<Class<? extends BaseNotification>, BaseNotification> INSTANCES =
             new ConcurrentHashMap<>();
 
-    // WEB_HOOK 仅用于读取旧配置，发送时复用自定义请求。
     public final static Map<NotificationTypeEnum, Class<? extends BaseNotification>>
             NOTIFICATION_MAP =
             Map.of(
                     NotificationTypeEnum.EMBY_REFRESH, EmbyRefreshNotification.class,
                     NotificationTypeEnum.TELEGRAM, TelegramNotification.class,
                     NotificationTypeEnum.CUSTOM_REQUEST, CustomRequestNotification.class,
-                    NotificationTypeEnum.WEB_HOOK, CustomRequestNotification.class,
                     NotificationTypeEnum.PLUGIN, PluginNotification.class
             );
 
@@ -55,7 +53,7 @@ public class NotificationUtil {
      * @param notificationStatusEnum 通知状态
      */
     public static void send(Config config, Ani ani, String text, NotificationStatusEnum notificationStatusEnum) {
-        // 旧配置或导入的订阅可能缺少该字段，缺省按开启处理，避免下载流程在通知阶段中断。
+        // 导入的订阅可能缺少该字段，缺省按开启处理，避免下载流程在通知阶段中断。
         Boolean isMessage = ObjectUtil.defaultIfNull(ani.getMessage(), true);
 
         if (!isMessage) {

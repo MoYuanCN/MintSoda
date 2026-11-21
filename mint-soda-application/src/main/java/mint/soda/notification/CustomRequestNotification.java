@@ -67,10 +67,7 @@ public class CustomRequestNotification implements BaseNotification {
         }
 
         String bodyTemplate = templateBody
-                ? StrUtil.blankToDefault(selectedTemplate.getContent(),
-                "JSON".equalsIgnoreCase(selectedTemplate.getType())
-                        ? selectedTemplate.getCustomRequestBody()
-                        : selectedTemplate.getTelegramTemplate())
+                ? StrUtil.nullToEmpty(selectedTemplate.getContent())
                 : config.getWebHookBody();
         String body = StrUtil.isBlank(bodyTemplate) ? "" : jsonTemplate
                 ? renderJsonBody(bodyTemplate, ani, text, status)

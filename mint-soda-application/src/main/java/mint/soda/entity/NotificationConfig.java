@@ -33,12 +33,6 @@ public class NotificationConfig implements Serializable {
     @Schema(description = "备注")
     private String comment;
 
-    /**
-     * 通知模版
-     */
-    @Schema(description = "通知模版")
-    private String notificationTemplate;
-
     /** Selected shared notification template ID. Empty means use the per-channel template fields. */
     private String notificationTemplateId;
 
@@ -113,7 +107,7 @@ public class NotificationConfig implements Serializable {
     @Schema(description = "WebHook Body")
     private String webHookBody;
 
-    /** 自定义请求的 Content-Type；旧 webhook 配置默认按 application/json 处理。 */
+    /** 自定义请求的 Content-Type，默认 application/json。 */
     @Schema(description = "自定义请求 Content-Type")
     private String webHookContentType;
 
@@ -157,7 +151,7 @@ public class NotificationConfig implements Serializable {
     private Long sort;
 
     /**
-     * 创建默认通知配置，同时用于补齐旧配置中缺失的字段。
+     * 创建默认通知配置，同时用于补齐缺失的字段。
      *
      * @return 默认通知配置
      */
@@ -169,7 +163,6 @@ public class NotificationConfig implements Serializable {
                 .setRetry(3)
                 .setSort(10L)
                 .setNotificationType(NotificationTypeEnum.TELEGRAM)
-                .setNotificationTemplate(NotificationTemplate.DEFAULT_TEXT_CONTENT)
                 .setComment("")
                 .setStatusList(List.of(
                         NotificationStatusEnum.DOWNLOAD_START,
