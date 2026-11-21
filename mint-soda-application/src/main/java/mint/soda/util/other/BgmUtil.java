@@ -596,10 +596,6 @@ public class BgmUtil {
 
         String image = (String) ReflectUtil.getFieldValue(images, bgmImageSize);
 
-        double score = Optional.ofNullable(bgmInfo.getRating())
-                .map(BgmInfo.Rating::getScore)
-                .orElse(0.0);
-
         String platform = bgmInfo.getPlatform();
 
         boolean ova = List.of("OVA", "剧场版").contains(platform.toUpperCase());
@@ -617,8 +613,6 @@ public class BgmUtil {
                 .setTotalEpisodeNumber(eps)
                 // 剧场版
                 .setOva(ova)
-                // 评分
-                .setScore(score)
                 // 发布日期"
                 .setReleaseDate(date)
                 // 图片http地址

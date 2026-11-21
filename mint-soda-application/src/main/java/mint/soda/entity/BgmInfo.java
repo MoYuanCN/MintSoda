@@ -9,7 +9,6 @@ import lombok.experimental.Accessors;
 import java.io.Serializable;
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Bgm番剧信息
@@ -69,8 +68,6 @@ public class BgmInfo implements Serializable {
 
     private List<JsonObject> infobox;
 
-    private Rating rating;
-
     /**
      * 封面图片
      */
@@ -101,37 +98,5 @@ public class BgmInfo implements Serializable {
         @SerializedName(value = "totalCont", alternate = "total_cont")
         @Schema(description = "总计数")
         private String totalCont;
-    }
-
-    /**
-     * 评分
-     */
-    @Data
-    @Accessors(chain = true)
-    @Schema(description = "评分")
-    public static class Rating implements Serializable {
-        /**
-         * 级别
-         */
-        @Schema(description = "级别")
-        private Integer rank;
-
-        /**
-         * 评分
-         */
-        @Schema(description = "评分")
-        private Double score;
-
-        /**
-         * 评分数
-         */
-        @Schema(description = "评分数")
-        private Integer total;
-
-        /**
-         * 各阶段评分数
-         */
-        @Schema(description = "各阶段评分数")
-        private Map<String, Integer> count;
     }
 }

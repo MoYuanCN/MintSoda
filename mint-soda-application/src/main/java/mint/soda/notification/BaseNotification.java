@@ -114,7 +114,6 @@ public interface BaseNotification {
 
 
         List<Func1<Ani, Object>> list = List.of(
-                Ani::getScore,
                 Ani::getThemoviedbName,
                 Ani::getBgmUrl,
                 Ani::getCurrentEpisodeNumber,

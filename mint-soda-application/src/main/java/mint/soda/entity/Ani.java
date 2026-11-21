@@ -234,12 +234,6 @@ public class Ani implements Serializable {
     private String customDownloadPathTemplate;
 
     /**
-     * 评分
-     */
-    @Schema(description = "评分")
-    private Double score;
-
-    /**
      * 自定义集数获取规则
      */
     @Schema(description = "自定义集数获取规则")

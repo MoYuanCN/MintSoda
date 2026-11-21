@@ -21,7 +21,6 @@ public class NotificationTemplate implements Serializable {
             ${emoji}${emoji}${emoji}
             事件类型: ${action}
             标题: ${title}
-            评分: ${score}
             TMDB: ${tmdburl}
             TMDB标题: ${themoviedbName}
             BGM: ${bgmUrl}
@@ -40,7 +39,6 @@ public class NotificationTemplate implements Serializable {
             {
               "event_type": "${action}",
               "title": "${title}",
-              "score": "${score}",
               "tmdb_url": "${tmdburl}",
               "tmdb_title": "${themoviedbName}",
               "bgm_url": "${bgmUrl}",

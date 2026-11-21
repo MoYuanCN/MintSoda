@@ -13,12 +13,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 用于更新BGM评分
+ * 用于更新订阅的 BGM 信息（总集数等）
  */
 @Slf4j
 @Component
@@ -51,11 +50,6 @@ public class BgmTask implements BaseTask {
                 log.error(e.getMessage(), e);
                 continue;
             }
-
-            double score = Optional.ofNullable(bgmInfo.getRating())
-                    .map(BgmInfo.Rating::getScore)
-                    .orElse(0.0);
-            ani.setScore(score);
 
             Config config = ConfigUtil.CONFIG;
             Boolean updateTotalEpisodeNumber = config.getUpdateTotalEpisodeNumber();

@@ -43,8 +43,6 @@ public class AniBT implements Serializable {
         private String bgmId;
         @Schema(description = "封面图片")
         private String cover;
-        @Schema(description = "评分")
-        private Double rating;
         @Schema(description = "标题")
         private Title title;
         @Schema(description = "格式")

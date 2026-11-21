@@ -16,12 +16,6 @@ import java.util.List;
 public class MikanInfo implements Serializable {
 
     /**
-     * 番剧 id
-     */
-    @Schema(description = "番剧 id")
-    private String bgmId;
-
-    /**
      * 封面
      */
     @Schema(description = "封面")
@@ -38,12 +32,6 @@ public class MikanInfo implements Serializable {
      */
     @Schema(description = "已存在")
     private Boolean exists;
-
-    /**
-     * 评分
-     */
-    @Schema(description = "评分")
-    private Double score;
 
     /**
      * 标题

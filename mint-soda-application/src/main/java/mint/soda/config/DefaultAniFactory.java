@@ -41,7 +41,6 @@ public class DefaultAniFactory {
         if (ani.getWeekLabel() == null) ani.setWeekLabel("");
         if (ani.getSeason() == null) ani.setSeason(1);
         if (ani.getOffset() == null) ani.setOffset(0);
-        if (ani.getScore() == null) ani.setScore(0.0);
         if (ani.getReleaseDate() == null) ani.setReleaseDate(new DateTime());
         if (ani.getCurrentEpisodeNumber() == null) ani.setCurrentEpisodeNumber(0);
         if (ani.getTotalEpisodeNumber() == null) ani.setTotalEpisodeNumber(0);
@@ -91,7 +90,6 @@ public class DefaultAniFactory {
                 .setReleaseDate(new DateTime())
                 .setEnable(true)
                 .setOva(false)
-                .setScore(0.0)
                 .setLastDownloadTime(0L)
                 .setImage("")
                 .setThemoviedbName("")

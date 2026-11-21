@@ -70,7 +70,8 @@ public class AniBTService {
                         }
                         return true;
                     })
-                    .sorted(Comparator.comparingDouble(AniBT.Anime::getRating).reversed())
+                    .sorted(Comparator.comparing(anime -> anime.getTitle().getPrimary(),
+                            Comparator.nullsLast(String::compareToIgnoreCase)))
                     .peek(anime -> {
                         boolean exists = bgmIdList.contains(anime.getBgmId());
                         anime.setExists(exists);
