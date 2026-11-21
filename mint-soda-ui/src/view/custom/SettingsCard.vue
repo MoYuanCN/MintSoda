@@ -52,7 +52,7 @@ defineProps({
 .settings-card-title {
   margin: 0;
   color: var(--el-text-color-primary);
-  font-size: 14px;
+  font-size: calc(var(--app-font-size) + 1px);
   font-weight: 650;
   line-height: 1.4;
 }
@@ -60,7 +60,7 @@ defineProps({
 .settings-card-description {
   margin: 4px 0 0;
   color: var(--el-text-color-secondary);
-  font-size: 12px;
+  font-size: calc(var(--app-font-size) - 2px);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }

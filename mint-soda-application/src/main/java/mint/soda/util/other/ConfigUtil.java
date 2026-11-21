@@ -211,6 +211,21 @@ public class ConfigUtil {
         if (config.getCardOpacity() == null) config.setCardOpacity(80);
         if (config.getCardBlur() == null) config.setCardBlur(14);
         if (config.getAppCornerRadius() == null) config.setAppCornerRadius(12);
+        if (config.getAppFontFamily() == null) config.setAppFontFamily("");
+        // 字体名会写入 CSS 变量，仅保留字母、数字与常见分隔符，避免破坏样式。
+        String fontFamily = StrUtil.trimToEmpty(config.getAppFontFamily())
+                .replaceAll("[^\\p{L}\\p{N} ._-]", "");
+        config.setAppFontFamily(StrUtil.maxLength(fontFamily, 120));
+        if (config.getAppFontSize() == null) config.setAppFontSize(14);
+        config.setAppFontSize(Math.max(12, Math.min(22, config.getAppFontSize())));
+        if (config.getAppTextColor() == null) config.setAppTextColor("");
+        String textColor = StrUtil.trimToEmpty(config.getAppTextColor());
+        config.setAppTextColor(textColor.matches("#[0-9a-fA-F]{6}") ? textColor.toLowerCase() : "");
+        if (config.getAppFontBold() == null) config.setAppFontBold(false);
+        // 已移除评分排序，旧配置中的 SCORE 会解析为 null，统一回落到拼音。
+        if (config.getSortType() == null) {
+            config.setSortType(mint.soda.enums.AniSortTypeEnum.PINYIN);
+        }
         if (config.getQbAuthType() == null) {
             config.setQbAuthType(StrUtil.startWith(config.getDownloadToolPassword(), "qbt_") ? "API_KEY" : "USER_PASSWORD");
         }
@@ -372,6 +387,32 @@ public class ConfigUtil {
         config.setGlobalReverseMatch(new java.util.ArrayList<>());
     }
 
+    /**
+     * 评分功能已移除，旧默认模板中的评分行不再有取值，迁移时逐行删除。
+     */
+    private static String removeLegacyScorePlaceholders(String content) {
+        if (StrUtil.isBlank(content)) {
+            return content;
+        }
+        boolean endsWithNewline = content.endsWith("\n");
+        String[] lines = content.split("\\R", -1);
+        List<String> kept = new java.util.ArrayList<>();
+        for (int i = 0; i < lines.length; i++) {
+            if (endsWithNewline && i == lines.length - 1 && lines[i].isEmpty()) {
+                continue;
+            }
+            String trimmed = lines[i].trim();
+            boolean textScore = trimmed.startsWith("评分:") && trimmed.contains("${score}");
+            boolean jsonScore = trimmed.startsWith("\"score\"") && trimmed.contains("${score}");
+            if (textScore || jsonScore) {
+                continue;
+            }
+            kept.add(lines[i]);
+        }
+        String result = String.join("\n", kept);
+        return endsWithNewline ? result + "\n" : result;
+    }
+
     /** Split old dual-purpose templates into text and JSON templates without losing selections. */
     private static Map<String, String> migrateNotificationTemplates(Config config, String legacyNotificationTemplate) {
         String notificationContent = StrUtil.blankToDefault(legacyNotificationTemplate,
@@ -400,7 +441,7 @@ public class ConfigUtil {
                     content = NotificationTemplate.DEFAULT_JSON_CONTENT;
                 }
                 content = NotificationTemplate.replaceLegacyNotificationPlaceholder(content, notificationContent, json);
-                template.setContent(content);
+                template.setContent(removeLegacyScorePlaceholders(content));
                 if (json) {
                     template.setCustomRequestBody(content).setTelegramTemplate(null);
                 } else {

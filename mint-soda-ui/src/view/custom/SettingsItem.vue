@@ -43,7 +43,7 @@ const props = defineProps({
 .settings-item-label {
   color: var(--el-text-color-regular);
   font-weight: 500;
-  font-size: 13px !important;
+  font-size: calc(var(--app-font-size) - 1px) !important;
   line-height: 32px;
   overflow-wrap: anywhere;
 }

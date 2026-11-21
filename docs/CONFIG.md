@@ -210,6 +210,10 @@
 | `dialogOpacity` | `Integer` | `84` | 弹窗不透明度 |
 | `dialogBlur` | `Integer` | `16` | 弹窗模糊度 |
 | `appCornerRadius` | `Integer` | `12` | 全局圆角（px） |
+| `appFontFamily` | `String` | 空 | 页面字体名，留空使用系统默认字体 |
+| `appFontSize` | `Integer` | `14` | 全局字号（12–22px），同步缩放 Element Plus 各级字号 |
+| `appTextColor` | `String` | 空 | 文字颜色，仅接受 `#RRGGBB`，留空使用主题默认 |
+| `appFontBold` | `Boolean` | `false` | 是否加粗页面文字 |
 | `customCss` | `String` | 空 | 自定义 CSS |
 | `customJs` | `String` | 空 | 自定义 JS |
 
@@ -242,7 +246,7 @@
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `sortType` | `AniSortTypeEnum` | `SCORE` | 排序方式 |
+| `sortType` | `AniSortTypeEnum` | `PINYIN` | 订阅默认排序，旧配置中的 `SCORE` 会回落为 `PINYIN` |
 | `autoStart` | `Boolean` | `false` | 开机自启动 |
 | `outTradeNo` | `String` | 空 | 旧版缓存标识，现仅为兼容保留，不参与逻辑 |
 | `gitInfo` | `GitInfo` | 不落盘 | 读取时由构建信息填充，仅出现在接口响应中 |

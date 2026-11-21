@@ -25,6 +25,15 @@
     width: 200px;
 }
 
+/* 设置页内容面板：与 SettingsCard 同一套圆角与半透明底色，用于标签页等自定义容器。 */
+.settings-surface {
+    min-width: 0;
+    padding: 18px 20px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: calc(var(--app-corner-radius) * .8);
+    background: color-mix(in srgb, var(--el-bg-color) var(--app-card-opacity), transparent);
+}
+
 .settings-self-start {
     align-self: flex-start;
 }

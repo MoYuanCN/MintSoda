@@ -34,6 +34,36 @@
         </SettingsItem>
       </SettingsCard>
 
+      <SettingsCard :title="$t('typography')" :description="$t('typographyhint')">
+        <SettingsItem :label="$t('fontfamily')">
+          <el-select v-model="props.config.appFontFamily" class="appearance-select"
+                     :placeholder="$t('systemdefault')" filterable allow-create default-first-option
+                     clearable maxlength="120">
+            <el-option v-for="item in fontFamilyOptions" :key="item.value" :label="item.label" :value="item.value"/>
+          </el-select>
+        </SettingsItem>
+        <SettingsItem :label="$t('fontsize')">
+          <el-slider v-model="props.config.appFontSize" :min="12" :max="22" :step="1" show-input
+                     class="appearance-slider"/>
+        </SettingsItem>
+        <SettingsItem :label="$t('textcolor')">
+          <div class="appearance-row">
+            <el-color-picker v-model="props.config.appTextColor" :predefine="textColorPresets"/>
+            <el-button bg text :disabled="!props.config.appTextColor" @click="props.config.appTextColor = ''">
+              {{ $t('usethemedefault') }}
+            </el-button>
+          </div>
+        </SettingsItem>
+        <SettingsItem :label="$t('textweight')">
+          <el-checkbox v-model="props.config.appFontBold" :label="$t('boldtext')"/>
+        </SettingsItem>
+        <div class="appearance-typography-footer">
+          <el-button bg text icon="RefreshLeft" @click="resetTypography">
+            {{ $t('resettodefault') }}
+          </el-button>
+        </div>
+      </SettingsCard>
+
       <SettingsCard :title="$t('backgroundandtexture')" :description="$t('backgroundandtexturehint')">
         <SettingsItem :label="$t('appbackground')">
           <div class="appearance-asset-pair">
@@ -138,7 +168,6 @@
         </SettingsItem>
         <SettingsItem :label="$t('defaultsort')">
           <el-select v-model="props.config.sortType" class="appearance-select">
-            <el-option value="SCORE" :label="$t('score')"/>
             <el-option value="PINYIN" :label="$t('pinyin')"/>
             <el-option value="TITLE" :label="$t('title')"/>
             <el-option value="DOWNLOAD_TIME" :label="$t('updatedat')"/>
@@ -159,7 +188,6 @@
         </SettingsItem>
         <SettingsItem :label="$t('displayoptions')">
           <div class="appearance-checkboxes">
-            <el-checkbox v-model="showScore" :label="$t('showscore')"/>
             <el-checkbox v-model="showWeek" :label="$t('groupbyweekday')"/>
             <el-checkbox v-model="showLastDownloadTime" :label="$t('showlastupdatetime')"/>
           </div>
@@ -217,7 +245,6 @@ import {
   coverClickAction,
   maxContentWidth,
   showLastDownloadTime,
-  showScore,
   showWeek,
   startupPage,
   store
@@ -303,6 +330,25 @@ const inheritAppBackground = () => {
   ElMessage.success(t('backgroundinherited'))
 }
 
+// 字体预设同时允许直接输入，选择“系统默认”即清空自定义字体。
+const fontFamilyOptions = [
+  {value: 'PingFang SC', label: 'PingFang SC'},
+  {value: 'Microsoft YaHei', label: 'Microsoft YaHei'},
+  {value: 'Noto Sans SC', label: 'Noto Sans SC'},
+  {value: 'Source Han Sans SC', label: 'Source Han Sans SC'},
+  {value: 'SimSun', label: 'SimSun'},
+  {value: 'KaiTi', label: 'KaiTi'}
+]
+
+const textColorPresets = ['#1F2329', '#2B2B2B', '#3D3D3D', '#000000', '#FFFFFF', '#5A6B7B']
+
+const resetTypography = () => {
+  props.config.appFontFamily = ''
+  props.config.appFontSize = 14
+  props.config.appTextColor = ''
+  props.config.appFontBold = false
+}
+
 const resetAccentColor = () => {
   props.config.accentColor = ''
   props.config.themeDynamicColor = false
@@ -334,6 +380,10 @@ watch(() => [
   props.config.appCornerRadius,
   props.config.accentColor,
   props.config.themeDynamicColor,
+  props.config.appFontFamily,
+  props.config.appFontSize,
+  props.config.appTextColor,
+  props.config.appFontBold,
   props.config.navOpacity,
   props.config.navBlur,
   props.config.dialogOpacity,
@@ -370,6 +420,18 @@ watch(() => [
 
 .appearance-select {
   width: 200px;
+}
+
+.appearance-slider {
+  width: min(320px, 100%);
+}
+
+.appearance-typography-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+  margin-bottom: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 
 .appearance-asset-actions {

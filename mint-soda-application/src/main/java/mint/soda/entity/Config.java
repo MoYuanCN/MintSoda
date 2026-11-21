@@ -577,6 +577,30 @@ public class Config implements Serializable {
     private Integer appCornerRadius;
 
     /**
+     * 自定义字体，留空使用默认字体
+     */
+    @Schema(description = "自定义字体")
+    private String appFontFamily;
+
+    /**
+     * 全局字号，默认 14
+     */
+    @Schema(description = "全局字号")
+    private Integer appFontSize;
+
+    /**
+     * 文字颜色，留空使用主题默认颜色
+     */
+    @Schema(description = "文字颜色")
+    private String appTextColor;
+
+    /**
+     * 是否加粗正文
+     */
+    @Schema(description = "文字加粗")
+    private Boolean appFontBold;
+
+    /**
      * 主题强调色，留空使用默认蓝色
      */
     @Schema(description = "主题强调色")
@@ -684,7 +708,7 @@ public class Config implements Serializable {
     @Schema(description = "下载速度限制")
     private Long dlLimit;
 
-    /** Legacy key for existing score-cache data. No donation or expiry check uses this value. */
+    /** 旧版捐赠/评分缓存的订单号，仅为兼容旧配置保留，不参与任何逻辑。 */
     @Deprecated
     @Schema(hidden = true)
     private String outTradeNo;

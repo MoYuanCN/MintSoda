@@ -127,6 +127,23 @@ const applyBackground = config => {
     root.style.setProperty('--app-background-opacity', `${clamp(config.backgroundOpacity, 0, 100, 100)}%`)
 }
 
+const FONT_STACK_DEFAULT = '"PingFang SC", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, "Hiragino Sans GB", Arial, sans-serif'
+
+// 字体名只允许常见字符，避免写入 CSS 变量时破坏样式。
+const safeFontFamily = value => String(value || '').replace(/[\"'\;{}<>]/g, '').trim().slice(0, 120)
+
+const applyTypography = config => {
+    const root = document.documentElement
+    const family = safeFontFamily(config.appFontFamily)
+    const size = clamp(config.appFontSize, 12, 22, 14)
+    const color = /^#[0-9a-fA-F]{6}$/.test(String(config.appTextColor || '')) ? config.appTextColor : ''
+    root.style.setProperty('--app-font-family', family ? `"${family}", ${FONT_STACK_DEFAULT}` : FONT_STACK_DEFAULT)
+    root.style.setProperty('--app-font-size', `${size}px`)
+    root.style.setProperty('--app-text-color', color)
+    root.classList.toggle('app-font-bold', Boolean(config.appFontBold))
+    root.classList.toggle('app-text-custom', Boolean(color))
+}
+
 const applyUiCustomization = config => {
     uiCustomization.value = {...config}
     const root = document.documentElement
@@ -137,6 +154,7 @@ const applyUiCustomization = config => {
     root.style.setProperty('--app-nav-blur', `${clamp(config.navBlur, 0, 40, 18)}px`)
     root.style.setProperty('--app-dialog-opacity', `${clamp(config.dialogOpacity, 0, 100, 84)}%`)
     root.style.setProperty('--app-dialog-blur', `${clamp(config.dialogBlur, 0, 40, 16)}px`)
+    applyTypography(config)
     applyBackground(config)
     applyThemeColor(config)
 }
@@ -165,11 +183,6 @@ if (typeof MutationObserver !== 'undefined') {
  * 最大内容宽度
  */
 const maxContentWidth = useLocalStorage('max-content-width', 3200);
-
-/**
- * 显示评分
- */
-const showScore = useLocalStorage('show-score', true)
 
 /**
  * 按星期展示
@@ -298,7 +311,6 @@ export {
     authorization,
     store,
     maxContentWidth,
-    showScore,
     showWeek,
     coverClickAction,
     startupPage,

@@ -48,6 +48,10 @@ public class ConfigController extends BaseController {
         settings.put("cardOpacity", ObjectUtil.defaultIfNull(config.getCardOpacity(), 92));
         settings.put("cardBlur", ObjectUtil.defaultIfNull(config.getCardBlur(), 8));
         settings.put("appCornerRadius", ObjectUtil.defaultIfNull(config.getAppCornerRadius(), 12));
+        settings.put("appFontFamily", StrUtil.nullToEmpty(config.getAppFontFamily()));
+        settings.put("appFontSize", ObjectUtil.defaultIfNull(config.getAppFontSize(), 14));
+        settings.put("appTextColor", StrUtil.nullToEmpty(config.getAppTextColor()));
+        settings.put("appFontBold", ObjectUtil.defaultIfNull(config.getAppFontBold(), false));
         return Result.success(settings);
     }
 

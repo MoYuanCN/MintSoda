@@ -26,6 +26,9 @@ html.dark {
     --login-background-image: none;
     --app-background-blur: 10px;
     --app-background-opacity: 100%;
+    --app-font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, "Hiragino Sans GB", Arial, sans-serif;
+    --app-font-size: 14px;
+    --app-text-color: unset;
 
     /* 全局圆角优化：更圆润 */
     --el-border-radius-small: calc(var(--app-corner-radius) * .67);
@@ -39,6 +42,49 @@ html.dark {
 
     /* 折叠面板内边距 */
     --el-collapse-item-content-padding: 16px;
+}
+
+/* 自定义字体与字号：字号派生 Element Plus 的各级字号，保证组件与正文同步缩放。 */
+html:root {
+    --el-font-family: var(--app-font-family);
+    --el-font-size-base: var(--app-font-size);
+    --el-font-size-extra-small: max(11px, calc(var(--app-font-size) - 3px));
+    --el-font-size-small: calc(var(--app-font-size) - 1px);
+    --el-font-size-medium: calc(var(--app-font-size) + 2px);
+    --el-font-size-large: calc(var(--app-font-size) + 4px);
+    --el-font-size-extra-large: calc(var(--app-font-size) + 6px);
+}
+
+html {
+    font-family: var(--app-font-family);
+    font-size: var(--app-font-size);
+}
+
+/* 加粗：整体提升一档字重，标题与强调文字仍保留更粗的层级。
+   组件内多处写死了字重，这里需要覆盖才能生效。 */
+html.app-font-bold body * {
+    font-weight: 600 !important;
+}
+
+html.app-font-bold .settings-card-title,
+html.app-font-bold .settings-panel-title,
+html.app-font-bold strong,
+html.app-font-bold b,
+html.app-font-bold h1,
+html.app-font-bold h2,
+html.app-font-bold h3,
+html.app-font-bold h4,
+html.app-font-bold h5,
+html.app-font-bold h6 {
+    font-weight: 700 !important;
+}
+
+/* 自定义文字颜色：只覆盖文字色变量，背景与强调色保持原样。 */
+html.app-text-custom:root {
+    --el-text-color-primary: var(--app-text-color);
+    --el-text-color-regular: var(--app-text-color);
+    --el-text-color-secondary: color-mix(in srgb, var(--app-text-color) 72%, transparent);
+    --el-text-color-placeholder: color-mix(in srgb, var(--app-text-color) 55%, transparent);
 }
 
 /* 底色放在 html 上，body 保持透明，负层级的背景图才不会被 body 底色盖住。 */
@@ -221,12 +267,12 @@ body::before {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, "Hiragino Sans GB", Arial, sans-serif;
+    font-family: var(--app-font-family);
 }
 
 /* 输入框 字体 */
 .el-input__inner {
-    font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Helvetica, "Hiragino Sans GB", Arial, sans-serif;
+    font-family: var(--app-font-family);
 }
 
 html, body, #app {
