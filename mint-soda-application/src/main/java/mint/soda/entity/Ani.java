@@ -75,27 +75,6 @@ public class Ani implements Serializable {
     private Date releaseDate;
 
     /**
-     * 年度
-     */
-    @Schema(description = "年度")
-    @Deprecated
-    private Integer year;
-
-    /**
-     * 月
-     */
-    @Schema(description = "月")
-    @Deprecated
-    private Integer month;
-
-    /**
-     * 日
-     */
-    @Schema(description = "日")
-    @Deprecated
-    private Integer date;
-
-    /**
      * 星期 1表示周日，2表示周一
      */
     @Schema(description = "星期 1表示周日，2表示周一")
@@ -134,10 +113,6 @@ public class Ani implements Serializable {
     /** Whether the subscription's reverse-match routing rules are enabled. */
     @Schema(description = "反匹配开关")
     private Boolean reverseMatchEnabled;
-
-    /** Legacy reverse-match rules, migrated to reverseMatchRules during load. */
-    @Schema(description = "反匹配关键词")
-    private List<String> reverseMatchKeywords;
 
     /** Title regex rules and their destination subtitle groups. */
     @Schema(description = "反匹配规则")

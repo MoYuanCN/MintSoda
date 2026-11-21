@@ -60,7 +60,6 @@ export let configData = {
         "特别篇"
     ],
     "globalMatch": [],
-    "globalReverseMatch": [],
     "globalReverseMatchRules": [],
     "importExclude": false,
     "enabledExclude": false,
@@ -91,7 +90,6 @@ export let configData = {
     "renameTemplate": "[${subgroup}] ${title} S${seasonFormat}E${episodeFormat}",
     "renameDelYear": false,
     "renameDelTmdbId": false,
-    "notificationTemplate": "",
     "autoUpdate": false,
     "version": "3.1.69",
     "bgmImageSize": "medium",

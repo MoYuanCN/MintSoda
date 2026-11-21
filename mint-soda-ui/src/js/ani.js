@@ -13,7 +13,6 @@ export let aniData = {
     "subgroup": "",
     "match": [],
     "reverseMatchEnabled": false,
-    "reverseMatchKeywords": [],
     "reverseMatchRules": [],
     "reverseMatchAssignments": [],
     "reverseMatchSubgroupOffsets": {},

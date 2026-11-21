@@ -18,8 +18,6 @@ import mint.soda.service.MikanService;
 import mint.soda.util.basic.HttpReq;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.bean.copier.CopyOptions;
-import cn.hutool.core.date.DatePattern;
-import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.lang.Assert;
@@ -60,7 +58,7 @@ public class AniUtil {
     /**
      * 从磁盘加载订阅，替换内存中的订阅列表。
      * <p>
-     * 加载时兼容旧版日期字段、缓存封面，并使用当前默认配置补全缺失字段。
+     * 加载时补齐缺失字段并缓存封面。
      */
     public static void load() {
         File configFile = getAniFile();
@@ -68,7 +66,7 @@ public class AniUtil {
         List<Ani> anis = JsonReader.getInstance(configFile)
                 .toList(Ani.class, ANI_LIST);
 
-        // 仅补全旧订阅中缺失的字段，保留用户已经保存的配置值。
+        // 仅补全缺失的字段，保留用户已经保存的配置值。
         CopyOptions copyOptions = CopyOptions
                 .create()
                 .setIgnoreNullValue(true)
@@ -76,19 +74,8 @@ public class AniUtil {
 
         ANI_LIST.clear();
         for (Ani ani : anis) {
-            Date releaseDate = ani.getReleaseDate();
-            if (Objects.isNull(releaseDate)) {
-                releaseDate = new Date();
-                // 处理旧的日期数据
-                try {
-                    Integer year = ani.getYear();
-                    Integer month = ani.getMonth();
-                    Integer date = ani.getDate();
-                    String format = StrUtil.format("{}-{}-{}", year, month, date);
-                    releaseDate = DateUtil.parse(format, DatePattern.NORM_DATE_PATTERN);
-                } catch (Exception ignored) {
-                }
-                ani.setReleaseDate(releaseDate);
+            if (Objects.isNull(ani.getReleaseDate())) {
+                ani.setReleaseDate(new Date());
             }
 
             // 自动修补缺失的封面
@@ -98,32 +85,14 @@ public class AniUtil {
 
             Ani newAni = AniUtil.createAni();
             BeanUtil.copyProperties(newAni, ani, copyOptions);
-            migrateLegacyReverseRules(ani);
+            normalizeReverseRules(ani);
             ANI_LIST.add(ani);
         }
         log.debug("加载订阅 共{}项", ANI_LIST.size());
     }
 
-    private static void migrateLegacyReverseRules(Ani ani) {
+    private static void normalizeReverseRules(Ani ani) {
         if (ani.getReverseMatchRules() == null) ani.setReverseMatchRules(new ArrayList<>());
-        List<String> legacyRules = Optional.ofNullable(ani.getReverseMatchKeywords()).orElseGet(List::of);
-        if (ani.getReverseMatchRules().isEmpty()) {
-            String fallbackSubgroup = StrUtil.blankToDefault(ani.getSubgroup(), "未知字幕组");
-            for (String legacyRule : legacyRules) {
-                if (StrUtil.isBlank(legacyRule)) continue;
-                String subgroup = fallbackSubgroup;
-                String pattern = legacyRule;
-                java.util.regex.Matcher matcher = java.util.regex.Pattern
-                        .compile("^\\{\\{(.+)}}:(.+)$")
-                        .matcher(legacyRule);
-                if (matcher.matches()) {
-                    subgroup = matcher.group(1);
-                    pattern = matcher.group(2);
-                }
-                ani.getReverseMatchRules().add(new ReverseMatchRule().setPattern(pattern).setSubgroup(subgroup));
-            }
-        }
-        ani.setReverseMatchKeywords(new ArrayList<>());
         if (ani.getReverseMatchSubgroupOffsets() == null) {
             ani.setReverseMatchSubgroupOffsets(new java.util.LinkedHashMap<>());
         }

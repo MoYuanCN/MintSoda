@@ -5,8 +5,6 @@ import cn.hutool.core.util.StrUtil;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 /**
@@ -36,17 +34,13 @@ public final class StoragePaths {
     private static final String CONFIG_DIR_NAME = "config";
     private static final String DATA_DIR_NAME = "data";
 
-    /** 旧版直接放在配置目录内的数据子目录，迁移时映射到新位置。 */
-    private static final List<String> LEGACY_DIRS = List.of(
-            "files", "img", "ui-assets", "torrents", "plugins", "webui", "backup", "logs");
-
     private static volatile File boundConfigDir;
 
     private StoragePaths() {
     }
 
     /**
-     * 绑定配置目录，首次绑定时执行旧版布局迁移。
+     * 绑定配置目录并创建存储布局。
      *
      * @param configDir 配置目录
      */
@@ -55,11 +49,7 @@ public final class StoragePaths {
         if (target.equals(boundConfigDir)) {
             return;
         }
-        boolean first = boundConfigDir == null;
         boundConfigDir = target;
-        if (first) {
-            migrateLegacyLayout();
-        }
         ensureLayout();
     }
 
@@ -205,8 +195,8 @@ public final class StoragePaths {
     /**
      * 把备份条目映射到当前布局的落盘位置。
      * <p>
-     * 同时兼容新版 {@code data/...} 与旧版 {@code files/}、{@code img/}、{@code ui-assets/}、
-     * {@code plugins/} 等前缀；日志、备份与未知条目返回 null，由调用方跳过。
+     * 只接受 {@code data/...}、{@code config.json} 与 {@code subscriptions.json}；
+     * 日志、备份与未知条目返回 null，由调用方跳过。
      *
      * @param entryName 压缩包条目名
      * @return 目标文件，跳过时返回 null
@@ -222,106 +212,12 @@ public final class StoragePaths {
         if (name.startsWith(DATA_DIR_NAME + "/")) {
             return resolveInside(dataDir(), name.substring(DATA_DIR_NAME.length() + 1));
         }
-        if (CONFIG_FILE_NAME.equals(name) || "config.v2.json".equals(name)) {
+        if (CONFIG_FILE_NAME.equals(name)) {
             return configFile();
         }
-        if (SUBSCRIPTIONS_FILE_NAME.equals(name) || "ani.v2.json".equals(name)) {
+        if (SUBSCRIPTIONS_FILE_NAME.equals(name)) {
             return subscriptionsFile();
         }
-        if (name.startsWith("files/")) {
-            return resolveInside(coversDir(), name.substring("files/".length()));
-        }
-        if (name.startsWith("img/")) {
-            return resolveInside(previewsDir(), name.substring("img/".length()));
-        }
-        if (name.startsWith("ui-assets/")) {
-            return resolveInside(assetsDir(), name.substring("ui-assets/".length()));
-        }
-        if (name.startsWith("plugins/")) {
-            return resolveInside(pluginsDir(), name.substring("plugins/".length()));
-        }
-        if (name.startsWith("torrents/")) {
-            return resolveInside(torrentsDir(), name.substring("torrents/".length()));
-        }
-        if (name.startsWith("webui/")) {
-            return resolveInside(webuiDir(), name.substring("webui/".length()));
-        }
         return null;
-    }
-
-    /**
-     * 旧版布局迁移：配置目录内的数据子目录搬到 {@code data/}，旧文件名改为新文件名。
-     * <p>
-     * 只在目标不存在时移动，重复执行不会覆盖已有数据。
-     */
-    private static void migrateLegacyLayout() {
-        File configDir = boundConfigDir;
-        File dataDir = dataDir();
-
-        for (String name : LEGACY_DIRS) {
-            mergeMove(new File(configDir, name), legacyDirTarget(name));
-        }
-        moveFileIfAbsent(new File(configDir, "config.v2.json"), new File(configDir, CONFIG_FILE_NAME));
-        moveFileIfAbsent(new File(configDir, "ani.v2.json"), new File(dataDir, SUBSCRIPTIONS_FILE_NAME));
-    }
-
-    private static File legacyDirTarget(String name) {
-        return switch (name) {
-            case "files" -> coversDir();
-            case "img" -> previewsDir();
-            case "ui-assets" -> assetsDir();
-            case "torrents" -> torrentsDir();
-            case "plugins" -> pluginsDir();
-            case "webui" -> webuiDir();
-            case "backup" -> backupsDir();
-            case "logs" -> logsDir();
-            default -> new File(dataDir(), name);
-        };
-    }
-
-    private static void moveFileIfAbsent(File source, File target) {
-        if (!source.isFile() || target.exists()) {
-            return;
-        }
-        try {
-            FileUtil.mkdir(target.getParentFile());
-            Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            // 跨盘移动会失败，退化为复制后删除源文件。
-            FileUtil.copy(source, target, true);
-            FileUtil.del(source);
-        }
-    }
-
-    /**
-     * 目录迁移：目标不存在时整体移动，已存在时逐项合并，冲突项保留目标。
-     */
-    private static void mergeMove(File source, File target) {
-        if (!source.exists()) {
-            return;
-        }
-        try {
-            if (!target.exists()) {
-                FileUtil.mkdir(target.getParentFile());
-                FileUtil.move(source, target, true);
-                return;
-            }
-            if (!source.isDirectory() || !target.isDirectory()) {
-                return;
-            }
-            File[] children = source.listFiles();
-            if (children == null) {
-                return;
-            }
-            for (File child : children) {
-                mergeMove(child, new File(target, child.getName()));
-            }
-            File[] rest = source.listFiles();
-            if (rest == null || rest.length == 0) {
-                FileUtil.del(source);
-            }
-        } catch (Exception ignored) {
-            // 迁移失败时保留旧文件，程序随时可以再次尝试。
-        }
     }
 }

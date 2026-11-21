@@ -162,13 +162,6 @@ public class Config implements Serializable {
     private Integer rssSleepSeconds;
 
     /**
-     * Legacy interval in minutes, retained only to migrate older configuration files.
-     */
-    @Deprecated
-    @Schema(hidden = true)
-    private Integer rssSleepMinutes;
-
-    /**
      * 重命名间隔(秒)
      */
     @Schema(description = "重命名间隔(秒)")
@@ -345,9 +338,6 @@ public class Config implements Serializable {
     /** Global inclusion rules; all configured regex rules must match the title. */
     private List<String> globalMatch;
 
-    /** Shared reverse-match regex rules. Any matching rule accepts an item. */
-    private List<String> globalReverseMatch;
-
     /** Shared reverse-match routing rules. */
     private List<ReverseMatchRule> globalReverseMatchRules;
 
@@ -506,11 +496,6 @@ public class Config implements Serializable {
      */
     @Schema(description = "重命名剔除 TMDB ID")
     private Boolean renameDelTmdbId;
-
-    /** @deprecated Replaced by named templates in notificationTemplateList; retained for old config migration. */
-    @Deprecated
-    @Schema(description = "旧版消息模板，仅用于迁移")
-    private String notificationTemplate;
 
     /**
      * 自动更新
@@ -707,11 +692,6 @@ public class Config implements Serializable {
      */
     @Schema(description = "下载速度限制")
     private Long dlLimit;
-
-    /** 旧版捐赠/评分缓存的订单号，仅为兼容旧配置保留，不参与任何逻辑。 */
-    @Deprecated
-    @Schema(hidden = true)
-    private String outTradeNo;
 
     /**
      * GithubToken

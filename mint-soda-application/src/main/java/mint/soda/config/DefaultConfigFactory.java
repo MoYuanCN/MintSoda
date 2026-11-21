@@ -116,7 +116,7 @@ public class DefaultConfigFactory {
                 .setProxyPassword("")
                 .setDownloadCount(0)
                 // loginConfigured 保持 null，交给 ConfigUtil.format 依据已有凭据判断，
-                // 否则升级旧配置时会被默认值覆盖成“未初始化”并重置账号。
+                // 否则会被默认值覆盖成“未初始化”并重置账号。
                 .setLogin(new Login()
                         .setUsername("")
                         .setPassword(password)
@@ -125,7 +125,6 @@ public class DefaultConfigFactory {
                 .setLoginEffectiveHours(3)
                 .setExclude(List.of("720[Pp]", "\\d-\\d", "合集", "特别篇"))
                 .setGlobalMatch(new ArrayList<>())
-                .setGlobalReverseMatch(new ArrayList<>())
                 .setGlobalReverseMatchRules(new ArrayList<>())
                 .setImportExclude(false)
                 .setEnabledExclude(false)
@@ -200,7 +199,6 @@ public class DefaultConfigFactory {
                 .setCacheLastClearTime(0L)
                 .setCompleted(false)
                 .setCompletedPathTemplate(completedPathTemplate)
-                .setNotificationTemplate("")
                 .setNotificationConfigList(new ArrayList<>())
                 .setDeveloperOptionsEnabled(true)
                 .setPluginMarketUrl("")
@@ -209,14 +207,12 @@ public class DefaultConfigFactory {
                                 .setId("default")
                                 .setName("默认文本")
                                 .setType("TEXT")
-                                .setContent(NotificationTemplate.DEFAULT_TEXT_CONTENT)
-                                .setTelegramTemplate(NotificationTemplate.DEFAULT_TEXT_CONTENT),
+                                .setContent(NotificationTemplate.DEFAULT_TEXT_CONTENT),
                         new NotificationTemplate()
                                 .setId("default-json")
                                 .setName("默认 JSON")
                                 .setType("JSON")
-                                .setContent(NotificationTemplate.DEFAULT_JSON_CONTENT)
-                                .setCustomRequestBody(NotificationTemplate.DEFAULT_JSON_CONTENT))))
+                                .setContent(NotificationTemplate.DEFAULT_JSON_CONTENT))))
                 .setNotificationStatusStyles(NotificationStatusUtil.defaultStyles())
                 .setApiKey(apiKey)
                 .setSortType(AniSortTypeEnum.PINYIN)

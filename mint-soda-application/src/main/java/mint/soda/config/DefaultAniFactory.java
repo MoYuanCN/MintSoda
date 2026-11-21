@@ -16,7 +16,7 @@ public class DefaultAniFactory {
     private static final Config CONFIG = ConfigUtil.CONFIG;
 
     /**
-     * 补齐外部来源（API 导入、旧配置）可能缺失的字段。
+     * 补齐外部来源（API 导入）可能缺失的字段。
      * <p>
      * 订阅对象会从 WebUI 与导入接口直接反序列化，字段可能为 {@code null}；
      * 这里统一补默认值，避免各处对布尔与集合字段解引用时抛空指针。
@@ -74,7 +74,6 @@ public class DefaultAniFactory {
         if (ani.getReverseMatchRules() == null) ani.setReverseMatchRules(new ArrayList<>());
         if (ani.getReverseMatchAssignments() == null) ani.setReverseMatchAssignments(new ArrayList<>());
         if (ani.getReverseMatchSubgroupOffsets() == null) ani.setReverseMatchSubgroupOffsets(new LinkedHashMap<>());
-        if (ani.getReverseMatchKeywords() == null) ani.setReverseMatchKeywords(List.of());
         if (ani.getMatch() == null) ani.setMatch(List.of());
         if (ani.getExclude() == null) ani.setExclude(List.of());
         return ani;
@@ -102,7 +101,6 @@ public class DefaultAniFactory {
                 .setTotalEpisodeNumber(0)
                 .setMatch(List.of())
                 .setReverseMatchEnabled(false)
-                .setReverseMatchKeywords(List.of())
                 .setReverseMatchRules(new ArrayList<>())
                 .setReverseMatchAssignments(new ArrayList<>())
                 .setReverseMatchSubgroupOffsets(new LinkedHashMap<>())

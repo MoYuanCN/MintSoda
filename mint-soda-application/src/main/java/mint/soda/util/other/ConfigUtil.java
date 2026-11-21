@@ -5,13 +5,11 @@ import mint.soda.commons.MavenUtils;
 import mint.soda.commons.StoragePaths;
 import mint.soda.commons.URLUtils;
 import mint.soda.config.DefaultConfigFactory;
-import mint.soda.commons.CredentialUtils;
 import mint.soda.entity.Config;
 import mint.soda.entity.Login;
 import mint.soda.entity.NotificationConfig;
 import mint.soda.entity.NotificationStatusStyle;
 import mint.soda.entity.NotificationTemplate;
-import mint.soda.entity.ReverseMatchRule;
 import mint.soda.enums.NotificationTypeEnum;
 import mint.soda.handle.JsonReader;
 import mint.soda.handle.JsonWriter;
@@ -127,12 +125,6 @@ public class ConfigUtil {
         Config config = JsonReader.getInstance(configFile)
                 .toObject(Config.class, CONFIG);
 
-        // JsonReader returns a fresh object, so convert the legacy minutes field before
-        // copying over the defaults, which already contain rssSleepSeconds.
-        if (config.getRssSleepSeconds() == null && config.getRssSleepMinutes() != null) {
-            config.setRssSleepSeconds(config.getRssSleepMinutes() * 60);
-        }
-
         CopyOptions copyOptions = CopyOptions
                 .create()
                 .setIgnoreNullValue(true);
@@ -173,7 +165,6 @@ public class ConfigUtil {
     public static void format(Config config) {
         if (config.getExclude() == null) config.setExclude(new java.util.ArrayList<>());
         if (config.getGlobalMatch() == null) config.setGlobalMatch(new java.util.ArrayList<>());
-        if (config.getGlobalReverseMatch() == null) config.setGlobalReverseMatch(new java.util.ArrayList<>());
         if (config.getGlobalReverseMatchRules() == null) config.setGlobalReverseMatchRules(new java.util.ArrayList<>());
         if (config.getImportGlobalReverseMatch() == null) config.setImportGlobalReverseMatch(false);
         if (config.getEnabledGlobalReverseMatch() == null) config.setEnabledGlobalReverseMatch(false);
@@ -203,11 +194,10 @@ public class ConfigUtil {
         }
         config.setNotificationStatusStyles(statusStyles);
         if (config.getPluginMarketUrl() == null) config.setPluginMarketUrl("");
-        // 实验性功能默认开启；旧配置里显式关闭的保持不变。
+        // 实验性功能默认开启；显式关闭的保持不变。
         if (config.getDeveloperOptionsEnabled() == null) {
             config.setDeveloperOptionsEnabled(true);
         }
-        migrateLegacyGlobalReverseRules(config);
         if (config.getCardOpacity() == null) config.setCardOpacity(80);
         if (config.getCardBlur() == null) config.setCardBlur(14);
         if (config.getAppCornerRadius() == null) config.setAppCornerRadius(12);
@@ -222,7 +212,7 @@ public class ConfigUtil {
         String textColor = StrUtil.trimToEmpty(config.getAppTextColor());
         config.setAppTextColor(textColor.matches("#[0-9a-fA-F]{6}") ? textColor.toLowerCase() : "");
         if (config.getAppFontBold() == null) config.setAppFontBold(false);
-        // 已移除评分排序，旧配置中的 SCORE 会解析为 null，统一回落到拼音。
+        // 已移除评分排序，SCORE 会解析为 null，统一回落到拼音。
         if (config.getSortType() == null) {
             config.setSortType(mint.soda.enums.AniSortTypeEnum.PINYIN);
         }
@@ -268,45 +258,28 @@ public class ConfigUtil {
         if (config.getCacheAutoClearHours() == null) config.setCacheAutoClearHours(72);
         config.setCacheAutoClearHours(Math.max(1, Math.min(24 * 30, config.getCacheAutoClearHours())));
         if (config.getCacheLastClearTime() == null) config.setCacheLastClearTime(0L);
-        migrateLoginCredentials(config);
+        syncLoginState(config);
 
-        // Migrate existing settings to the only supported download client.
+        // 下载器只有 qBittorrent，保存时统一归一化。
         config.setDownloadToolType("qBittorrent");
-        Integer intervalSeconds = config.getRssSleepSeconds();
-        if (intervalSeconds == null) {
-            Integer legacyMinutes = config.getRssSleepMinutes();
-            intervalSeconds = legacyMinutes == null ? 15 * 60 : legacyMinutes * 60;
-        }
-        intervalSeconds = Math.max(1, intervalSeconds);
-        config.setRssSleepSeconds(intervalSeconds)
-                .setRssSleepMinutes((int) ((intervalSeconds + 59L) / 60L));
+        if (config.getRssSleepSeconds() == null) config.setRssSleepSeconds(15 * 60);
+        config.setRssSleepSeconds(Math.max(1, config.getRssSleepSeconds()));
         formatPath(config);
         formatUrl(config);
-
-        String legacyNotificationTemplate = StrUtil.trimToEmpty(config.getNotificationTemplate());
 
         NotificationConfig newNotificationConfig = NotificationConfig.createNotificationConfig();
 
         List<NotificationConfig> notificationConfigList = config.getNotificationConfigList();
 
-        // Migrate supported legacy webhook entries and discard removed notification integrations.
-        notificationConfigList.removeIf(notificationConfig -> {
-            if (notificationConfig == null || notificationConfig.getNotificationType() == null) {
-                return true;
-            }
-            if (notificationConfig.getNotificationType() == NotificationTypeEnum.WEB_HOOK) {
-                notificationConfig.setNotificationType(NotificationTypeEnum.CUSTOM_REQUEST);
-                notificationConfig.setWebHookUrl(replaceLegacyMessageVariable(notificationConfig.getWebHookUrl()));
-                notificationConfig.setWebHookHeader(replaceLegacyMessageVariable(notificationConfig.getWebHookHeader()));
-                notificationConfig.setWebHookBody(replaceLegacyMessageVariable(notificationConfig.getWebHookBody()));
-            }
-            return !Set.of(
-                    NotificationTypeEnum.TELEGRAM,
-                    NotificationTypeEnum.EMBY_REFRESH,
-                    NotificationTypeEnum.CUSTOM_REQUEST,
-                    NotificationTypeEnum.PLUGIN
-            ).contains(notificationConfig.getNotificationType());
-        });
+        // 只保留当前支持的通知类型。
+        notificationConfigList.removeIf(notificationConfig ->
+                notificationConfig == null || notificationConfig.getNotificationType() == null
+                        || !Set.of(
+                        NotificationTypeEnum.TELEGRAM,
+                        NotificationTypeEnum.EMBY_REFRESH,
+                        NotificationTypeEnum.CUSTOM_REQUEST,
+                        NotificationTypeEnum.PLUGIN
+                ).contains(notificationConfig.getNotificationType()));
 
         CopyOptions copyOptions = CopyOptions
                 .create()
@@ -320,173 +293,43 @@ public class ConfigUtil {
             }
             BeanUtil.copyProperties(newNotificationConfig, notificationConfig, copyOptions);
         }
-
-        String notificationContent = StrUtil.blankToDefault(legacyNotificationTemplate,
-                NotificationTemplate.DEFAULT_TEXT_CONTENT);
-        Map<String, String> migratedJsonTemplateIds = migrateNotificationTemplates(config, legacyNotificationTemplate);
-        for (NotificationConfig notificationConfig : notificationConfigList) {
-            notificationConfig.setWebHookUrl(NotificationTemplate.replaceLegacyNotificationPlaceholder(
-                    notificationConfig.getWebHookUrl(), notificationContent, false));
-            notificationConfig.setWebHookHeader(NotificationTemplate.replaceLegacyNotificationPlaceholder(
-                    notificationConfig.getWebHookHeader(), notificationContent, false));
-            notificationConfig.setNotificationTemplate(NotificationTemplate.replaceLegacyNotificationPlaceholder(
-                    notificationConfig.getNotificationTemplate(), notificationContent, false));
-            notificationConfig.setWebHookBody(NotificationTemplate.replaceLegacyNotificationPlaceholder(
-                    notificationConfig.getWebHookBody(), notificationContent,
-                    StrUtil.containsIgnoreCase(notificationConfig.getWebHookContentType(), "json")));
-            if (notificationConfig.getNotificationType() == NotificationTypeEnum.CUSTOM_REQUEST) {
-                String jsonTemplateId = migratedJsonTemplateIds.get(notificationConfig.getNotificationTemplateId());
-                if (jsonTemplateId != null) notificationConfig.setNotificationTemplateId(jsonTemplateId);
-            }
-        }
-        config.setNotificationTemplate("");
+        normalizeNotificationTemplates(config);
     }
 
     /**
-     * 补齐登录凭据状态。
-     * <p>
-     * 旧配置可能仍是 admin/admin，直接标记为已配置以免升级后无法登录，
-     * 但会提示尽快修改；只有用户名或密码为空的全新配置才算未初始化。
+     * 补齐登录凭据状态：已有用户名与密码视为已初始化。
      */
-    private static void migrateLoginCredentials(Config config) {
+    private static void syncLoginState(Config config) {
         Login login = config.getLogin();
         if (login == null) {
             config.setLogin(new Login().setUsername("").setPassword(""));
+            login = config.getLogin();
         }
         if (Boolean.TRUE.equals(config.getLoginConfigured())) {
             return;
         }
-        String username = login.getUsername();
-        String password = login.getPassword();
-        boolean hasCredentials = StrUtil.isNotBlank(username) && StrUtil.isNotBlank(password);
-        config.setLoginConfigured(hasCredentials);
-        if (hasCredentials && "admin".equals(username)
-                && CredentialUtils.md5("admin").equalsIgnoreCase(password)) {
-            log.warn("检测到默认账号 admin/admin，请在设置中修改用户名与强密码");
-        }
-    }
-
-    private static void migrateLegacyGlobalReverseRules(Config config) {
-        List<ReverseMatchRule> rules = config.getGlobalReverseMatchRules();
-        List<String> legacyRules = config.getGlobalReverseMatch();
-        if (rules.isEmpty() && legacyRules != null) {
-            for (String legacyRule : legacyRules) {
-                if (StrUtil.isBlank(legacyRule)) continue;
-                String subgroup = "";
-                String pattern = legacyRule;
-                java.util.regex.Matcher matcher = java.util.regex.Pattern
-                        .compile("^\\{\\{(.+)}}:(.+)$")
-                        .matcher(legacyRule);
-                if (matcher.matches()) {
-                    subgroup = matcher.group(1);
-                    pattern = matcher.group(2);
-                }
-                rules.add(new ReverseMatchRule().setPattern(pattern).setSubgroup(subgroup));
-            }
-        }
-        config.setGlobalReverseMatch(new java.util.ArrayList<>());
+        config.setLoginConfigured(StrUtil.isNotBlank(login.getUsername())
+                && StrUtil.isNotBlank(login.getPassword()));
     }
 
     /**
-     * 评分功能已移除，旧默认模板中的评分行不再有取值，迁移时逐行删除。
+     * 规范化共享通知模板：只保留 TEXT / JSON 两种类型，内容以 content 为准。
      */
-    private static String removeLegacyScorePlaceholders(String content) {
-        if (StrUtil.isBlank(content)) {
-            return content;
-        }
-        boolean endsWithNewline = content.endsWith("\n");
-        String[] lines = content.split("\\R", -1);
-        List<String> kept = new java.util.ArrayList<>();
-        for (int i = 0; i < lines.length; i++) {
-            if (endsWithNewline && i == lines.length - 1 && lines[i].isEmpty()) {
-                continue;
-            }
-            String trimmed = lines[i].trim();
-            boolean textScore = trimmed.startsWith("评分:") && trimmed.contains("${score}");
-            boolean jsonScore = trimmed.startsWith("\"score\"") && trimmed.contains("${score}");
-            if (textScore || jsonScore) {
-                continue;
-            }
-            kept.add(lines[i]);
-        }
-        String result = String.join("\n", kept);
-        return endsWithNewline ? result + "\n" : result;
-    }
-
-    /** Split old dual-purpose templates into text and JSON templates without losing selections. */
-    private static Map<String, String> migrateNotificationTemplates(Config config, String legacyNotificationTemplate) {
-        String notificationContent = StrUtil.blankToDefault(legacyNotificationTemplate,
-                NotificationTemplate.DEFAULT_TEXT_CONTENT);
+    private static void normalizeNotificationTemplates(Config config) {
         List<NotificationTemplate> templates = config.getNotificationTemplateList();
-        Map<String, String> jsonTemplateIds = new java.util.HashMap<>();
-        java.util.Set<String> usedIds = templates.stream()
-                .filter(java.util.Objects::nonNull)
-                .map(NotificationTemplate::getId)
-                .filter(StrUtil::isNotBlank)
-                .collect(java.util.stream.Collectors.toSet());
         List<NotificationTemplate> normalized = new java.util.ArrayList<>();
-
         for (NotificationTemplate template : templates) {
             if (template == null) continue;
-            if (StrUtil.isNotBlank(template.getType()) && template.getContent() != null) {
-                boolean json = "JSON".equalsIgnoreCase(template.getType());
-                template.setType(json ? "JSON" : "TEXT");
-                String content = template.getContent();
-                if (StrUtil.isNotBlank(legacyNotificationTemplate)
-                        && "default".equals(template.getId())
-                        && NotificationTemplate.DEFAULT_TEXT_CONTENT.equals(content)) {
-                    content = legacyNotificationTemplate;
-                } else if ("default-json".equals(template.getId())
-                        && NotificationTemplate.LEGACY_DEFAULT_JSON_CONTENT.equals(content)) {
-                    content = NotificationTemplate.DEFAULT_JSON_CONTENT;
-                }
-                content = NotificationTemplate.replaceLegacyNotificationPlaceholder(content, notificationContent, json);
-                template.setContent(removeLegacyScorePlaceholders(content));
-                if (json) {
-                    template.setCustomRequestBody(content).setTelegramTemplate(null);
-                } else {
-                    template.setTelegramTemplate(content).setCustomRequestBody(null);
-                }
-                normalized.add(template);
-                continue;
+            boolean json = "JSON".equalsIgnoreCase(template.getType());
+            template.setType(json ? "JSON" : "TEXT")
+                    .setName(StrUtil.nullToEmpty(template.getName()))
+                    .setContent(StrUtil.nullToEmpty(template.getContent()));
+            if (StrUtil.isBlank(template.getId())) {
+                template.setId(java.util.UUID.randomUUID().toString());
             }
-
-            String textContent = NotificationTemplate.replaceLegacyNotificationPlaceholder(
-                    template.getTelegramTemplate(), notificationContent, false);
-            String jsonContent = NotificationTemplate.replaceLegacyNotificationPlaceholder(
-                    template.getCustomRequestBody(), notificationContent, true);
-            if (StrUtil.isNotBlank(textContent) && StrUtil.isNotBlank(jsonContent)) {
-                String legacyId = template.getId();
-                template.setType("TEXT").setContent(textContent).setCustomRequestBody(null);
-                normalized.add(template);
-
-                String jsonId = legacyId + "-json";
-                while (usedIds.contains(jsonId)) jsonId = java.util.UUID.randomUUID().toString();
-                usedIds.add(jsonId);
-                NotificationTemplate jsonTemplate = new NotificationTemplate()
-                        .setId(jsonId)
-                        .setName(StrUtil.blankToDefault(template.getName(), "通知模板") + " JSON")
-                        .setType("JSON")
-                        .setContent(jsonContent)
-                        .setCustomRequestBody(jsonContent);
-                normalized.add(jsonTemplate);
-                if (StrUtil.isNotBlank(legacyId)) jsonTemplateIds.put(legacyId, jsonId);
-            } else if (StrUtil.isNotBlank(jsonContent)) {
-                template.setType("JSON").setContent(jsonContent).setTelegramTemplate(null);
-                normalized.add(template);
-            } else {
-                template.setType("TEXT").setContent(StrUtil.nullToEmpty(textContent))
-                        .setTelegramTemplate(StrUtil.nullToEmpty(textContent)).setCustomRequestBody(null);
-                normalized.add(template);
-            }
+            normalized.add(template);
         }
-
         config.setNotificationTemplateList(normalized);
-        return jsonTemplateIds;
-    }
-
-    private static String replaceLegacyMessageVariable(String template) {
-        return template == null ? null : template.replace("${message}", "${notification}");
     }
 
     /**

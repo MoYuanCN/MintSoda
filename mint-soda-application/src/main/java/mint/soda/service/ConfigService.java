@@ -51,7 +51,7 @@ public class ConfigService {
         config.getLogin().setPassword("");
         config.setDownloadToolPassword("").setQbPassword("");
         config.setVersion(version)
-                .setGitInfo(getGitInfo()).setOutTradeNo("").setJwtKey("");
+                .setGitInfo(getGitInfo()).setJwtKey("");
         return config;
     }
 
@@ -86,10 +86,7 @@ public class ConfigService {
             newConfig.setQbPassword(config.getQbPassword());
         }
 
-        newConfig.setOutTradeNo(null).setJwtKey(null);
-        if (newConfig.getRssSleepSeconds() == null && newConfig.getRssSleepMinutes() != null) {
-            newConfig.setRssSleepSeconds(newConfig.getRssSleepMinutes() * 60);
-        }
+        newConfig.setJwtKey(null);
 
         CopyOptions copyOptions = CopyOptions
                 .create()

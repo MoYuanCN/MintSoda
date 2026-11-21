@@ -272,7 +272,7 @@ const tabKeyMap = {
     'customCss', 'customJs', 'sortType'
   ]),
   subscription: new Set([
-    'rss', 'rssSleepSeconds', 'rssSleepMinutes', 'rssConcurrency', 'rssTimeout',
+    'rss', 'rssSleepSeconds', 'rssConcurrency', 'rssTimeout',
     'fileExist', 'skip5', 'omit', 'updateTotalEpisodeNumber', 'forceUpdateTotalEpisodeNumber',
     'autoDisabled', 'completed', 'completedPathTemplate', 'standbyRss', 'coexist',
     'downloadNew', 'titleYear', 'offset', 'offsetType', 'bgmJpName', 'bgmImageSize',
@@ -294,8 +294,8 @@ const tabKeyMap = {
     'delete', 'awaitStalledUP', 'deleteStandbyRSSOnly',
     'priorityKeywordsEnable', 'priorityKeywords'
   ]),
-  match: new Set(['exclude', 'globalMatch', 'globalReverseMatchRules', 'globalReverseMatch', 'reverseMatchMissBehavior']),
-  notification: new Set(['notificationConfigList', 'notificationTemplateList', 'notificationTemplate', 'notificationStatusStyles']),
+  match: new Set(['exclude', 'globalMatch', 'globalReverseMatchRules', 'reverseMatchMissBehavior']),
+  notification: new Set(['notificationConfigList', 'notificationTemplateList', 'notificationStatusStyles']),
   metadata: new Set([
     'mikanHost', 'bgmApi', 'bgmTokenType', 'bgmToken', 'bgmAppID', 'bgmAppSecret',
     'bgmRefreshToken', 'bgmRedirectUri', 'tmdb', 'tmdbId', 'tmdbIdPlexMode',

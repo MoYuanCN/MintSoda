@@ -49,7 +49,7 @@ public class AniService {
      * @param override 是否覆盖重复订阅
      */
     public void addAni(Ani ani, Boolean override) {
-        // 导入接口与旧配置可能缺少字段，统一补齐后再进入下载流程。
+        // 导入接口可能缺少字段，统一补齐后再进入下载流程。
         DefaultAniFactory.normalize(ani);
         Optional<Ani> first = AniUtil.ANI_LIST.stream()
                 .filter(it -> it.getId().equals(ani.getId()))
