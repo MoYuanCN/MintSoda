@@ -1,6 +1,6 @@
 # 功能与实现说明
 
-本文说明 MintSoda 的功能范围与实现约定。功能用法见[使用指南](USER_GUIDE.md)，接口清单见 [API 参考](API.md)，字段与迁移见 [配置参考](CONFIG.md)，构建与协作见 [开发指南](DEVELOPMENT.md) 与 [贡献指南](CONTRIBUTING.md)，多语言见[多语言与翻译贡献](I18N.md)，安全边界见[安全说明](SECURITY.md)。
+本文说明 MintSoda 的功能范围与实现约定。功能用法见[使用指南](USER_GUIDE.md)，接口清单见 [API 参考](API.md)，字段见 [配置参考](CONFIG.md)，构建与协作见 [开发指南](DEVELOPMENT.md) 与 [贡献指南](CONTRIBUTING.md)，多语言见[多语言与翻译贡献](I18N.md)，安全边界见[安全说明](SECURITY.md)。
 
 当前版本：`3.3.0`。
 
@@ -41,7 +41,7 @@
 ### qBittorrent
 
 - 下载器为 qBittorrent。`qbAuthType` 区分 **API Key** 与 **用户名/密码** 两种认证，`qbUsername`、`qbPassword` 独立保存。
-- 旧配置加载时归一化为 qBittorrent，并按密码是否以 `qbt_` 开头推断认证方式。
+- 保存时按密码是否以 `qbt_` 开头推断认证方式。
 - 分类与标签统一由 `MintSoda` 写入。
 
 ### 订阅来源
@@ -51,7 +51,7 @@
 
 ### RSS 刷新
 
-- 刷新间隔以**秒**为单位（`rssSleepSeconds`，默认 900），`rssSleepMinutes` 在保存时继续写入以兼容旧版本。
+- 刷新间隔以**秒**为单位（`rssSleepSeconds`，默认 900）。
 - `rssConcurrency`（1-16，默认 4）控制并发预取，`rssTimeout` 范围 1-120 秒。
 - 每轮按固定间隔起跑并扣除本轮耗时，短间隔下不漂移、不空转。
 - 跨轮使用 **ETag 条件请求**，`304` 时复用上次内容；请求失败时退避并沿用最近一次成功内容。
@@ -106,7 +106,6 @@
 ### 新订阅默认值
 
 - `enabledGlobalMatch` / `importGlobalMatch` 与 `enabledGlobalReverseMatch` / `importGlobalReverseMatch`：新订阅可选择默认启用全局规则，或把当前规则复制为本地规则，二者互斥。
-- 旧全局反匹配字符串迁移为结构化的 `globalReverseMatchRules`；订阅内的旧 `reverseMatchKeywords` 迁移为 `reverseMatchRules` 后清空。
 
 ### 字幕组标记与路由记录
 
@@ -119,18 +118,18 @@
 
 ### 渠道
 
-通知类型为 `TELEGRAM`、`CUSTOM_REQUEST`、`EMBY_REFRESH` 与插件提供的 `PLUGIN`。旧 `WEB_HOOK` 配置加载时迁移为 `CUSTOM_REQUEST`。
+通知类型为 `TELEGRAM`、`CUSTOM_REQUEST`、`EMBY_REFRESH` 与插件提供的 `PLUGIN`。
 
 ### 状态文案
 
 - `Config.notificationStatusStyles` 按 `DOWNLOAD_START`、`DOWNLOAD_END`、`OMIT`、`ERROR`、`COMPLETED` 保存表情、状态名称与事件模板。
 - 事件模板支持 `${name}`（资源名或集数）与 `${source}`（备用 RSS 标记），并可继续使用订阅字段；留空时回落到默认文案。
-- 旧配置缺少该字段时由 `ConfigUtil.format` 逐项补齐，不覆盖用户已调整的值。
+- 缺少字段时由 `ConfigUtil.format` 逐项补齐，不覆盖用户已调整的值。
 
 ### 模板
 
 - 模板实体为 `id / name / type / content`，`type` 为 `TEXT` 或 `JSON`，可维护多套并按名称选择。
-- 模板直接渲染 `${title}`、`${subgroup}`、`${text}` 等字段变量；旧模板中的 `${notification}` 在迁移时展开，并保证 JSON 结构合法。
+- 模板直接渲染 `${title}`、`${subgroup}`、`${text}` 等字段变量，JSON 模板保证结构合法。
 - JSON 模板要求解析为合法 JSON，变量只放在字符串值内，渲染后用 Gson 序列化。
 - 模板删除后，引用它的通知回落到备用模板。
 
@@ -159,7 +158,6 @@ Body 有两种来源：
   - **环境变量**：`MINT_SODA_USERNAME` / `MINT_SODA_PASSWORD` 可强制覆盖，每次启动生效；不合规时拒绝启动并说明原因。
   - **`--setup`**：仅在尚未配置账号时进入 WebUI 初始化引导，不生成随机凭据；环境变量优先于该参数，账号已配置时该参数无效。
 - `/api/setupStatus` 与 `/api/setup`：后者仅在未初始化、且请求来自本机或内网时可用，服务端校验强度后只保存摘要。
-- 已有凭据的旧配置自动标记为已配置；仍是 `admin/admin` 的配置会在日志中提示尽快修改。
 
 ### 凭据变更
 
@@ -174,7 +172,6 @@ Body 有两种来源：
 - 页面明确提示不了解作用时不要修改，并提供一键恢复默认值（清空自定义种子地址与 User-Agent、关闭请求日志）。
 - 关闭总开关后自定义种子地址与请求日志立即失效，其余字段保留，点击“保存设置”后写入。
 - `customTorrentUrl` 支持 `<info_hash>` 或 `${info_hash}`，未写占位符时自动追加哈希；仅在总开关开启时由 `TorrentUtil` 使用。
-- 旧配置缺少该字段时按开启处理，显式关闭的保持不变。
 
 ### 默认安全开关
 
@@ -203,8 +200,8 @@ Body 有两种来源：
   - `JAVA`：独立 JAR。
   - `JAVASCRIPT`：ZIP 包由 Rhino 沙箱解释执行，无需编译。
   - `LUA`：ZIP 包由 LuaJ 解释执行，只装载基础库，单次调用 5 秒超时。
-- 插件来源抽象为 `PluginSource`（`JavaPluginSource` / `ScriptPluginSource` / `LuaPluginSource`）；描述文件兼容 `manifest.json`，安装时统一为 `plugin.json`。
-- 权限由 `PluginPermission` 枚举并按能力分组，读与写分开授权（`CONFIG_READ`/`CONFIG_WRITE`、`DATA_READ`/`DATA_WRITE`），取消下载单独用 `DOWNLOAD_CANCEL`；按插件保存在 `PluginRecord.grantedPermissions`，用户在插件页逐项开关，注册扩展点时由 `PluginContextImpl` 强制校验，保存后已启用插件立即重载。旧的整体标识 `CONFIG`、`DATA_DIR` 在保存时展开为读写两项。
+- 插件来源抽象为 `PluginSource`（`JavaPluginSource` / `ScriptPluginSource` / `LuaPluginSource`）；描述文件统一为 `plugin.json`。
+- 权限由 `PluginPermission` 枚举并按能力分组，读与写分开授权（`CONFIG_READ`/`CONFIG_WRITE`、`DATA_READ`/`DATA_WRITE`），取消下载单独用 `DOWNLOAD_CANCEL`；按插件保存在 `PluginRecord.grantedPermissions`，用户在插件页逐项开关，注册扩展点时由 `PluginContextImpl` 强制校验，保存后已启用插件立即重载。
 - 插件私有目录 `plugins/{id}/data` 在升级与重装时保留，卸载时删除；读写统一走 `PluginContext` 的按路径方法，路径经 `PluginPaths.dataFile` 规范化并限制在数据目录内，拒绝符号链接。
 - 设置备份包含整个 `plugins/` 目录但不含 `installed.json`；导入时逐条校验路径并在临时目录完成后整体替换，导入后 `PluginManager.rescan()` 按目录重建安装状态，插件默认停用。
 - 插件生命周期为加载、启用、停用、重载与卸载，单个插件失败不影响其他插件。
@@ -284,15 +281,13 @@ Body 有两种来源：
 
 1. 实体：`entity/Config.java`、`entity/Ani.java`。
 2. 默认值：`config/DefaultConfigFactory.java`、`config/DefaultAniFactory.java`。
-3. 旧配置补齐与迁移：`util/other/ConfigUtil.java` 的 `format` 及迁移方法。
+3. 字段补齐：`util/other/ConfigUtil.java` 的 `format`。
 4. 前端默认对象：`mint-soda-ui/src/js/config.js`、`src/js/ani.js`。
 5. 设置界面与文档。
 
-迁移规则：
+规则：
 
-- `format` 只补默认值、做显式迁移，不静默丢弃用户数据。
-- 反匹配、通知模板、凭据状态、qBittorrent 认证、秒级间隔、合集路径与外观字段都有各自的补齐或迁移分支。
-- 无法无损迁移时保留旧字段并写迁移逻辑。
-- 兼容字段（如 `rssSleepMinutes`、`notificationTemplate`、`telegramTemplate`、`customRequestBody`、`reverseMatchKeywords`）继续写入或保留。
+- `format` 只补默认值并做范围校正，不丢弃用户数据。
+- 反匹配、通知模板、凭据状态、qBittorrent 认证、秒级间隔、合集路径与外观字段都有各自的补齐分支。
 - 代码统一使用 `mint.soda` 命名空间与 `mint.soda:mint-soda-*` 坐标；引入外部实现时按本仓库的包名与命名调整后再合入。
 - 调整订阅、通知或配置逻辑时，优先检查 `MatchRuleUtil`、`CustomRequestNotification`、`LoginBootstrapUtil` 与 `ConfigUtil#format` 的既有行为。

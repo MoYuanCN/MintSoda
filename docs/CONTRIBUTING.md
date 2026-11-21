@@ -7,7 +7,7 @@
 - [参与方式](#参与方式)
 - [分支与提交](#分支与提交)
 - [代码风格](#代码风格)
-- [配置与兼容](#配置与兼容)
+- [配置字段](#配置字段)
 - [业务约束](#业务约束)
 - [构建与验证](#构建与验证)
 - [评审清单](#评审清单)
@@ -17,18 +17,18 @@
 ## 参与方式
 
 - 提交前先确认问题能在最新发布版本复现，并使用 Issue 模板说明运行平台（Linux / Windows）、程序版本和日志。
-- 功能改动先描述使用场景与行为，再实现；涉及配置格式或匹配语义的改动需要在说明中写清兼容策略。
+- 功能改动先描述使用场景与行为，再实现；涉及配置格式或匹配语义的改动需要在说明中写清影响范围。
 - 订阅与下载行为以本仓库现有实现为准，调整前先确认 `MatchRuleUtil` 与下载链路的既有约定。
 
 ## 分支与提交
 
-- 从 `main` 派生功能分支，命名体现范围，例如 `feat/reverse-match`、`fix/config-migration`、`docs/security`。
+- 从 `main` 派生功能分支，命名体现范围，例如 `feat/reverse-match`、`fix/config-defaults`、`docs/security`。
 - 使用 Conventional Commits：`<type>(<scope>): <中文摘要>`。
   - `type` 与 `scope` 保持英文小写，**摘要必须使用中文**，不要用英文动词开头。
   - 常用 type：`feat`、`fix`、`refactor`、`perf`、`build`、`ci`、`docs`、`test`、`chore`。
   - 常用 scope：`match`、`notification`、`config`、`security`、`ui`、`download`、`plugin`、`build`、`release`、`docs`。
-  - 示例：`feat(match): 支持全局反匹配规则`、`fix(config): 保留旧的分钟字段`、`docs(plugin): 补充 Lua 与权限说明`。
-- 摘要不超过 80 个字符，句末不加句号；正文同样使用中文，说明动机、兼容影响与验证方式。
+  - 示例：`feat(match): 支持全局反匹配规则`、`fix(config): 校正刷新间隔范围`、`docs(plugin): 补充 Lua 与权限说明`。
+- 摘要不超过 80 个字符，句末不加句号；正文同样使用中文，说明动机、影响范围与验证方式。
 - 提交信息可用 `bash .github/scripts/check-commit-messages.sh` 自查；启用仓库自带钩子后，每次提交都会自动校验：
 
   ```bash
@@ -36,7 +36,7 @@
   ```
 
 - PR 标题按同样格式校验，CI 会检查提交信息、PR 标题与工作流语法。
-- 一次提交只解决一件事；功能改动与配置迁移、格式化、依赖升级分开提交。
+- 一次提交只解决一件事；功能改动与格式化、依赖升级分开提交。
 - 不要提交 `.tools/`、`mint-soda-ui/node/`、`mint-soda-ui/.tools/`、`target/`、`dist/`、`node_modules/`、配置目录、日志、备份或本机交接文件。
 
 ## 代码风格
@@ -46,25 +46,24 @@
 - 前端：Vue 3 `<script setup>` + Element Plus。`.vue` 模板与脚本 2 空格缩进，`src/js/config.js` 等配置对象 4 空格缩进。请求统一走 `src/js/api.js` / `src/js/http.js`。
 - 界面文案统一走 `vue-i18n`，不要在模板或脚本中硬编码中文；新增或修改文案的流程见[多语言与翻译贡献](I18N.md)。
 - 命名沿用现有风格：Java 类 `PascalCase`、方法与变量 `camelCase`；前端组件与视图用 `PascalCase.vue`，工具模块用小写文件名。
-- 注释只写“为什么”，不写“做了什么”，语言与所在文件一致；配置迁移、匹配优先级等易错逻辑应保留简短说明。
+- 注释只写“为什么”，不写“做了什么”，语言与所在文件一致；匹配优先级等易错逻辑应保留简短说明。
 
-## 配置与兼容
+## 配置字段
 
-配置以 JSON 持久化（`config/config.json`，数据在配置目录同级的 `data/`），升级用户可能保留任意旧版本文件。新增或修改配置字段时必须同时处理：
+配置以 JSON 持久化（`config/config.json`，数据在配置目录同级的 `data/`）。新增或修改配置字段时必须同时处理：
 
 1. 实体：`mint-soda-application/.../entity/Config.java`（或对应实体）。
 2. 默认值：`config/DefaultConfigFactory.java`。
-3. 旧配置补齐与迁移：`util/other/ConfigUtil.java` 的 `format` 及相关方法。
+3. 字段补齐：`util/other/ConfigUtil.java` 的 `format`。
 4. 前端默认对象：`mint-soda-ui/src/js/config.js`。
 5. 设置界面：`mint-soda-ui/src/view/config/` 下对应视图。
 6. 文档：`docs/USER_GUIDE.md`，必要时同步 `docs/DEVELOPMENT.md`。
 
 约束：
 
-- 旧 JSON 缺少新字段时使用安全默认值，不要求用户重建配置。
-- 迁移只做显式转换，不静默丢弃数据；无法无损迁移时保留旧字段并写迁移逻辑。
+- 缺少新字段时使用安全默认值，不要求用户重建配置。
+- `format` 只补默认值并做范围校正，不丢弃已有数据。
 - `ConfigService#setConfig` 中“空值表示不修改”的字段（如密码类）在改动时要保持该语义。
-- 兼容字段（`rssSleepMinutes`、`notificationTemplate`、`telegramTemplate`、`customRequestBody` 等）继续保留写入，不要删除读取路径。
 
 ## 业务约束
 
@@ -95,7 +94,7 @@ bash ./package.sh                            # JAR + Windows EXE
 - 是否读写配置文件之外的用户路径；路径是否做了规范化与根目录约束。
 - 是否泄露凭据、令牌、真实配置或日志内容到代码、注释、测试数据与文档。
 - 前端是否引入新的 `v-html`、内联脚本或不可信外部资源。
-- 配置六处（实体、默认值、迁移、前端默认对象、设置界面、文档）是否同步更新，字段表见 [配置参考](CONFIG.md)。
+- 配置六处（实体、默认值、字段补齐、前端默认对象、设置界面、文档）是否同步更新，字段表见 [配置参考](CONFIG.md)。
 - 新增或删除接口时，是否同步更新 `docs/API.md` 与公开接口说明。
 
 ## 发布流程

@@ -107,10 +107,9 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 
 - Java 使用现有包结构和 Lombok 实体风格；前端使用 Vue 3 `<script setup>` 与现有组件样式。
 - 界面文案统一通过 `mint-soda-ui/src/i18n/` 的 `$t` / `t` 获取，新增文案需同步 `locales` 下三种语言；流程见[多语言与翻译贡献](I18N.md)。
-- 配置字段需覆盖六处：实体类、后端默认值、旧配置补齐与迁移、前端默认对象、对应设置界面、用户指南；清单见 [配置变更清单](#配置变更清单)。
+- 配置字段需覆盖六处：实体类、后端默认值、字段补齐、前端默认对象、对应设置界面、用户指南；清单见 [配置变更清单](#配置变更清单)。
 - 一轮 RSS 刷新用 `AniUtil.beginDeferredSync` / `endDeferredSync` 包裹，期间 `AniUtil.sync` 只标记待保存，结束时写一次 `data/subscriptions.json`；新增的刷新入口要保持同样包裹，否则会退化为逐条写盘。
-- 复用通知模板使用 `id / name / type / content` 字段；`type` 为 `TEXT` 或 `JSON`。更改持久化格式时，保留旧字段读取能力并在 `ConfigUtil.format` 中迁移已有配置。
-- 旧版 `Config.notificationTemplate` 是完整消息正文，迁移时应并入默认文本通知模板；模板应直接渲染 `${title}`、`${subgroup}`、`${text}` 等字段，不再嵌套 `${notification}`。
+- 通知模板使用 `id / name / type / content` 字段；`type` 为 `TEXT` 或 `JSON`，直接渲染 `${title}`、`${subgroup}`、`${text}` 等字段变量。
 - 实验性功能由 `developerOptionsEnabled` 控制，默认开启，无需额外验证；关闭后自定义种子地址与请求日志立即失效，设置页提供一键恢复默认值。
 - 过滤规则或业务条件有多个调用点时抽取共享逻辑。RSS 下载、RSS 预览和合集预览应保持一致。
 - 合集保存位置统一由 `CollectionService#resolveDownloadPath` 计算：优先使用 `collectionDownloadPathTemplate`，其次为会话中的自定义位置，最后回落到普通保存位置；新增合集入口不要自行读取 `Ani#customDownloadPathTemplate`。
@@ -118,7 +117,7 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 - 短间隔轮询依赖单轮缓存：`ItemsUtil#beginRssBatch`/`endRssBatch`、`TorrentUtil#beginPass`/`endPass`、`DownloadService#beginPass`/`endPass` 分别缓存 RSS 响应、下载器任务列表和本地目录列表。新增轮次入口时要成对调用，避免使用过期数据。
 - 下载路径计算较重，单轮内会按订阅字段做记忆化；修改路径模板相关字段时同步检查缓存键。
 - 修改配置语义时更新用户指南；修改发布流程时同步检查 workflow、安装脚本、README 和更新说明。
-- 保持配置字段向后兼容。已有 JSON 中缺少新字段时应采用安全默认值，不要求用户手工重建配置。
+- 已有 JSON 中缺少新字段时应采用安全默认值，不要求用户手工重建配置。
 - 提交遵循 Conventional Commits，例如 `feat(match): add global reverse rules`、`docs: document fork-specific behavior`、`build: remove container publishing`。
 
 ## 配置变更清单
@@ -127,29 +126,28 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 
 1. 实体：`entity/Config.java`（或对应实体）。
 2. 默认值：`config/DefaultConfigFactory.java`。
-3. 旧配置补齐与迁移：`util/other/ConfigUtil.java` 的 `format` 及相关方法。
+3. 字段补齐：`util/other/ConfigUtil.java` 的 `format`。
 4. 前端默认对象：`mint-soda-ui/src/js/config.js`。
 5. 设置界面：`mint-soda-ui/src/view/config/*.vue`。
 6. 文档：`docs/USER_GUIDE.md` 与 `docs/CONFIG.md` 的字段表，必要时同步本文件与 `docs/SPECIAL_FEATURE.md`。
 
 规则：
 
-- 旧 JSON 缺少新字段时必须安全降级，不能让用户重建配置。
-- `format` 只补默认值、做显式迁移，不静默丢弃用户已有数据；无法无损迁移时保留旧字段并写迁移逻辑。
+- JSON 缺少新字段时必须安全降级，不能让用户重建配置。
+- `format` 只补默认值并做范围校正，不丢弃用户已有数据。
 - 密码类字段在前端传空表示“不修改”，后端 `ConfigService#setConfig` 据此保留旧值。
-- 兼容字段（`rssSleepMinutes`、`notificationTemplate`、`telegramTemplate`、`customRequestBody`）继续写入，仅作兼容用途。
 
 ## 测试与自检
 
 - 现有自动化测试只有 `mint-soda-application/src/test/java/mint/soda/MintSodaApplicationTests.java`，会访问 Bangumi 接口，依赖网络。
-- 用户未要求测试时不要主动新增测试；需要验证时优先选择可离线覆盖的点：配置迁移、模板渲染、匹配优先级、插件权限解析。
+- 用户未要求测试时不要主动新增测试；需要验证时优先选择可离线覆盖的点：模板渲染、匹配优先级、插件权限解析。
 - 提交前至少运行 `mvn -B package -DskipTests --file pom.xml`；改动了前端则先执行一次 `pnpm build`。
 - 提交信息可以用仓库脚本自查：`bash .github/scripts/check-commit-messages.sh`；启用本地钩子后每次提交都会自动检查，见[贡献指南 · 分支与提交](CONTRIBUTING.md#分支与提交)。
 - 改动工作流时用 `actionlint` 校验 `.github/workflows/*.yml` 与 `.github/actions/*/action.yml`。
 
 ## 匹配规则维护
 
-当前规则入口由 `MatchRuleUtil` 统一处理，RSS 下载与合集预览调用同一方法。反匹配规则由标题正则和目标字幕组组成；规则命中时使用目标字幕组。规则优先级和反匹配未命中行为定义见[用户指南](USER_GUIDE.md#标题匹配规则)。若改变判定顺序、配置迁移方式或规则格式，请同时更新该文档和两个界面的标题测试行为。
+当前规则入口由 `MatchRuleUtil` 统一处理，RSS 下载与合集预览调用同一方法。反匹配规则由标题正则和目标字幕组组成；规则命中时使用目标字幕组。规则优先级和反匹配未命中行为定义见[用户指南](USER_GUIDE.md#标题匹配规则)。若改变判定顺序或规则格式，请同时更新该文档和两个界面的标题测试行为。
 
 ## CI 与发布
 
@@ -167,7 +165,7 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 ## 延伸阅读
 
 - [API 参考](API.md)：接口清单、鉴权与统一返回体。
-- [配置参考](CONFIG.md)：`Config` 全字段、默认值、取值约束与迁移。
+- [配置参考](CONFIG.md)：`Config` 全字段、默认值、取值约束。
 - [插件开发指南](PLUGIN_DEVELOPMENT.md)：扩展点、权限与三种运行时。
 - [多语言与翻译贡献](I18N.md)：词条结构与新增语言流程。
 - [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [文档导航](README.md)。

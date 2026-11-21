@@ -24,7 +24,7 @@
 
 MintSoda 只面向 Windows 和 Linux。发布页提供 Windows EXE 与 JAR，以及 Linux 使用的 JAR。运行 JAR 需要 Java 25。
 
-- **Windows EXE**：配置与数据保存在 EXE 同目录下的 `config/` 与 `data/`。首次运行会创建这两个目录。检测到旧版 `%USERPROFILE%/mint-soda/` 配置且目标目录还没有配置文件时，程序会复制旧配置；原目录会保留。
+- **Windows EXE**：配置与数据保存在 EXE 同目录下的 `config/` 与 `data/`。首次运行会创建这两个目录。
 - **Windows 或 Linux 的 JAR**：若设置了 `CONFIG` 环境变量，则使用该目录；否则程序所在目录存在 `config/` 或 `data/` 时使用程序目录（适合把目录挂载进容器或隔离环境）；再否则当前工作目录存在 `config/` 时使用它。Windows 以上都没有时使用用户目录下的 `MintSoda/`；Linux 使用当前工作目录下的 `config/`。
 - **Linux 一键安装**：`curl -fsSL https://raw.githubusercontent.com/MoYuanCN/MintSoda/main/linux/install.sh | sudo bash` 会把 JAR 安装到执行命令时所在的目录（不新建子目录）并注册 systemd 服务。安装过程中会在终端依次询问用户名与两次密码（密码输入时不回显）：用户名需 3-32 位字母、数字、下划线或连字符，密码至少 8 位且包含大写字母、小写字母、数字、符号中的至少两类；直接回车跳过则由程序在首次启动生成随机凭据。也可用 `--username` / `--password` 直接传入，或用 `--setup` 在尚未配置账号时跳过询问并在 WebUI 中完成初始化，`--port` 修改端口，`--dir` 指定目录，`--yes` 跳过所有确认。安装完成后运行 `mintsoda` 打开管理菜单，可查看运行状态、版本、更新、启停和日志，也可直接使用 `mintsoda status` 等命令。
 - **Linux 固定目录安装**：`sudo bash linux/install-legacy.sh` 会把服务安装到 `/opt/mint-soda/`。安装脚本需要联网下载 JAR 和 Java 25。
@@ -37,12 +37,12 @@ MintSoda 只面向 Windows 和 Linux。发布页提供 Windows EXE 与 JAR，以
 | JAR，设置了 `CONFIG` | `CONFIG` 指向的目录 | 目录名为 `config` 时为其同级的 `data/`，否则在其内部 |
 | JAR，程序目录存在 `config/` 或 `data/` | 程序目录的 `config/` | 程序目录的 `data/` |
 | JAR，当前目录存在 `config/` | 当前目录的 `config/` | 同级的 `data/` |
-| Windows JAR，以上都没有 | 用户目录下的 `MintSoda/`（检测到旧的 `mint-soda/` 会复制） | 同级的 `data/` |
+| Windows JAR，以上都没有 | 用户目录下的 `MintSoda/` | 同级的 `data/` |
 | Linux JAR，以上都没有 | 当前工作目录的 `config/` | 同级的 `data/` |
 
 程序启动时会检查配置目录与数据目录是否可写：只读挂载或运行用户没有权限时直接退出并说明是哪个目录不可写，不会带着问题继续运行。
 
-配置目录只保存设置文件 `config.json`。其余数据统一放在配置目录同级的 `data/`：订阅、封面与预览图缓存、上传图片、种子、插件与日志都在这里。备份与迁移时整体复制 `config/` 与 `data/` 即可；各配置字段的含义见[配置参考](CONFIG.md)。从旧版本升级时，原配置目录内的 `config.v2.json`、`ani.v2.json`、`files/`、`img/`、`ui-assets/`、`plugins/`、`torrents/`、`logs/` 会在启动时自动迁移到新结构。
+配置目录只保存设置文件 `config.json`。其余数据统一放在配置目录同级的 `data/`：订阅、封面与预览图缓存、上传图片、种子、插件与日志都在这里。备份与迁移时整体复制 `config/` 与 `data/` 即可；各配置字段的含义见[配置参考](CONFIG.md)。
 
 首次启动不再内置 `admin/admin`：
 
@@ -108,8 +108,6 @@ MintSoda 只面向 Windows 和 Linux。发布页提供 Windows EXE 与 JAR，以
 - RSS 请求失败时会沿用上次成功的内容，并在短时间内退避，避免短间隔轮询持续请求异常站点；没有历史内容时本轮跳过该地址。
 - “RSS超时”是单个请求的最长等待时间，默认 20 秒。
 - 一轮刷新结束时才统一保存订阅进度，避免短间隔下每个订阅都触发一次写盘。
-
-旧配置中的分钟间隔会自动转换为秒。配置升级后可以在设置页确认刷新间隔。
 
 订阅页顶部提供排序下拉，可临时按拼音、标题、更新时间、更新星期或备用 RSS 数量排序；默认排序在“设置 → 外观 → 布局与行为”中配置，临时切换不会改动默认值。
 
@@ -204,7 +202,7 @@ MintSoda 只面向 Windows 和 Linux。发布页提供 Windows EXE 与 JAR，以
 
 在“设置 → 通知”的“通知状态样式”中可以逐项修改每种状态的表情、名称与事件文案。事件模板支持 `${name}`（资源名或集数，如 `S01E02`）、`${source}`（备用 RSS 标记，普通订阅为空）以及订阅字段如 `${title}`、`${subgroup}`；留空则沿用默认值。
 
-默认文本模板包含事件类型、标题、TMDB / BGM、字幕组、集数进度、首播日期、事件和保存路径。文本和 JSON 模板都直接使用通知变量，例如 `${subgroup}`、`${title}`、`${text}`；JSON 变量需放在字符串值中，例如 `{"subgroup":"${subgroup}","event":"${text}"}`。旧配置中的 `${notification}` 会迁移为旧的完整通知内容。
+默认文本模板包含事件类型、标题、TMDB / BGM、字幕组、集数进度、首播日期、事件和保存路径。文本和 JSON 模板都直接使用通知变量，例如 `${subgroup}`、`${title}`、`${text}`；JSON 变量需放在字符串值中，例如 `{"subgroup":"${subgroup}","event":"${text}"}`。
 
 ## 实验性功能
 

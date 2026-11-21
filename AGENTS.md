@@ -54,7 +54,7 @@ bash ./package.sh
 - 新增 REST 接口放在对应的 `*Controller`，返回 `Result<T>`，并加 `@Operation` 说明。
 - 业务异常用 `IllegalArgumentException`/`IllegalStateException`/`ResultException`，由 `handle/CustomExceptionHandler` 统一转成 `Result`；不要在控制器里手写响应体。
 - 时间、文件、URL、正则等通用处理优先使用项目已有的 Hutool 工具与 `commons` 下的封装。
-- 不要在源码中添加与实现无关的注释；只在复杂规则（如匹配优先级、迁移兼容）处写简短说明，语言与现有代码一致（中文）。
+- 不要在源码中添加与实现无关的注释；只在复杂规则（如匹配优先级）处写简短说明，语言与现有代码一致（中文）。
 
 ### 前端（Vue / JavaScript）
 
@@ -70,7 +70,7 @@ bash ./package.sh
 
 1. 实体：`entity/Config.java`（或对应实体）。
 2. 默认值：`config/DefaultConfigFactory.java`。
-3. 旧配置补齐与迁移：`util/other/ConfigUtil.java` 的 `format` 及相关迁移方法。
+3. 字段补齐：`util/other/ConfigUtil.java` 的 `format`。
 4. 前端默认对象：`mint-soda-ui/src/js/config.js`。
 5. 设置界面：对应的 `mint-soda-ui/src/view/config/*.vue`。
 6. 文档：`docs/USER_GUIDE.md` 与 `docs/CONFIG.md` 的字段表，必要时 `docs/DEVELOPMENT.md`。
@@ -78,9 +78,8 @@ bash ./package.sh
 规则：
 
 - 旧 JSON 缺少新字段时必须安全降级，不能让用户重建配置。
-- `format` 只补默认值、做显式迁移，不静默丢弃用户已有数据；无法无损迁移时保留旧字段并写迁移逻辑。
+- `format` 只补默认值并做范围校正，不丢弃用户已有数据。
 - 保存配置的入口是 `ConfigService#setConfig`；密码类字段在前端传空表示"不修改"，后端据此保留旧值，改动时要维持该语义。
-- 需要保留的旧字段（如 `rssSleepMinutes`、`notificationTemplate`、`telegramTemplate`、`customRequestBody`）继续写入，仅作为兼容用途。
 
 ## 匹配规则
 
@@ -89,11 +88,11 @@ bash ./package.sh
 - 反匹配命中时使用规则指定的字幕组；启用反匹配但未命中时按订阅的 `reverseMatchMissBehavior`（`SKIP` 默认、`NORMAL`、`ALLOW`）处理。
 - 反匹配命中的条目仍要走完集数解析与后续集数规则（偏移、`notDownload`、去重、`skip5`）；每个字幕组的独立偏移存在 `Ani.reverseMatchSubgroupOffsets`，由 `RenameUtil` 叠加到订阅偏移上，不要另写一套集数计算。
 - 规则语法：`{{字幕组}}:正则` 限定来源字幕组；反匹配规则由 `pattern` + `subgroup` 组成。
-- 改动判定顺序、迁移方式或规则格式时，同步更新 `docs/USER_GUIDE.md` 与两个前端测试区（`ReverseMatchView.vue`、`GlobalReverseMatchView.vue`）。
+- 改动判定顺序或规则格式时，同步更新 `docs/USER_GUIDE.md` 与两个前端测试区（`ReverseMatchView.vue`、`GlobalReverseMatchView.vue`）。
 
 ## 通知
 
-- 通知类型仅保留 `TELEGRAM`、`CUSTOM_REQUEST`、`EMBY_REFRESH`；`WEB_HOOK` 只用于读取旧配置，加载时迁移为 `CUSTOM_REQUEST`。
+- 通知类型仅保留 `TELEGRAM`、`CUSTOM_REQUEST`、`EMBY_REFRESH`、`PLUGIN`。
 - 模板实体字段为 `id / name / type / content`，`type` 为 `TEXT` 或 `JSON`。
 - 模板直接渲染 `${title}`、`${subgroup}`、`${text}` 等字段变量；新界面与文档中不得再使用 `${notification}` 嵌套整段消息。
 - JSON 模板必须解析为合法 JSON，变量只放在字符串值内，再用 Gson 序列化，避免转义问题。
@@ -139,7 +138,7 @@ bash ./package.sh
 
 - 对外可见的标识统一使用 `MintSoda`（产物名、User-Agent、日志、服务名、标签、备份与 ICS 名称），命名空间统一为 `mint.soda`，Maven 坐标为 `mint.soda:mint-soda-*`，不要改回任何历史名称。
 - 不要恢复已移除的功能：邮件/QQ/Server 酱/Bark 通知、Aria2/Transmission 下载器、qBittorrent 任务进度页、内置播放与刮削、OpenList 上传、AnimeGarden、Bangumi 点格子、摸鱼检测、trackers 更新、Docker、macOS。
-- 不要把下载器默认值或配置迁移方向改为 qBittorrent 之外的类型；`ConfigUtil.format` 会强制归一化为 qBittorrent。
+- 不要把下载器默认值改为 qBittorrent 之外的类型；`ConfigUtil.format` 会强制归一化为 qBittorrent。
 - 不要重新引入 `UPDATE.md` 依赖，Release 说明由 GitHub 自动生成。
 - 不要在关于页或文档中指向非本仓库的仓库与社群链接。
 - 不要修改构建工具版本（Java 25、Node v26.12.1、pnpm 12.15.0）而不验证 JAR 与 EXE 同时可用。
@@ -148,12 +147,12 @@ bash ./package.sh
 ## 测试
 
 - 现有测试仅 `mint-soda-application/src/test/java/mint/soda/MintSodaApplicationTests.java`，会访问 Bangumi 接口，依赖网络。
-- 用户未要求测试时，不要主动新增或运行测试；需要验证时优先选择配置迁移、模板渲染、匹配优先级这类可离线覆盖的点。
+- 用户未要求测试时，不要主动新增或运行测试；需要验证时优先选择模板渲染、匹配优先级这类可离线覆盖的点。
 - 提交前至少保证 `mvn -B package -DskipTests` 通过；改动工作流时用 `actionlint` 校验 `.github/workflows/*.yml` 与 `.github/actions/*/action.yml`。
 - 提交信息由 `.github/scripts/check-subject.sh` 校验；可用 `git config core.hooksPath .githooks` 启用本地钩子，CI 会复核提交信息与 PR 标题。
 
 ## 提交与交付
 
 - 使用 Conventional Commits：`<type>(<scope>): <中文摘要>`；type 与 scope 保持英文小写，摘要与正文使用中文，不要在摘要里用英文祈使句。常用 scope：`match`、`notification`、`config`、`security`、`ui`、`download`、`plugin`、`build`、`release`、`docs`。
-- 一次提交只做一件事；配置迁移与功能改动尽量分开，方便回溯。
-- 交付前自检：配置字段清单是否齐全、旧配置是否仍可加载、下载/预览是否共用判定、日志是否泄露敏感值、文档是否同步、构建是否通过。
+- 一次提交只做一件事，方便回溯。
+- 交付前自检：配置字段清单是否齐全、缺少字段时能否安全降级、下载/预览是否共用判定、日志是否泄露敏感值、文档是否同步、构建是否通过。

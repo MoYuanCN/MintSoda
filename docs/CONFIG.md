@@ -1,6 +1,6 @@
 # 配置参考
 
-设置保存在 `config/config.json`，订阅保存在 `data/subscriptions.json`，两者都由程序读写，不建议在服务运行时手工编辑。本文列出 `Config` 的全部字段、类型与默认值，便于备份比对、迁移排查和二次开发。
+设置保存在 `config/config.json`，订阅保存在 `data/subscriptions.json`，两者都由程序读写，不建议在服务运行时手工编辑。本文列出 `Config` 的全部字段、类型与默认值，便于备份比对与二次开发。
 
 > 面向使用者的界面说明见[使用指南](USER_GUIDE.md)，接口清单见 [API 参考](API.md)，改动字段时必须遵守的流程见[开发指南 · 配置变更清单](DEVELOPMENT.md#配置变更清单)。
 
@@ -9,7 +9,6 @@
 - [文件与加载](#文件与加载)
 - [字段清单](#字段清单)
 - [取值约束](#取值约束)
-- [兼容与迁移](#兼容与迁移)
 - [安全相关字段](#安全相关字段)
 - [新增字段的流程](#新增字段的流程)
 
@@ -24,9 +23,9 @@
 
 目录选择：`CONFIG` 环境变量或 `--config=` 优先；未指定时，程序目录（JAR / EXE 所在目录）存在 `config/` 或 `data/` 就使用程序目录，便于把两个目录直接挂载进容器或隔离环境；否则使用工作目录下的 `config/`，Windows 再回落到用户目录的 `MintSoda/`。启动时会校验两个目录可写，失败即退出并指明目录。
 
-加载顺序：先由 `DefaultConfigFactory` 生成完整默认值，再把磁盘上的 JSON 覆盖上去（`null` 不覆盖），最后由 `ConfigUtil#format` 补齐缺失字段、执行迁移与范围校正。因此旧配置缺字段不会导致启动失败。
+加载顺序：先由 `DefaultConfigFactory` 生成完整默认值，再把磁盘上的 JSON 覆盖上去（`null` 不覆盖），最后由 `ConfigUtil#format` 补齐缺失字段并做范围校正。
 
-自动备份的内容是 `data/images/covers/`、`data/torrents/`、`data/images/assets/`、`data/subscriptions.json`、`config/config.json` 与整个插件目录（含私有 `data/`，不含 `installed.json`），可用 `/api/importBackup` 或设置页导入恢复。旧版备份中的 `ani.v2.json`、`config.v2.json`、`files/`、`img/`、`ui-assets/` 等条目在导入时自动映射到新位置。
+自动备份的内容是 `data/images/covers/`、`data/torrents/`、`data/images/assets/`、`data/subscriptions.json`、`config/config.json` 与整个插件目录（含私有 `data/`，不含 `installed.json`），可用 `/api/importBackup` 或设置页导入恢复；导入只接受 `data/` 与 `config.json`、`subscriptions.json` 条目。
 
 ## 字段清单
 
@@ -95,7 +94,6 @@
 | --- | --- | --- | --- |
 | `rss` | `Boolean` | `true` | RSS 开关 |
 | `rssSleepSeconds` | `Integer` | `900`（15 分钟） | RSS 间隔(秒) |
-| `rssSleepMinutes` | `Integer` | `15`（由 `rssSleepSeconds` 回写） | 旧版 RSS 间隔（分钟），仅作兼容，保存时由 `rssSleepSeconds` 回写 |
 | `rssTimeout` | `Integer` | `20` | RSS 超时时间(秒) |
 | `rssConcurrency` | `Integer` | `4` | RSS 并发数 |
 | `rename` | `Boolean` | `true` | 自动重命名 |
@@ -127,7 +125,6 @@
 | `globalMatch` | `List<String>` | `[]` | 全局匹配规则，格式 `{{字幕组}}:正则` |
 | `enabledGlobalMatch` | `Boolean` | `false` | 添加订阅时默认启用全局匹配 |
 | `importGlobalMatch` | `Boolean` | `false` | 添加订阅时默认导入全局匹配 |
-| `globalReverseMatch` | `List<String>` | `[]` | 旧版全局反匹配列表，仅用于迁移到 `globalReverseMatchRules` |
 | `globalReverseMatchRules` | `List<ReverseMatchRule>` | `[]` | 全局反匹配规则，每项含 `id`、`pattern`、`subgroup` |
 | `enabledGlobalReverseMatch` | `Boolean` | `false` | 添加订阅时默认启用全局反匹配 |
 | `importGlobalReverseMatch` | `Boolean` | `false` | 添加订阅时默认导入全局反匹配 |
@@ -144,7 +141,6 @@
 | `notificationConfigList` | `List<NotificationConfig>` | `[]` | 通知配置列表 |
 | `notificationTemplateList` | `List<NotificationTemplate>` | 内置“默认文本”“默认 JSON” | 共享通知模板，字段为 `id / name / type / content` |
 | `notificationStatusStyles` | `Map<String, NotificationStatusStyle>` | 五种状态的默认表情、名称与事件模板 | 通知状态样式，键为 `DOWNLOAD_START`、`DOWNLOAD_END`、`OMIT`、`ERROR`、`COMPLETED`；字段为 `emoji / label / template` |
-| `notificationTemplate` | `String` | 空 | 旧版消息模板，仅用于迁移 |
 
 ### 认证与安全
 
@@ -246,9 +242,8 @@
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `sortType` | `AniSortTypeEnum` | `PINYIN` | 订阅默认排序，旧配置中的 `SCORE` 会回落为 `PINYIN` |
+| `sortType` | `AniSortTypeEnum` | `PINYIN` | 订阅默认排序 |
 | `autoStart` | `Boolean` | `false` | 开机自启动 |
-| `outTradeNo` | `String` | 空 | 旧版缓存标识，现仅为兼容保留，不参与逻辑 |
 | `gitInfo` | `GitInfo` | 不落盘 | 读取时由构建信息填充，仅出现在接口响应中 |
 ## 取值约束
 
@@ -257,30 +252,13 @@
 | 字段 | 约束 |
 | --- | --- |
 | `rssConcurrency` | 1–16 |
-| `rssSleepSeconds` | 不小于 1，保存时同步回写 `rssSleepMinutes` |
+| `rssSleepSeconds` | 不小于 1 |
 | `backgroundBlur` | 0–40 |
 | `backgroundOpacity` | 0–100 |
 | `cacheAutoClearHours` | 1–720 |
 | `customUserAgent` | 去除换行与控制字符，最长 256 |
 
 `downloadToolType` 会被强制归一化为 `qBittorrent`；`downloadToolPassword` 以 `qbt_` 开头时 `qbAuthType` 视为 `API_KEY`，否则为 `USER_PASSWORD`。
-
-## 兼容与迁移
-
-以下字段只为读取旧配置而保留，新代码不应依赖：
-
-| 字段 | 说明 |
-| --- | --- |
-| `rssSleepMinutes` | 旧版 RSS 间隔（分钟），由 `rssSleepSeconds` 回写 |
-| `notificationTemplate` | 旧版整段消息正文，加载时并入默认文本模板 |
-| `globalReverseMatch` | 旧版全局反匹配列表，迁移到 `globalReverseMatchRules` |
-
-迁移原则：只补默认值与做显式转换，不静默丢弃用户数据；无法无损迁移时保留旧字段并写迁移逻辑。
-
-通知侧还有两类旧数据会就地迁移：
-
-- 通知类型 `WEB_HOOK` 转换为 `CUSTOM_REQUEST`，URL、请求头与请求体中的旧占位符一并替换。
-- `NotificationConfig` 上的 `notificationTemplate`、`telegramTemplate`、`customRequestBody` 属于渠道级旧字段，加载时并入共享模板（`notificationTemplateList`），之后只写共享模板。
 
 ## 安全相关字段
 
@@ -293,7 +271,7 @@
 | `ipWhitelist`、`ipWhitelistStr`、`innerIP` | 访问控制，默认关闭，启用后行为不得削弱 |
 | `allowCors` | 默认 `false`，不要为方便调试长期开启 |
 
-`GET /api/config` 返回前会把 `login.password`、`downloadToolPassword`、`qbPassword`、`jwtKey`、`outTradeNo` 置空，并附带运行时的 `version` 与 `gitInfo`；`apiKey` 与 `bgmToken` 等需要回显的字段仍会返回，因此该接口必须保持登录鉴权。保存时密码类字段传空表示“不修改”。详见[安全说明](SECURITY.md)。
+`GET /api/config` 返回前会把 `login.password`、`downloadToolPassword`、`qbPassword`、`jwtKey` 置空，并附带运行时的 `version` 与 `gitInfo`；`apiKey` 与 `bgmToken` 等需要回显的字段仍会返回，因此该接口必须保持登录鉴权。保存时密码类字段传空表示“不修改”。详见[安全说明](SECURITY.md)。
 
 ## 新增字段的流程
 
@@ -304,4 +282,4 @@
 5. 在对应 `mint-soda-ui/src/view/config/*.vue` 增加控件与词条。
 6. 更新本文档与[使用指南](USER_GUIDE.md)。
 
-密码类字段保持“前端传空表示不修改”的语义；`format` 只补默认值与迁移，不丢弃已有数据。
+密码类字段保持“前端传空表示不修改”的语义；`format` 只补默认值与做范围校正。

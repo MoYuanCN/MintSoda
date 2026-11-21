@@ -100,7 +100,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 
 | 接口 | 方法 | 说明 |
 | --- | --- | --- |
-| `/api/config` | POST | 获取设置；返回前清空登录密码、下载器密码、`jwtKey` 与 `outTradeNo` |
+| `/api/config` | POST | 获取设置；返回前清空登录密码、下载器密码与 `jwtKey` |
 | `/api/setConfig` | POST | 保存设置；密码类字段留空表示不修改 |
 | `/api/clearCache` | POST | 清理未被引用的封面与预览缓存 |
 | `/api/testProxy` | POST | 代理连通性测试（`?url=` + 设置对象） |
