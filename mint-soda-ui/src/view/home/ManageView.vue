@@ -1,7 +1,7 @@
 <template>
   <ImportAniView ref="importAniRef" @callback="getList"/>
   <DelAniView ref="delAniRef" @callback="reloadAllLists"/>
-  <el-dialog v-model="dialogVisible" center :title="$t('manage')">
+  <el-dialog append-to-body v-model="dialogVisible" center :title="$t('manage')">
     <div class="manage-content" v-loading="loading">
       <div class="manage-header">
         <div class="manage-toolbar">

@@ -1,7 +1,7 @@
 <template>
   <BgmView ref="bgmRef" @callback="bgmAdd"/>
   <CollectionPreviewView ref="collectionPreviewRef" v-model:data="data"/>
-  <el-dialog v-model="dialogVisible"
+  <el-dialog append-to-body v-model="dialogVisible"
              center
              :title="$t('addcollection')">
     <div v-loading="loading" style="height: 500px;">

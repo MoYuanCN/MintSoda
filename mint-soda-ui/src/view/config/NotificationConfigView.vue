@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="dialogVisible" center :title="$t('editnotification')">
+  <el-dialog append-to-body v-model="dialogVisible" center :title="$t('editnotification')">
     <el-scrollbar :always="true" class="notification-config-scrollbar">
       <SettingsItem :label="$t('notificationtype')">
         <el-select v-model="notificationConfig['notificationType']">

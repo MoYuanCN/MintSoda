@@ -475,18 +475,7 @@ html, body, #app {
     height: 100%;
 }
 
-/* 视图切换与首屏进入动画，统一在这里定义，避免各页面重复写。 */
-@keyframes app-view-in {
-    from {
-        opacity: 0;
-        transform: translateY(8px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
+/* 视图切换动画，统一在这里定义，避免各页面重复写。 */
 .view-fade-enter-active,
 .view-fade-leave-active {
     transition: opacity .18s ease, transform .18s ease;
@@ -502,9 +491,18 @@ html, body, #app {
     transform: translateY(-4px);
 }
 
-/* 侧栏与主区域首次渲染时的轻微上浮，登录后切换界面更连贯。 */
+/* 侧栏与主区域首次渲染时淡入；不使用 transform，避免外壳成为 fixed 元素的定位容器。 */
+@keyframes app-shell-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
 .app-shell {
-    animation: app-view-in .28s ease-out both;
+    animation: app-shell-in .28s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

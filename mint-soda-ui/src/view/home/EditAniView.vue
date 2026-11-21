@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="downloadPathDialogVisible" align-center center width="300"
+  <el-dialog append-to-body v-model="downloadPathDialogVisible" align-center center width="300"
              @close="callback" :title="$t('movefiles')">
     <div>
       <strong>
@@ -25,7 +25,7 @@
       </el-button>
     </div>
   </el-dialog>
-  <el-dialog v-model="dialogVisible" :title="$t('editsubscription-2')" center v-if="dialogVisible">
+  <el-dialog append-to-body v-model="dialogVisible" :title="$t('editsubscription-2')" center v-if="dialogVisible">
     <AniView v-model:ani="ani" edit-mode @callback="editChange"/>
   </el-dialog>
 </template>

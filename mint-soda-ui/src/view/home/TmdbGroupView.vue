@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="dialogVisible" align-center center :title="$t('episodegroup')" width="400">
+  <el-dialog append-to-body v-model="dialogVisible" align-center center :title="$t('episodegroup')" width="400">
     <el-scrollbar v-loading="loading" class="tmdb-scrollbar">
       <el-card v-for="group in groupList" shadow="never" class="tmdb-card">
         <template #header>

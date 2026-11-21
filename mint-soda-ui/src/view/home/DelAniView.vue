@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="dialogVisible" align-center center width="300" :title="$t('deletesubscription')">
+  <el-dialog append-to-body v-model="dialogVisible" align-center center width="300" :title="$t('deletesubscription')">
     <div>
       <div v-if="aniList.length === 1">
         <el-text class="mx-1" size="large">{{ $t('deleteseasonn', {title: aniList[0].title, season: aniList[0].season}) }}</el-text>

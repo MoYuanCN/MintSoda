@@ -1,5 +1,5 @@
 <template>
-  <el-dialog :title="$t('keywordsettings')" v-if="add" v-model:model-value="add" center align-center width="300"
+  <el-dialog append-to-body :title="$t('keywordsettings')" v-if="add" v-model:model-value="add" center align-center width="300"
              @open="$nextTick(() => $refs.keywordInputRef?.focus())">
     <form @submit.prevent="addKeyword">
       <SettingsItem :label="$t('keyword')">

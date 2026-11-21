@@ -2,7 +2,7 @@
   <BatchAdditionView ref="batchAdditionRef" v-model="batchAdditionDialogVisible" :items="batchAdditionItems"
                      type="ani-bt"
                      @done="batchDone"/>
-  <el-dialog v-model="matchDialogVisible" align-center center :title="$t('match')" width="auto" @close="cancelBatchMatch">
+  <el-dialog append-to-body v-model="matchDialogVisible" align-center center :title="$t('match')" width="auto" @close="cancelBatchMatch">
     <div class="match-content">
       <el-radio-group v-model="addAni.match">
         <div v-for="regexItems in regexList" class="match-item">
@@ -21,7 +21,7 @@
       </el-button>
     </div>
   </el-dialog>
-  <el-dialog v-model="dialogVisible" center title="AniBT">
+  <el-dialog append-to-body v-model="dialogVisible" center title="AniBT">
     <el-checkbox-group v-model="rssList">
       <div class="content-wrapper">
         <div class="search-section">

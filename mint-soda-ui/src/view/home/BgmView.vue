@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="dialogVisible" center title="Bangumi">
+  <el-dialog append-to-body v-model="dialogVisible" center title="Bangumi">
     <div class="bgm-dialog-content">
       <div>
         <div class="bgm-search-container">

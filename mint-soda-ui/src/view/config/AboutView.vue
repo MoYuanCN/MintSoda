@@ -43,8 +43,8 @@
       </el-badge>
     </div>
   </div>
-  <el-dialog v-if="dialogVisible" v-model="dialogVisible" align-center center :title="$t('versionupdate')"
-             class="about-dialog">
+  <el-dialog append-to-body v-if="dialogVisible" v-model="dialogVisible" align-center center
+             :title="$t('versionupdate')" width="560" class="about-dialog">
     <div v-if="about.update">
       <div>
         <SettingsItem :label="$t('version')">
@@ -201,6 +201,7 @@ let props = defineProps(['config'])
 .about-container {
   width: 100%;
   flex-flow: column;
+  justify-content: center;
 }
 
 .about-header {
@@ -212,17 +213,19 @@ let props = defineProps(['config'])
   cursor: pointer;
 }
 
-.about-dialog {
-  max-width: 500px;
-}
-
 .about-scrollbar {
   margin-bottom: 16px;
-  max-height: 400px;
+  max-height: min(400px, 45vh);
 }
 
 .about-markdown {
-  width: 800px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.about-markdown :deep(img) {
+  max-width: 100%;
+  height: auto;
 }
 
 .about-alert {

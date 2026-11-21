@@ -1,5 +1,5 @@
 <template>
-  <el-dialog
+  <el-dialog append-to-body
       v-model="dialogVisible"
       align-center
       center

@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="dialogVisible" align-center center class="dialog-max-width" :title="$t('viewauthorization')">
+  <el-dialog append-to-body v-model="dialogVisible" align-center center class="dialog-max-width" :title="$t('viewauthorization')">
     <div class="content" v-loading="loading">
       <el-text v-if="errorMessage" type="danger">{{ errorMessage }}</el-text>
       <el-scrollbar v-if="me.username">

@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="dialogVisible"
+  <el-dialog append-to-body v-model="dialogVisible"
              center
              class="el-dialog-auto-width"
              :title="$t('collectionpreview')">

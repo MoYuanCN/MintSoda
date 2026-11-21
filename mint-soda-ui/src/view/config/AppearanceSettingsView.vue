@@ -217,7 +217,7 @@
 
     <ThemePreview class="appearance-preview"/>
 
-    <el-dialog v-model="jsDialogVisible" align-center center :title="$t('customjs')" width="800">
+    <el-dialog append-to-body v-model="jsDialogVisible" align-center center :title="$t('customjs')" width="800">
       <el-input v-model="props.config.customJs" :rows="6" type="textarea"/>
       <div class="appearance-dialog-footer">
         <el-link type="primary" href="https://github.com/MoYuanCN/MintSoda/tree/main/mint-soda-ui/public/api"
@@ -225,7 +225,7 @@
         <el-button bg icon="Close" text @click="jsDialogVisible = false">{{ $t('close') }}</el-button>
       </div>
     </el-dialog>
-    <el-dialog v-model="cssDialogVisible" align-center center :title="$t('customcss')" width="800">
+    <el-dialog append-to-body v-model="cssDialogVisible" align-center center :title="$t('customcss')" width="800">
       <el-input v-model="props.config.customCss" :rows="6" type="textarea"/>
       <div class="appearance-dialog-footer">
         <el-button bg icon="Close" text @click="cssDialogVisible = false">{{ $t('close') }}</el-button>

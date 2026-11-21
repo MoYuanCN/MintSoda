@@ -630,25 +630,41 @@ onActivated(() => {
   min-height: 0;
 }
 
+/* 滚动容器内的视图撑满高度，短页面才能垂直居中而不是贴在顶部。 */
+.settings-scrollbar :deep(.el-scrollbar__view) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+/* 内容区铺满面板：页面根节点纵向撑满，二级界面与关于页不会被挤在上方。 */
 .settings-panel-content {
-  max-width: 1180px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
   padding: 20px 22px 32px;
-  animation: settings-content-in .22s ease-out both;
+  animation: settings-content-in .22s ease-out;
   box-sizing: border-box;
+}
+
+.settings-panel-content > * {
+  flex: 1 0 auto;
+  min-width: 0;
 }
 
 .settings-panel-content :deep(.proxy-settings) {
   display: block;
 }
 
+/* 只做淡入：保留 transform 会让内容区成为定位容器，
+   内部 fixed 弹窗与遮罩会被限制在这块区域里。 */
 @keyframes settings-content-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 

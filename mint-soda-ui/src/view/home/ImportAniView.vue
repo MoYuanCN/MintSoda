@@ -1,5 +1,5 @@
 <template>
-  <el-dialog
+  <el-dialog append-to-body
       v-model="dialogVisible"
       :title="$t('importdata')"
       width="500px"

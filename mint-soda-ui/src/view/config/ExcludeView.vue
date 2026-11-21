@@ -1,5 +1,5 @@
 <template>
-  <el-dialog :title="$t('addregex')" v-if="add" v-model:model-value="add" center align-center width="300">
+  <el-dialog append-to-body :title="$t('addregex')" v-if="add" v-model:model-value="add" center align-center width="300">
     <div>
       <SettingsItem :label="$t('subgroup')" :label-width="50">
         <el-input :placeholder="$t('leaveblanktomatchallsubgroups')" v-model="subgroup"></el-input>

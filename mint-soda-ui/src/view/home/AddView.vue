@@ -4,7 +4,7 @@
   <AniBTView ref="aniBTRef"/>
   <MikanView ref="mikanRef"/>
   <BgmView ref="bgmRef" @callback="bgmCallback"/>
-  <el-dialog v-model="dialogVisible" class="add-subscription-dialog" center :title="$t('addsubscription')"
+  <el-dialog append-to-body v-model="dialogVisible" class="add-subscription-dialog" center :title="$t('addsubscription')"
              :close-on-click-modal="!rssButtonLoading"
              :close-on-press-escape="!rssButtonLoading"
              :show-close="!rssButtonLoading"
