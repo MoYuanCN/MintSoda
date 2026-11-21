@@ -90,7 +90,6 @@ import SecuritySettingsView from "@/view/config/SecuritySettingsView.vue"
 import SystemSettingsView from "@/view/config/SystemSettingsView.vue"
 import DeveloperView from "@/view/config/DeveloperView.vue"
 import AboutView from "@/view/config/AboutView.vue"
-import AfdianView from "@/view/config/AfdianView.vue"
 import PageHeaderView from "@/view/custom/PageHeaderView.vue"
 import {configData} from "@/js/config.js"
 import {applyUiCustomization} from "@/js/global.js"
@@ -199,12 +198,6 @@ const groups = [
         label: t('navabout'),
         description: t('navdescabout'),
         keywords: '版本 更新 关于 重启 关闭 退出'
-      },
-      {
-        name: 'donate',
-        label: t('navdonate'),
-        description: t('navdescdonate'),
-        keywords: '捐赠 爱发电'
       }
     ]
   }
@@ -223,7 +216,6 @@ const views = {
   system: SystemSettingsView,
   developer: DeveloperView,
   about: AboutView,
-  donate: AfdianView
 }
 
 const allTabs = groups.flatMap(group => group.items)
@@ -553,7 +545,7 @@ onActivated(() => {
 .settings-nav-title {
   padding: 4px 10px;
   color: var(--el-text-color-placeholder);
-  font-size: 11px;
+  font-size: calc(var(--app-font-size) - 3px);
   font-weight: 600;
   letter-spacing: .04em;
 }
@@ -569,7 +561,7 @@ onActivated(() => {
   border-radius: 8px;
   background: none;
   color: var(--el-text-color-regular);
-  font-size: 13px;
+  font-size: calc(var(--app-font-size) - 1px);
   line-height: 1.35;
   text-align: left;
   cursor: pointer;
@@ -621,7 +613,7 @@ onActivated(() => {
 .settings-panel-title {
   margin: 0;
   color: var(--el-text-color-primary);
-  font-size: 15px;
+  font-size: calc(var(--app-font-size) + 1px);
   font-weight: 650;
   line-height: 1.4;
 }
@@ -629,7 +621,7 @@ onActivated(() => {
 .settings-panel-description {
   margin: 4px 0 0;
   color: var(--el-text-color-secondary);
-  font-size: 12px;
+  font-size: calc(var(--app-font-size) - 2px);
   line-height: 1.5;
 }
 
