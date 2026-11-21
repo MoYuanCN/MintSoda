@@ -4,28 +4,18 @@
               :title="$t('priorityreversematchglobalmatchexcludearever')"/>
     <el-alert :closable="false" show-icon type="warning"
               :title="$t('thispagehastwoscopesglobalrulesabovebelongto')"/>
-    <el-card shadow="never">
-      <div class="section-heading">
-        <div>
-          <strong>{{ $t('reversematchdefaultbehavior') }}</strong>
-          <el-text class="section-hint" size="small" type="info">{{ $t('appliedwhenasubscriptionusesdefaultforme') }}</el-text>
-        </div>
-      </div>
+    <SettingsCard :title="$t('reversematchdefaultbehavior')"
+                  :description="$t('appliedwhenasubscriptionusesdefaultforme')">
       <el-select v-model="props.config.reverseMatchMissBehavior" class="miss-select">
         <el-option value="SKIP" :label="$t('skipdonotdownload')"/>
         <el-option value="NORMAL" :label="$t('continuewithnormalrules')"/>
         <el-option value="ALLOW" :label="$t('allowasis')"/>
       </el-select>
-    </el-card>
-    <el-card shadow="never">
-      <div class="section-heading">
-        <div>
-          <strong>{{ $t('globalreversematchrules') }}</strong>
-          <el-text class="section-hint" size="small" type="info">{{ $t('subscriptionsthatenableuseglobalreversematch') }}</el-text>
-        </div>
-      </div>
+    </SettingsCard>
+    <SettingsCard :title="$t('globalreversematchrules')"
+                  :description="$t('subscriptionsthatenableuseglobalreversematch')">
       <GlobalReverseMatchView :config="props.config"/>
-    </el-card>
+    </SettingsCard>
     <div class="reverse-match-settings-toolbar">
       <el-select v-model="selectedId" filterable :placeholder="$t('selectsubscription')" :loading="loading">
         <el-option v-for="ani in subscriptions" :key="ani.id"
@@ -46,6 +36,7 @@ import {ElMessage} from 'element-plus'
 import * as http from '@/js/http.js'
 import ReverseMatchView from '@/view/config/ReverseMatchView.vue'
 import GlobalReverseMatchView from '@/view/config/GlobalReverseMatchView.vue'
+import SettingsCard from '@/view/custom/SettingsCard.vue'
 const {t} = useI18n()
 const props = defineProps({config: {type: Object, required: true}})
 
@@ -87,9 +78,7 @@ onMounted(load)
   gap: 16px;
 }
 
-.section-heading { display: grid; gap: 4px; margin-bottom: 12px; }
-.section-heading .miss-select { margin-top: 8px; max-width: 260px; }
-.section-hint { display: block; margin-top: 4px; }
+.miss-select { max-width: 260px; }
 
 .reverse-match-settings-toolbar {
   display: flex;

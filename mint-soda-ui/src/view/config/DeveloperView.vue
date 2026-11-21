@@ -14,18 +14,22 @@
 
     <template v-if="props.config.developerOptionsEnabled">
       <SettingsItem :label="$t('customtorrenturl')" :label-width="150">
-        <el-input v-model.trim="props.config.customTorrentUrl" type="textarea"
-                  :autosize="{ minRows: 2, maxRows: 4 }"
-                  placeholder="https://torrent.example.com/api/public/<info_hash>"/>
-        <el-alert :closable="false" show-icon type="info"
-                  :title="$t('onceaninfohashisknownthetorrentisfetchedfrom')"/>
+        <div class="experimental-field">
+          <el-input v-model.trim="props.config.customTorrentUrl" type="textarea"
+                    :autosize="{ minRows: 2, maxRows: 4 }"
+                    placeholder="https://torrent.example.com/api/public/<info_hash>"/>
+          <el-alert :closable="false" show-icon type="info"
+                    :title="$t('onceaninfohashisknownthetorrentisfetchedfrom')"/>
+        </div>
       </SettingsItem>
 
       <SettingsItem label="User-Agent" :label-width="150">
-        <el-input v-model.trim="props.config.customUserAgent" clearable maxlength="256"
-                  :placeholder="$t('leaveblanktousemintsodaversion')"/>
-        <el-alert :closable="false" show-icon type="info"
-                  :title="$t('onlyaffectsrequestsmadebythisappsomesitesvar')"/>
+        <div class="experimental-field">
+          <el-input v-model.trim="props.config.customUserAgent" clearable maxlength="256"
+                    :placeholder="$t('leaveblanktousemintsodaversion')"/>
+          <el-alert :closable="false" show-icon type="info"
+                    :title="$t('onlyaffectsrequestsmadebythisappsomesitesvar')"/>
+        </div>
       </SettingsItem>
 
       <SettingsItem :label="$t('requestlog')" :label-width="150">
@@ -119,6 +123,25 @@ const resetDefaults = () => {
 <style scoped>
 .experimental-alert {
   margin-bottom: 18px;
+}
+
+.experimental-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* 提示与输入框之间留出间距，长说明换行时不会挤在一起。 */
+.experimental-field :deep(.el-alert) {
+  align-items: flex-start;
+}
+
+.experimental-field :deep(.el-alert__title) {
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .experimental-switch {

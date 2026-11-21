@@ -1,6 +1,6 @@
 <template>
   <div class="settings-stack">
-    <el-tabs v-model="section" class="rules-tabs">
+    <el-tabs v-model="section" class="rules-tabs segmented-tabs">
       <el-tab-pane :label="$t('globalexclude')" name="exclude">
         <SettingsCard :title="$t('globalexclude')" :description="$t('excludeunwantedreleasesinoneplace')">
           <ExcludeView v-model:exclude="props.config.exclude" :show-text="true"/>
@@ -31,7 +31,18 @@ const section = ref('exclude')
 </script>
 
 <style scoped>
+.rules-tabs {
+  width: 100%;
+}
+
+/* 标签页本身不再叠一层半透明底，卡片是唯一的容器，圆角与留白才一致。 */
 .rules-tabs :deep(.el-tabs__content) {
   overflow: visible;
+  background: none;
+  backdrop-filter: none;
+}
+
+.rules-tabs :deep(.el-tab-pane) {
+  padding-top: 4px;
 }
 </style>

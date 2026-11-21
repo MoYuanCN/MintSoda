@@ -1,6 +1,7 @@
 <template>
-  <el-collapse>
-    <el-collapse-item :title="$t('reusablenotificationtemplates')">
+  <div class="settings-stack">
+    <SettingsCard :title="$t('reusablenotificationtemplates')"
+                  :description="$t('createmultiplenamedtemplatestelegramusesplai')">
       <div class="notification-template-list">
         <el-card v-for="(template, index) in templateList" :key="template.id" shadow="never">
           <div class="notification-template-heading">
@@ -29,15 +30,13 @@
           {{ $t('addtemplate') }}
         </el-button>
       </div>
-      <el-alert class="notification-template-help" :closable="false" show-icon type="info"
-                :title="$t('createmultiplenamedtemplatestelegramusesplai')"/>
-    </el-collapse-item>
-    <el-collapse-item :title="$t('notificationstatusstyles')">
+    </SettingsCard>
+
+    <SettingsCard :title="$t('notificationstatusstyles')">
       <NotificationStatusStylesView :config="props.config"/>
-    </el-collapse-item>
-  </el-collapse>
-  <div class="notification-container">
-    <div>
+    </SettingsCard>
+
+    <SettingsCard :title="$t('notificationchannels')">
       <div class="notification-grid">
         <el-card v-for="it in props.config['notificationConfigList']" shadow="never" class="notification-card"
                  :class="{ 'notification-card-disabled': !it['enable'] }">
@@ -100,26 +99,28 @@
             </div>
           </div>
         </el-card>
+        <el-button
+            icon="FolderAdd"
+            bg text
+            type="primary"
+            @click="add"
+            class="notification-add-button"
+            :loading="addLoading"
+        >
+          {{ $t('addnotification') }}
+        </el-button>
       </div>
-    </div>
-    <el-button
-        icon="FolderAdd"
-        bg text
-        type="primary"
-        @click="add"
-        class="notification-add-button"
-        :loading="addLoading"
-    >
-      {{ $t('addnotification') }}
-    </el-button>
+    </SettingsCard>
+
+    <NotificationConfigView ref="notificationConfigRef" v-model:config="props.config"
+                           @confirm="onConfirm"/>
   </div>
-  <NotificationConfigView ref="notificationConfigRef" v-model:config="props.config"
-                         @confirm="onConfirm"/>
 </template>
 
 <script setup>
 import {useI18n} from "vue-i18n"
 import NotificationConfigView from "./NotificationConfigView.vue";
+import SettingsCard from "@/view/custom/SettingsCard.vue";
 import NotificationStatusStylesView from "./notification/NotificationStatusStylesView.vue";
 import {computed, ref} from "vue";
 import {ElMessage} from "element-plus";
@@ -240,21 +241,18 @@ let props = defineProps(['config'])
   margin-top: 6px;
 }
 
-.notification-container {
-  margin-top: 8px;
-  padding: 0 4px;
-}
-
-/* 按容器宽度自动排列通知卡片，每列至少 220px 并均分剩余空间。 */
+/* 通知卡片与新增按钮共用一套网格，撑满内容宽度且等宽排列。 */
 .notification-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  width: 100%;
 }
 
 .notification-card {
   min-width: 0;
   height: 88px;
+  border-radius: calc(var(--app-corner-radius) * .8);
 }
 
 .notification-card :deep(.el-card__body) {
@@ -325,7 +323,11 @@ let props = defineProps(['config'])
 }
 
 .notification-add-button {
-  margin-top: 12px;
+  align-self: stretch;
+  justify-self: stretch;
+  height: 88px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: calc(var(--app-corner-radius) * .8);
 }
 </style>
 

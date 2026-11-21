@@ -8,7 +8,7 @@
         <el-input v-model.trim="props.config.downloadToolHost" placeholder="http://192.168.1.x:8080"
                   autocomplete="off" class="settings-wide"/>
       </SettingsItem>
-      <SettingsItem :label="$t('qbittorrentauthentication')">
+      <SettingsItem :label="$t('authenticationmethod')">
         <el-select v-model="props.config.qbAuthType" class="settings-select">
           <el-option label="ApiKey" value="API_KEY"/>
           <el-option :label="$t('usernameandpassword')" value="USER_PASSWORD"/>
