@@ -297,10 +297,7 @@ const permissionLabels = ids => (ids || [])
 
 const normalizePermission = id => String(id || '').trim().replaceAll('-', '_').toUpperCase()
 
-const normalizeGranted = ids => (ids || [])
-    .map(id => normalizePermission(id))
-    .flatMap(id => id === 'CONFIG' ? ['CONFIG_READ', 'CONFIG_WRITE']
-        : id === 'DATA_DIR' || id === 'DATA' ? ['DATA_READ', 'DATA_WRITE'] : [id])
+const normalizeGranted = ids => (ids || []).map(id => normalizePermission(id))
 
 const grantedOf = plugin => draftPermissions[plugin.id]
     || normalizeGranted(plugin.grantedPermissions)

@@ -1,10 +1,8 @@
 package mint.soda.plugin.api;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -22,33 +20,25 @@ public enum PluginPermission {
     // ---- 订阅 ----
 
     ITEM_FILTER("ITEM_FILTER", "过滤条目", "在匹配规则之后接受或拒绝单条资源", Group.SUBSCRIPTION, Risk.MEDIUM, true),
-    SUBSCRIPTION_EVENTS("SUBSCRIPTION_EVENTS", "订阅事件", "接收订阅创建、修改与删除的通知及其元数据", Group.SUBSCRIPTION, Risk.LOW, true,
-            "SUBSCRIPTION_LISTENER", "SUBSCRIPTION_EVENT"),
-    TEMPLATE_VARIABLE("TEMPLATE_VARIABLE", "模板变量", "向通知、重命名与下载路径模板追加占位符", Group.SUBSCRIPTION, Risk.LOW, true,
-            "TEMPLATE_VARIABLES"),
-    ITEM_TRANSFORM("ITEM_TRANSFORM", "改写条目", "在过滤之后改写条目的标题或字幕组，影响重命名与下载标签", Group.SUBSCRIPTION, Risk.MEDIUM, true,
-            "ITEM_TRANSFORMER", "TRANSFORM"),
+    SUBSCRIPTION_EVENTS("SUBSCRIPTION_EVENTS", "订阅事件", "接收订阅创建、修改与删除的通知及其元数据", Group.SUBSCRIPTION, Risk.LOW, true),
+    TEMPLATE_VARIABLE("TEMPLATE_VARIABLE", "模板变量", "向通知、重命名与下载路径模板追加占位符", Group.SUBSCRIPTION, Risk.LOW, true),
+    ITEM_TRANSFORM("ITEM_TRANSFORM", "改写条目", "在过滤之后改写条目的标题或字幕组，影响重命名与下载标签", Group.SUBSCRIPTION, Risk.MEDIUM, true),
 
     // ---- 下载与通知 ----
 
     NOTIFICATION("NOTIFICATION", "发送通知", "注册通知渠道，向外部地址投递订阅更新", Group.DOWNLOAD, Risk.MEDIUM, true),
-    DOWNLOAD_INTERCEPT("DOWNLOAD_INTERCEPT", "下载拦截", "在提交下载器之前修改保存位置或名称", Group.DOWNLOAD, Risk.HIGH, true,
-            "DOWNLOAD_INTERCEPTOR", "INTERCEPTOR"),
+    DOWNLOAD_INTERCEPT("DOWNLOAD_INTERCEPT", "下载拦截", "在提交下载器之前修改保存位置或名称", Group.DOWNLOAD, Risk.HIGH, true),
     DOWNLOAD_CANCEL("DOWNLOAD_CANCEL", "取消下载", "直接取消匹配到的下载任务", Group.DOWNLOAD, Risk.HIGH, true),
-    DOWNLOAD_EVENT("DOWNLOAD_EVENT", "下载事件", "接收任务提交、完成与失败事件及其元数据", Group.DOWNLOAD, Risk.LOW, true,
-            "DOWNLOAD_LISTENER", "DOWNLOAD_HOOK"),
+    DOWNLOAD_EVENT("DOWNLOAD_EVENT", "下载事件", "接收任务提交、完成与失败事件及其元数据", Group.DOWNLOAD, Risk.LOW, true),
 
     // ---- 任务 ----
 
-    SCHEDULED_TASK("SCHEDULED_TASK", "周期任务", "按固定间隔在后台运行插件逻辑", Group.TASK, Risk.LOW, true,
-            "TASK", "SCHEDULE"),
+    SCHEDULED_TASK("SCHEDULED_TASK", "周期任务", "按固定间隔在后台运行插件逻辑", Group.TASK, Risk.LOW, true),
 
     // ---- 接口与页面 ----
 
-    HTTP_ENDPOINT("HTTP_ENDPOINT", "自定义接口", "对外提供 /api/plugin/api/{id}/** 接口（仍需登录）", Group.API, Risk.MEDIUM, true,
-            "ENDPOINT"),
-    CUSTOM_PAGE("CUSTOM_PAGE", "界面页面", "在主程序界面注册只读页面，由宿主按白名单类型渲染", Group.UI, Risk.LOW, true,
-            "PAGE", "UI_PAGE"),
+    HTTP_ENDPOINT("HTTP_ENDPOINT", "自定义接口", "对外提供 /api/plugin/api/{id}/** 接口（仍需登录）", Group.API, Risk.MEDIUM, true),
+    CUSTOM_PAGE("CUSTOM_PAGE", "界面页面", "在主程序界面注册只读页面，由宿主按白名单类型渲染", Group.UI, Risk.LOW, true),
 
     // ---- 配置与数据 ----
 
@@ -59,12 +49,9 @@ public enum PluginPermission {
 
     // ---- 插件联动 ----
 
-    PLUGIN_DISCOVERY("PLUGIN_DISCOVERY", "发现插件", "查看其他已安装插件的标识、版本与启用状态", Group.INTEROP, Risk.LOW, true,
-            "PLUGIN_LIST", "DISCOVERY"),
-    PLUGIN_MESSAGE_SEND("PLUGIN_MESSAGE_SEND", "发送插件消息", "向其他插件发布消息或发起请求", Group.INTEROP, Risk.MEDIUM, true,
-            "PLUGIN_PUBLISH", "MESSAGE_SEND"),
-    PLUGIN_MESSAGE_RECEIVE("PLUGIN_MESSAGE_RECEIVE", "接收插件消息", "订阅其他插件发布的消息与请求", Group.INTEROP, Risk.MEDIUM, true,
-            "PLUGIN_SUBSCRIBE", "MESSAGE_RECEIVE"),
+    PLUGIN_DISCOVERY("PLUGIN_DISCOVERY", "发现插件", "查看其他已安装插件的标识、版本与启用状态", Group.INTEROP, Risk.LOW, true),
+    PLUGIN_MESSAGE_SEND("PLUGIN_MESSAGE_SEND", "发送插件消息", "向其他插件发布消息或发起请求", Group.INTEROP, Risk.MEDIUM, true),
+    PLUGIN_MESSAGE_RECEIVE("PLUGIN_MESSAGE_RECEIVE", "接收插件消息", "订阅其他插件发布的消息与请求", Group.INTEROP, Risk.MEDIUM, true),
 
     // ---- 系统 ----
 
@@ -115,31 +102,20 @@ public enum PluginPermission {
         }
     }
 
-    /**
-     * 历史标识到新标识的映射；一个旧标识可能展开为多项。
-     */
-    private static final java.util.Map<String, List<String>> LEGACY = java.util.Map.of(
-            "CONFIG", List.of("CONFIG_READ", "CONFIG_WRITE"),
-            "DATA_DIR", List.of("DATA_READ", "DATA_WRITE"),
-            "DATA", List.of("DATA_READ", "DATA_WRITE")
-    );
-
     private final String id;
     private final String label;
     private final String description;
     private final Group group;
     private final Risk risk;
     private final boolean enforced;
-    private final String[] aliases;
 
-    PluginPermission(String id, String label, String description, Group group, Risk risk, boolean enforced, String... aliases) {
+    PluginPermission(String id, String label, String description, Group group, Risk risk, boolean enforced) {
         this.id = id;
         this.label = label;
         this.description = description;
         this.group = group;
         this.risk = risk;
         this.enforced = enforced;
-        this.aliases = aliases == null ? new String[0] : aliases;
     }
 
     /**
@@ -185,7 +161,7 @@ public enum PluginPermission {
     }
 
     /**
-     * 按标识查找，仅匹配唯一标准标识；历史上展开为多项的旧标识返回空。
+     * 按标识查找。
      */
     public static Optional<PluginPermission> of(String id) {
         if (id == null) {
@@ -193,35 +169,8 @@ public enum PluginPermission {
         }
         String normalized = normalize(id);
         return Arrays.stream(values())
-                .filter(permission -> permission.matches(normalized))
+                .filter(permission -> permission.id.equals(normalized))
                 .findFirst();
-    }
-
-    /**
-     * 把标识解析为一项或多项权限。
-     * <p>
-     * 旧标识 {@code CONFIG}、{@code DATA_DIR} 会展开为读与写两项；未知标识返回空列表。
-     *
-     * @param id 权限标识，大小写与分隔符不敏感
-     * @return 解析后的权限列表
-     */
-    public static List<PluginPermission> resolve(String id) {
-        if (id == null || id.isBlank()) {
-            return List.of();
-        }
-        String normalized = normalize(id);
-        List<String> expanded = LEGACY.get(normalized);
-        if (expanded != null) {
-            List<PluginPermission> result = new ArrayList<>();
-            for (String target : expanded) {
-                Arrays.stream(values())
-                        .filter(permission -> permission.id.equals(target))
-                        .findFirst()
-                        .ifPresent(result::add);
-            }
-            return result;
-        }
-        return of(normalized).map(List::of).orElse(List.of());
     }
 
     /**
@@ -238,7 +187,7 @@ public enum PluginPermission {
     }
 
     /**
-     * 过滤未知标识，并把旧标识展开为标准标识，保持顺序去重。
+     * 过滤未知标识，保持顺序去重。
      */
     public static List<String> sanitize(List<String> ids) {
         if (ids == null) {
@@ -246,7 +195,7 @@ public enum PluginPermission {
         }
         Set<String> result = new LinkedHashSet<>();
         for (String id : ids) {
-            resolve(id).stream().map(PluginPermission::id).forEach(result::add);
+            of(id).map(PluginPermission::id).ifPresent(result::add);
         }
         return List.copyOf(result);
     }
@@ -269,12 +218,5 @@ public enum PluginPermission {
      */
     public static List<String> all() {
         return Arrays.stream(values()).map(PluginPermission::id).toList();
-    }
-
-    private boolean matches(String normalized) {
-        if (id.equals(normalized)) {
-            return true;
-        }
-        return Arrays.stream(aliases).anyMatch(alias -> Objects.equals(normalize(alias), normalized));
     }
 }

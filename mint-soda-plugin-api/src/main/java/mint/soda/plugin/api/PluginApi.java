@@ -12,19 +12,15 @@ public final class PluginApi {
      * <p>
      * 版本 3 新增界面页面（{@code registerPage}）与条目改写（{@code registerItemTransformer}）；
      * 版本 4 将接口包名迁移到 {@code mint.soda.plugin.api}，并为界面页面新增指标区块；
-     * 版本 5 新增插件之间的消息联动与插件发现能力，旧插件无需改动即可继续加载。
+     * 版本 5 新增插件之间的消息联动与插件发现能力；
+     * 版本 6 移除 manifest.json 兼容，仅接受 plugin.json。
      */
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;
 
     /**
      * 插件描述文件名，安装时统一规范化为该名称
      */
     public static final String DESCRIPTOR_FILE = "plugin.json";
-
-    /**
-     * 可选的描述文件名，包内提供 manifest.json 时同样接受
-     */
-    public static final String MANIFEST_FILE = "manifest.json";
 
     private PluginApi() {
     }

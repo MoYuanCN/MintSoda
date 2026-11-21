@@ -37,11 +37,6 @@ public final class PluginArchive {
     public static final String PREFIX = "data/plugins/";
 
     /**
-     * 旧备份中的插件目录前缀，导入时兼容
-     */
-    private static final String LEGACY_PREFIX = "plugins/";
-
-    /**
      * 需要排除的运行时状态文件；安装记录由宿主重建，不随备份恢复
      */
     private static final List<String> EXCLUDED_FILES = List.of("installed.json");
@@ -113,7 +108,7 @@ public final class PluginArchive {
      */
     public static boolean isPluginEntry(String name) {
         String normalized = StrUtil.nullToEmpty(name).replace('\\', '/');
-        return normalized.startsWith(PREFIX) || normalized.startsWith(LEGACY_PREFIX);
+        return normalized.startsWith(PREFIX);
     }
 
     /**
@@ -142,13 +137,10 @@ public final class PluginArchive {
     public static boolean writeEntry(Path staging, String name, byte[] content) throws IOException {
         String normalized = StrUtil.nullToEmpty(name).replace('\\', '/');
         String relative;
-        if (normalized.startsWith(PREFIX)) {
-            relative = normalized.substring(PREFIX.length());
-        } else if (normalized.startsWith(LEGACY_PREFIX)) {
-            relative = normalized.substring(LEGACY_PREFIX.length());
-        } else {
+        if (!normalized.startsWith(PREFIX)) {
             return false;
         }
+        relative = normalized.substring(PREFIX.length());
         if (!accept(relative)) {
             return false;
         }

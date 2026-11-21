@@ -629,13 +629,9 @@ public class PluginManager {
             return validateDescriptor(json, jar);
         }
         try (JarFile jarFile = new JarFile(jar)) {
-            // plugin.json 优先，未提供时兼容 manifest.json。
             JarEntry entry = jarFile.getJarEntry(PluginApi.DESCRIPTOR_FILE);
             if (entry == null) {
-                entry = jarFile.getJarEntry(PluginApi.MANIFEST_FILE);
-            }
-            if (entry == null) {
-                throw new IllegalArgumentException("插件包缺少 plugin.json 或 manifest.json");
+                throw new IllegalArgumentException("插件包缺少 plugin.json");
             }
             try (InputStream inputStream = jarFile.getInputStream(entry)) {
                 json = IoUtil.readUtf8(inputStream);

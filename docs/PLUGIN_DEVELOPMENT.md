@@ -4,7 +4,7 @@
 
 不熟悉 Java 时优先看 [JavaScript 插件](#javascript-插件) 或 [Lua 插件](#lua-插件)：两者都不需要编译，改完脚本重新打包即可。
 
-插件接口当前版本为 `4`。版本 3 新增了[条目改写](#条目改写)与[界面页面](#界面页面)；版本 4 把接口包名迁移到 `mint.soda.plugin.api`，因此 Java 插件需要改用新坐标与新包名重新编译并声明 `apiVersion: 5`，JavaScript 与 Lua 插件只需把 `apiVersion` 改为 `4`。
+插件接口当前版本为 `6`。版本 5 新增插件之间的消息联动与插件发现；版本 6 移除 `manifest.json` 兼容，只接受 `plugin.json`。插件应在描述文件中声明不大于该值的 `apiVersion`。
 
 > 安全边界见 [安全说明](SECURITY.md)。插件与服务同权限运行，**只安装你信任的插件**。用户视角的插件页说明见[使用指南 · 插件](USER_GUIDE.md#插件)，宿主接口清单见 [API 参考 · 插件](API.md#插件)。
 
@@ -37,12 +37,12 @@
 | `PluginHook` | 宿主内部桥接，把匹配规则之后的条目交给插件过滤器。 |
 | 插件市场 | 可配置的 JSON 索引，支持列出、安装与更新插件。 |
 
-- 插件接口版本由 `PluginApi.VERSION` 表示，当前为 `4`。宿主只加载 `apiVersion` 不大于自身版本的插件，破坏性变更时提升该值。
+- 插件接口版本由 `PluginApi.VERSION` 表示，当前为 `6`。宿主只加载 `apiVersion` 不大于自身版本的插件，破坏性变更时提升该值。
 - 版本 4 是一次破坏性变更：接口包名与 Maven 坐标从 `ani.rss.plugin.api`、`ani.rss:ani-rss-plugin-api` 迁移为 `mint.soda.plugin.api`、`mint.soda:mint-soda-plugin-api`，旧 Java 插件必须重新编译。
 - 版本 5 新增插件之间的消息联动（`publish` / `request` / `subscribe` / `serve`）与插件发现（`plugins` / `isPluginEnabled`）；旧插件无需改动即可继续加载，声明 `apiVersion: 5` 才能使用这些能力。
 - 版本 2 新增模板变量、下载拦截与自定义接口三个扩展点；均为新增能力，不改变既有扩展点语义。
 - 下载事件（`registerDownloadListener`）是在版本 2 之上追加的可选能力：接口方法与注册入口都提供默认实现，未升级的插件无需改动即可继续使用。
-- 描述文件统一叫 `plugin.json`；为兼容常见习惯，包内只提供 `manifest.json` 也接受，安装后会改名为 `plugin.json`。
+- 描述文件统一叫 `plugin.json`，必须位于包根目录。
 - `runtime` 决定插件形态：`JAVA`（默认）是单个 JAR，根目录包含 `plugin.json` 与编译后的类；`JAVASCRIPT` 是 ZIP，根目录包含 `plugin.json` 与入口脚本。
 - Java 插件每个独立类加载器，`mint.soda.plugin.api.*` 与 JDK 类始终由宿主提供，避免类型不一致。
 - JavaScript 与 Lua 插件运行在沙箱里：看不到任何 Java 类，也没有文件、网络与模块加载能力，单次调用超过 5 秒会被中断。
@@ -72,7 +72,7 @@
   "id": "my-plugin",
   "name": "我的插件",
   "version": "1.0.0",
-  "apiVersion": 5,
+  "apiVersion": 6,
   "mainClass": "com.example.MyPlugin",
   "author": "you",
   "description": "一句话说明插件作用",
@@ -509,7 +509,7 @@ JavaScript 与 Lua 的写法见各自运行时的 `__api` / `api` 参考；示�
   "id": "js-demo-plugin",
   "name": "JavaScript 示例插件",
   "version": "1.0.0",
-  "apiVersion": 5,
+  "apiVersion": 6,
   "runtime": "JAVASCRIPT",
   "entry": "main.js",
   "author": "you",
@@ -686,7 +686,6 @@ cd examples/plugins/js-plugin
 规则：
 
 - 标识大小写不敏感，`item-filter` 与 `ITEM_FILTER` 等价；`endpoint`、`download-interceptor`、`template-variables`、`data-dir` 等历史写法同样接受，未知标识在保存时被丢弃。
-- 旧版本的整体标识会展开：`CONFIG` → `CONFIG_READ` + `CONFIG_WRITE`，`DATA_DIR` / `DATA` → `DATA_READ` + `DATA_WRITE`。这是单向迁移，保存一次后记录里只有拆分后的标识。
 - 读与写互不隐含。只授予 `DATA_READ` 时 `writeDataFile` 与 `deleteDataFile` 会抛出异常；只授予 `DATA_WRITE` 时 `readDataFile` 与 `listDataFiles` 会抛出异常，`dataDir()` 也要求至少持有其中一项。
 - 缺少权限时这些方法会抛出异常而不是静默返回空值，便于排查；插件应在调用前用 `hasPermission` 判断，避免中断 `onEnable` 里后续的注册。
 - 取消下载单独授权。拦截器返回 `null` 但缺少 `DOWNLOAD_CANCEL` 时，宿主会把这次取消当作「不做修改」并记录警告，不会中断下载。
@@ -768,7 +767,7 @@ Lua 插件和 JavaScript 插件结构一致：`plugin.json` 加一个入口脚�
   "id": "lua-demo-plugin",
   "name": "Lua 示例插件",
   "version": "1.0.0",
-  "apiVersion": 5,
+  "apiVersion": 6,
   "runtime": "LUA",
   "entry": "main.lua",
   "permissions": ["notification", "item-filter"]
@@ -947,7 +946,7 @@ cd examples/plugins/lua-plugin
 
 打包要点：
 
-- `plugin.json` 必须位于 JAR 根目录（`manifest.json` 亦可，安装后会规范化）。
+- `plugin.json` 必须位于 JAR 根目录。
 - 不要把 `mint-soda-plugin-api` 打进插件包。
 - 示例见 `examples/plugins/hello-plugin/`，构建脚本会把 `plugin.json` 加入 JAR：
 
@@ -992,7 +991,7 @@ cd examples/plugins/hello-plugin
       "downloadUrl": "https://example.com/plugins/my-plugin-1.0.0.jar",
       "sha256": "<jar 的 sha256>",
       "size": 12345,
-      "apiVersion": 5,
+      "apiVersion": 6,
       "permissions": ["notification"],
       "updateUrl": ""
     }

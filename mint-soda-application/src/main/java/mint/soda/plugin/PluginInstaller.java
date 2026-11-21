@@ -152,8 +152,6 @@ public class PluginInstaller {
                 FileUtil.copy(jar, new File(staging, "plugin.jar"), true);
             }
             FileUtil.writeUtf8String(GsonStatic.toJson(descriptor), new File(staging, "plugin.json"));
-            // manifest.json 只作为来源格式，落盘后统一为 plugin.json。
-            FileUtil.del(new File(staging, mint.soda.plugin.api.PluginApi.MANIFEST_FILE));
 
             if (pluginManager.find(id).isPresent()) {
                 pluginManager.disable(id);
