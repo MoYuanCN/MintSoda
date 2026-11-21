@@ -37,7 +37,6 @@ export let aniData = {
     "bgmUrl": "",
     "customDownloadPath": false,
     "customDownloadPathTemplate": "",
-    "score": 8,
     "customEpisode": false,
     "customEpisodeStr": "",
     "customEpisodeGroupIndex": 0,

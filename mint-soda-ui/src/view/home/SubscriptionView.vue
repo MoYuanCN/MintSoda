@@ -108,7 +108,6 @@ const refreshLoading = ref(false)
 const enable = useLocalStorage('select-enable', t('enabled'))
 const sortType = subscriptionSort
 const sortOptions = [
-  {label: t('byscore'), value: 'SCORE'},
   {label: t('bypinyin'), value: 'PINYIN'},
   {label: t('bytitle'), value: 'TITLE'},
   {label: t('byupdatetime'), value: 'DOWNLOAD_TIME'},

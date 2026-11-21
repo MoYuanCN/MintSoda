@@ -62,11 +62,6 @@
                               {{ it.title }}
                             </el-text>
                           </div>
-                          <div v-if="it['score'] > 0" class="score-margin">
-                            <h4 class="score-color">
-                              {{ it['score'].toFixed(1) }}
-                            </h4>
-                          </div>
                           <el-badge v-if="it['exists']" class="item badge-margin" type="primary"
                                     :value="$t('subscribed')"/>
                         </div>
@@ -451,14 +446,6 @@ let openUrl = (url) => window.open(url)
   margin-left: 6px;
   line-height: 1.6;
   font-weight: bold;
-}
-
-.score-margin {
-  margin-left: 4px;
-}
-
-.score-color {
-  color: #E800A4;
 }
 
 .badge-margin {

@@ -12,9 +12,6 @@
           <Picture/>
         </el-icon>
       </div>
-      <div v-if="scoreText" class="cover-score">
-        <span>{{ scoreText }}</span>
-      </div>
       <div v-if="!item.enable" class="cover-disabled-label">
         {{ $t('notenabled') }}
       </div>
@@ -101,7 +98,7 @@ import {useI18n} from "vue-i18n"
 import {computed, ref} from "vue";
 import {Delete, Edit as EditIcon, Fold, Picture, RefreshRight} from "@element-plus/icons-vue";
 import {ElMessage, ElText} from "element-plus";
-import {coverClickAction, showLastDownloadTime, showScore, toApiFile} from "@/js/global.js";
+import {coverClickAction, showLastDownloadTime, toApiFile} from "@/js/global.js";
 import {fromNow} from "@/js/format.js";
 import * as http from "@/js/http.js";
 const {t} = useI18n()
@@ -112,13 +109,6 @@ const hasStandbyRss = computed(() => (props.item.standbyRssList || []).length > 
 const subgroupText = computed(() => props.item.subgroup || t('unknownsubgroup'))
 // 封面底部主信息展示当前订阅的季数。
 const seasonText = computed(() => t('seasonn', {n: props.item.season || 1}))
-const scoreText = computed(() => {
-  if (!showScore.value) {
-    return ''
-  }
-  const score = Number(props.item.score)
-  return Number.isFinite(score) && score > 0 ? score.toFixed(1) : ''
-})
 const episodeText = computed(() => {
   const current = props.item.currentEpisodeNumber || 0
   const total = props.item.totalEpisodeNumber || '*'
@@ -215,27 +205,6 @@ const emit = defineEmits(['edit', 'cover', 'del'])
   justify-content: center;
   color: var(--el-text-color-secondary);
   font-size: 28px;
-}
-
-.cover-score {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 20px;
-  padding: 0 7px;
-  border: 0;
-  border-radius: 999px;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  cursor: pointer;
-  background-color: var(--el-color-primary);
 }
 
 .cover-disabled-label {

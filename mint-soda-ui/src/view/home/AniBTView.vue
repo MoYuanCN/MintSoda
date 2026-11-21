@@ -64,11 +64,6 @@
                               {{ anime.title.primary }}
                             </el-text>
                           </div>
-                          <div v-if="anime['rating'] > 0" class="score-margin">
-                            <h4 class="score-color">
-                              {{ anime['rating'].toFixed(1) }}
-                            </h4>
-                          </div>
                           <el-badge v-if="anime['exists']" class="item badge-margin" type="primary"
                                     :value="$t('subscribed')"/>
                         </div>
@@ -402,14 +397,6 @@ let copy = (v) => {
   margin-left: 6px;
   line-height: 1.6;
   font-weight: bold;
-}
-
-.score-margin {
-  margin-left: 4px;
-}
-
-.score-color {
-  color: #E800A4;
 }
 
 .badge-margin {
