@@ -1,7 +1,6 @@
 package mint.soda.util.other;
 
 import mint.soda.commons.ExceptionUtils;
-import mint.soda.commons.PinyinUtils;
 import mint.soda.commons.StoragePaths;
 import mint.soda.download.BaseDownload;
 import mint.soda.download.qBittorrent;
@@ -111,26 +110,12 @@ public class TorrentUtil {
      */
     public static File getTorrentDir(Ani ani) {
         String id = ani.getId();
-        String title = ani.getTitle();
-        Boolean ova = ani.getOva();
-        Integer season = ani.getSeason();
 
         File torrentsRoot = StoragePaths.torrentsDir();
 
-        String s = PinyinUtils.getPinyinInitialLetters(title);
         String fastId = id.substring(0, 1);
 
-        // 兼容旧的路径
-        File torrentDir = ova ?
-                new File(torrentsRoot, s + File.separator + title) :
-                new File(torrentsRoot, s + File.separator + title + File.separator + "Season " + season);
-
-        if (!torrentDir.exists()) {
-            // 新的种子存放路径
-            torrentDir = new File(torrentsRoot, fastId + File.separator + id);
-        }
-
-        return torrentDir;
+        return new File(torrentsRoot, fastId + File.separator + id);
     }
 
     /**

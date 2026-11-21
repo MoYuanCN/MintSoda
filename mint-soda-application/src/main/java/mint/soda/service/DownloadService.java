@@ -50,7 +50,7 @@ public class DownloadService {
      * @param ani 订阅
      */
     /**
-     * 开始一轮处理，建立本轮缓存。委托给 {@link DownloadPass}，保留旧入口以兼容调用方。
+     * 开始一轮处理，建立本轮缓存。委托给 {@link DownloadPass}。
      */
     public static void beginPass() {
         DownloadPass.begin();
@@ -89,7 +89,7 @@ public class DownloadService {
         String title = ani.getTitle();
         Integer season = ani.getSeason();
         Boolean downloadNew = Boolean.TRUE.equals(ani.getDownloadNew());
-        // 旧配置或导入的订阅可能没有该字段，缺省视为没有禁止下载的集数。
+        // 导入的订阅可能没有该字段，缺省视为没有禁止下载的集数。
         List<Double> notDownload = ObjectUtil.defaultIfNull(ani.getNotDownload(), List.of());
 
         List<TorrentsInfo> torrentsInfos = TorrentUtil.getTorrentsInfos();
