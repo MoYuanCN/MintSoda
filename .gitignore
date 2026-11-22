@@ -58,3 +58,5 @@ MintSoda-update.exe
 /mint-soda-ui/node/
 # 示例插件构建产物
 examples/plugins/**/plugin.zip
+DreamHanSans-W22.ttc
+DreamHanSerif-W20.ttc
