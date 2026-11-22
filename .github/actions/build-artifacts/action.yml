@@ -11,6 +11,14 @@ inputs:
     required: false
     default: '7'
 
+outputs:
+  version:
+    description: pom.xml 中的项目版本
+    value: ${{ steps.version.outputs.version }}
+  sha256:
+    description: 产物 sha256 汇总文件
+    value: dist/sha256.txt
+
 runs:
   using: composite
   steps:
@@ -30,6 +38,14 @@ runs:
         key: ${{ runner.os }}-frontend-${{ hashFiles('mint-soda-ui/pom.xml', 'mint-soda-ui/pnpm-lock.yaml') }}
         restore-keys: |
           ${{ runner.os }}-frontend-
+
+    - name: 读取版本
+      id: version
+      shell: bash
+      run: |
+        set -euo pipefail
+        version=$(mvn -B -ntp help:evaluate -Dexpression=project.version -q -DforceStdout -f pom.xml)
+        echo "version=$version" >> "$GITHUB_OUTPUT"
 
     - name: 打包 JAR 与 EXE
       shell: bash
@@ -64,6 +80,8 @@ runs:
 
         {
           echo '### 构建产物'
+          echo
+          echo "版本：\`${{ steps.version.outputs.version }}\`"
           echo
           echo '| 文件 | 字节 | sha256 |'
           echo '| --- | --- | --- |'

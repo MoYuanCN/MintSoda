@@ -99,7 +99,7 @@ mvn -B package -DskipTests --file pom.xml
 bash ./package.sh
 ```
 
-`package.sh` 使用 Maven `windows` profile 生成 EXE，并保留 JAR。CI 与发布共用 `.github/actions/build-artifacts/` 这一个复合 Action：安装 JDK 25、缓存前端工具链、执行 `package.sh`、校验 JAR 内包含前端资源、输出 `sha256` 并上传产物。
+`package.sh` 使用 Maven `windows` profile 同时生成 EXE 与 JAR，可通过 `MVN` 环境变量指定 Maven 可执行文件。CI 与发布共用 `.github/actions/build-artifacts/` 这一个复合 Action：安装 JDK 25、缓存前端工具链、读取版本、执行 `package.sh`、校验 JAR 内包含前端资源、输出 `sha256` 并上传产物。
 
 Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向安装目录。手动运行时可通过 `CONFIG=/path/to/config java -jar MintSoda.jar` 指定配置目录；未指定时，程序目录下已存在的 `config/` 或 `data/` 优先，因此容器里把这两个目录挂载到 JAR 旁边即可，无需额外参数。
 
@@ -157,8 +157,9 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 | `release.yml` | 手动 | 构建产物、校验哈希与标签唯一性，创建 GitHub Release |
 | `delete-old-releases.yml` | 手动 | 按保留数量清理旧 Release，可先试运行 |
 
-- 发布时标签由 `pom.xml` 的版本生成（`v` 前缀），也可在手动触发时指定；标签已存在会直接失败，避免覆盖已发布的产物。
-- Release 附加 `MintSoda.jar`、`MintSoda.exe`，说明由 GitHub 按 `.github/release.yml` 的分类规则自动生成。程序检查更新时读取 Release 资产的 `digest`，因此不要手工替换已发布资产。
+- CI 的 `build` 任务与发布共用 `.github/actions/build-artifacts`，一次构建同时产出 `MintSoda.jar`、`MintSoda.exe` 与 `sha256.txt`，校验 JAR 内包含前端资源后作为工作流附件上传（默认保留 7 天）。
+- 发布时标签由 `pom.xml` 的版本生成（`v` 前缀），也可在手动触发时指定；标签已存在会直接失败，避免覆盖已发布的产物。版本号由构建任务输出，发布任务不再重复执行 Maven。
+- Release 附加 `MintSoda.jar`、`MintSoda.exe` 与 `sha256.txt`，说明由 GitHub 按 `.github/release.yml` 的分类规则自动生成。程序检查更新时读取 Release 资产的 `digest`（缺失则跳过更新），因此不要手工替换已发布资产。
 - 工作流权限按实际操作设置最小范围：CI 只需 `contents: read`，发布与清理需要 `contents: write`。
 - 变更 Maven profile 或构建工具版本时，确认 JAR 与 EXE 都仍包含前端资源；不要恢复 Docker 镜像或 macOS 打包步骤。
 
