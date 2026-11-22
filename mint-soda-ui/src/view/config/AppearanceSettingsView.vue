@@ -110,19 +110,23 @@
             <div>
               <el-text size="small">{{ $t('lightmode') }}</el-text>
               <UiAssetPicker :config="props.config" field="loginBackgroundImage"/>
+              <el-tooltip :content="$t('inheritlightbackgroundhint')" placement="top">
+                <span>
+                  <el-button bg text icon="CopyDocument" :disabled="!props.config.appBackgroundImage"
+                             @click="inheritLoginBackground('light')">{{ $t('inheritlightbackground') }}</el-button>
+                </span>
+              </el-tooltip>
             </div>
             <div>
               <el-text size="small">{{ $t('darkmodeblankreuseslight') }}</el-text>
               <UiAssetPicker :config="props.config" field="loginBackgroundImageDark"/>
+              <el-tooltip :content="$t('inheritdarkbackgroundhint')" placement="top">
+                <span>
+                  <el-button bg text icon="CopyDocument" :disabled="!props.config.appBackgroundImageDark"
+                             @click="inheritLoginBackground('dark')">{{ $t('inheritdarkbackground') }}</el-button>
+                </span>
+              </el-tooltip>
             </div>
-          </div>
-          <div class="appearance-asset-actions">
-            <el-tooltip :content="$t('inheritfromapphint')" placement="top">
-              <span>
-                <el-button bg text icon="CopyDocument" :disabled="!props.config.appBackgroundImage"
-                           @click="inheritAppBackground">{{ $t('inheritfromapp') }}</el-button>
-              </span>
-            </el-tooltip>
           </div>
         </SettingsItem>
         <SettingsItem :label="$t('backgroundeffect')">
@@ -351,10 +355,13 @@ const applyPreset = preset => {
   applyUiCustomization(props.config)
 }
 
-// 登录页背景快速继承应用背景：浅色与深色各自复制，登录后无需再传一次图。
-const inheritAppBackground = () => {
-  props.config.loginBackgroundImage = props.config.appBackgroundImage || ''
-  props.config.loginBackgroundImageDark = props.config.appBackgroundImageDark || ''
+// 登录页背景按亮暗分别继承对应的应用背景，互不影响。
+const inheritLoginBackground = mode => {
+  if (mode === 'dark') {
+    props.config.loginBackgroundImageDark = props.config.appBackgroundImageDark || ''
+  } else {
+    props.config.loginBackgroundImage = props.config.appBackgroundImage || ''
+  }
   applyUiCustomization(props.config)
   ElMessage.success(t('backgroundinherited'))
 }

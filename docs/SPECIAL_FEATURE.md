@@ -189,7 +189,7 @@ Body 有两种来源：
 - 卡片、导航栏、弹窗分别可调**不透明度**与**模糊度**（`cardOpacity`/`cardBlur`、`navOpacity`/`navBlur`、`dialogOpacity`/`dialogBlur`），默认即为半透明磨砂；页面、表格、设置区块与登录表单同样使用亚克力质感。
 - 侧栏默认在右侧，菜单项均分侧栏高度；窄屏改为底部导航。
 - 预设：蓝白玻璃、樱花粉白、薄荷青白、磨砂雾面、清透极简。预设只写回上述字段，不生成主题文件或额外资源。
-- 支持应用/登录背景、应用/登录 Logo 的上传与选择，默认 Logo 使用项目图标 `/icon.png`；登录背景可一键继承应用背景，浅色与深色分别复制。
+- 支持应用/登录背景、应用/登录 Logo 的上传与选择，默认 Logo 使用项目图标 `/icon.png`；登录背景的浅色与深色可分别继承应用背景，互不影响。
 - 设置页“外观”右侧常驻主题预览，直接读取根节点上的主题变量，滑杆、配色、预设与图片改动与真实界面同步生效。
 - 排版只写 CSS 变量：字体写入 `--app-font-family`，字号写入 `--app-font-size` 并派生 Element Plus 各级字号，文字颜色与加粗分别对应 `--el-text-color-*` 与字重类，不生成样式文件。
 - 字体来源分三层：内置“梦源黑体 SC / 梦源宋体 SC”以 WOFF2 随 WebUI 发布（`public/fonts/`，固定别名 `MintSoda Sans` / `MintSoda Serif`）；用户上传字体落在 `data/fonts/`，经 `commons/FontUtils` 按 sfnt 魔数与表目录（`head` + `maxp`/`CFF `）校验真实格式，并限制扩展名与 64MB 体积；上传字体通过 `/api/font/file`（带 `?s=` 令牌）以 `@font-face` 加载，未授权时回落到系统字体。
