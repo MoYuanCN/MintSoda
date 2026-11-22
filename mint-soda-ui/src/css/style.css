@@ -202,7 +202,16 @@ body::before {
     }
 }
 
-/* 弹窗内不再叠一层亚克力：背景色与 backdrop-filter 都会重复叠加，导致出现更白的方块。 */
+/*
+ * 弹窗内部沿用弹窗自身的一层半透明背景：标签页、表格、卡片等若再自带底色，
+ * 会在圆角处画出方块边界，看起来像弹窗没有圆角。
+ */
+.el-dialog .el-tabs__nav-wrap,
+.el-dialog .el-tabs__content,
+.el-dialog .el-table,
+.el-dialog .el-card,
+.el-dialog .el-collapse,
+.el-dialog .el-descriptions,
 .el-dialog .el-empty {
     background-color: transparent;
     backdrop-filter: none;
@@ -210,7 +219,10 @@ body::before {
 
 /* MessageBox 与 Dialog 使用相同的容器圆角。 */
 .el-message-box {
+    --el-messagebox-border-radius: var(--app-dialog-border-radius);
+
     border-radius: var(--app-dialog-border-radius);
+    overflow: hidden;
 }
 
 /* 选择器 */
