@@ -565,12 +565,6 @@ watch(() => [
   border-top: 1px solid var(--el-border-color-lighter);
 }
 
-.appearance-asset-actions {
-  display: flex;
-  width: 100%;
-  margin-top: 4px;
-}
-
 .appearance-presets {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
