@@ -196,10 +196,10 @@
         </SettingsItem>
         <SettingsItem :label="$t('defaultsort')">
           <el-select v-model="props.config.sortType" class="appearance-select">
+            <el-option value="UPDATE_WEEK" :label="$t('updateweekday')"/>
+            <el-option value="DOWNLOAD_TIME" :label="$t('updatedat')"/>
             <el-option value="PINYIN" :label="$t('pinyin')"/>
             <el-option value="TITLE" :label="$t('title')"/>
-            <el-option value="DOWNLOAD_TIME" :label="$t('updatedat')"/>
-            <el-option value="UPDATE_WEEK" :label="$t('updateweekday')"/>
             <el-option value="STANDBY_RSS" :label="$t('standbyrsscount')"/>
           </el-select>
         </SettingsItem>

@@ -216,9 +216,9 @@ public class ConfigUtil {
         String textColor = StrUtil.trimToEmpty(config.getAppTextColor());
         config.setAppTextColor(textColor.matches("#[0-9a-fA-F]{6}") ? textColor.toLowerCase() : "");
         if (config.getAppFontBold() == null) config.setAppFontBold(false);
-        // 已移除评分排序，SCORE 会解析为 null，统一回落到拼音。
+        // 已移除评分排序，SCORE 会解析为 null，统一回落到按更新星期。
         if (config.getSortType() == null) {
-            config.setSortType(mint.soda.enums.AniSortTypeEnum.PINYIN);
+            config.setSortType(mint.soda.enums.AniSortTypeEnum.UPDATE_WEEK);
         }
         if (config.getQbAuthType() == null) {
             config.setQbAuthType(StrUtil.startWith(config.getDownloadToolPassword(), "qbt_") ? "API_KEY" : "USER_PASSWORD");

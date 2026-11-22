@@ -245,7 +245,7 @@
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `sortType` | `AniSortTypeEnum` | `PINYIN` | 订阅默认排序 |
+| `sortType` | `AniSortTypeEnum` | `UPDATE_WEEK` | 订阅默认排序，`SCORE` 已移除，未知值回落到按更新星期 |
 | `autoStart` | `Boolean` | `false` | 开机自启动 |
 | `gitInfo` | `GitInfo` | 不落盘 | 读取时由构建信息填充，仅出现在接口响应中 |
 ## 取值约束

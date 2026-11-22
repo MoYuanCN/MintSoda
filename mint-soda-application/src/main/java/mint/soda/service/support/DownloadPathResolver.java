@@ -2,18 +2,18 @@ package mint.soda.service.support;
 
 import mint.soda.commons.FileUtils;
 import mint.soda.commons.PinyinUtils;
+import mint.soda.commons.AiringUtils;
 import mint.soda.entity.Ani;
 import mint.soda.entity.Config;
 import mint.soda.util.other.ConfigUtil;
 import mint.soda.util.other.RenameUtil;
 import mint.soda.util.other.TemplateVariables;
-import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.lang.func.Func1;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import wushuo.tmdb.api.entity.Tmdb;
 
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -78,14 +78,15 @@ public final class DownloadPathResolver {
         String letter = PinyinUtils.getPinyinInitialLetters(StrUtil.trimToEmpty(ani.getTitle()));
         downloadPathTemplate = downloadPathTemplate.replace("${letter}", letter);
 
-        Date releaseDate = ani.getReleaseDate();
-        Date tmdbDate = Optional.ofNullable(ani.getTmdb())
+        LocalDate releaseDate = AiringUtils.airingDate(ani.getReleaseDate());
+        LocalDate tmdbDate = Optional.ofNullable(ani.getTmdb())
                 .map(Tmdb::getDate)
+                .flatMap(date -> Optional.ofNullable(AiringUtils.airingDate(date)))
                 .orElse(releaseDate);
 
-        int tmdbYear = DateUtil.year(tmdbDate);
-        int year = DateUtil.year(releaseDate);
-        int month = DateUtil.month(releaseDate) + 1;
+        int tmdbYear = tmdbDate == null ? 0 : tmdbDate.getYear();
+        int year = releaseDate == null ? 0 : releaseDate.getYear();
+        int month = releaseDate == null ? 0 : releaseDate.getMonthValue();
         String monthFormat = String.format("%02d", month);
 
         if (containsQuarterField(downloadPathTemplate)) {

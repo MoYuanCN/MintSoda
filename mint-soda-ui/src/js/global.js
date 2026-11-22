@@ -244,9 +244,13 @@ const showWeek = useLocalStorage("show-week", true)
 const coverClickAction = useLocalStorage('cover-click-action', 'edit')
 
 /**
- * 订阅页排序方式
+ * 订阅页排序方式。评分排序已移除，历史值一律回落到按更新星期。
  */
-const subscriptionSort = useLocalStorage('subscription-sort', 'SCORE')
+const SUBSCRIPTION_SORTS = ['UPDATE_WEEK', 'DOWNLOAD_TIME', 'PINYIN', 'TITLE', 'STANDBY_RSS']
+const subscriptionSort = useLocalStorage('subscription-sort', 'UPDATE_WEEK')
+if (!SUBSCRIPTION_SORTS.includes(subscriptionSort.value)) {
+    subscriptionSort.value = 'UPDATE_WEEK'
+}
 
 /**
  * 启动页

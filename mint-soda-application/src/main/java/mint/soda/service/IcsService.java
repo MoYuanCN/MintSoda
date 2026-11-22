@@ -1,9 +1,9 @@
 package mint.soda.service;
 
+import mint.soda.commons.AiringUtils;
 import mint.soda.entity.Ani;
 import mint.soda.util.other.AniUtil;
 import cn.hutool.core.date.DateUtil;
-import cn.hutool.core.date.Week;
 import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import net.fortuna.ical4j.model.Calendar;
@@ -26,7 +26,7 @@ import java.util.List;
 @Service
 public class IcsService {
 
-    private static final ZoneId CALENDAR_ZONE = ZoneId.of("Asia/Shanghai");
+    private static final ZoneId CALENDAR_ZONE = AiringUtils.ZONE;
 
     /**
      * 生成 ICS 内容
@@ -150,7 +150,9 @@ public class IcsService {
     }
 
     private LocalDate toLocalDate(Date date) {
-        return date.toInstant().atZone(CALENDAR_ZONE).toLocalDate();
+        // 订阅只保存到天，按日期文本还原，避免服务器时区把日期换算到相邻一天。
+        LocalDate airingDate = AiringUtils.airingDate(date);
+        return airingDate == null ? LocalDate.now(CALENDAR_ZONE) : airingDate;
     }
 
     /**
@@ -201,16 +203,11 @@ public class IcsService {
      * @return 星期表示（MO, TU, WE, TH, FR, SA, SU）
      */
     private String toIcsDay(Date date) {
-        Week week = DateUtil.dayOfWeekEnum(date);
-        return switch (week) {
-            case MONDAY -> "MO";
-            case TUESDAY -> "TU";
-            case WEDNESDAY -> "WE";
-            case THURSDAY -> "TH";
-            case FRIDAY -> "FR";
-            case SATURDAY -> "SA";
-            case SUNDAY -> "SU";
-        };
+        LocalDate airingDate = AiringUtils.airingDate(date);
+        // 与前端分组一致：0 表示周日，1-6 表示周一到周六。
+        String[] days = {"SU", "MO", "TU", "WE", "TH", "FR", "SA"};
+        int week = AiringUtils.weekOf(airingDate == null ? LocalDate.now(CALENDAR_ZONE) : airingDate);
+        return days[week];
     }
 
     /**

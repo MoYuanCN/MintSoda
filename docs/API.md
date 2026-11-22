@@ -125,7 +125,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | `/api/importAni` | POST | 导入订阅数据 |
 | `/api/refreshCover` | POST | 刷新封面 |
 
-排序值：`PINYIN`（拼音）、`DOWNLOAD_TIME`（最后下载时间）、`UPDATE_WEEK`（更新星期）、`STANDBY_RSS`（备用 RSS 数量）、`TITLE`（标题）。未知值（含已移除的 `SCORE`）回退到配置中的默认排序。
+排序值：`UPDATE_WEEK`（更新星期，默认）、`DOWNLOAD_TIME`（最后下载时间）、`PINYIN`（拼音）、`STANDBY_RSS`（备用 RSS 数量）、`TITLE`（标题）。未知值（含已移除的 `SCORE`）回退到配置中的默认排序。返回的 `todayWeek`（0 表示周日）与 `todayWeekLabel` 是按东八区与 30 小时制（次日 00:00-06:00 算作前一天）计算出的当前放送日。
 
 ### 订阅来源
 

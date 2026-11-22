@@ -217,7 +217,7 @@ public class DefaultConfigFactory {
                                 .setContent(NotificationTemplate.DEFAULT_JSON_CONTENT))))
                 .setNotificationStatusStyles(NotificationStatusUtil.defaultStyles())
                 .setApiKey(apiKey)
-                .setSortType(AniSortTypeEnum.PINYIN)
+                .setSortType(AniSortTypeEnum.UPDATE_WEEK)
                 .setTmdbIdPlexMode(false)
                 .setProxyList(proxyList)
                 .setFollowDay(14)

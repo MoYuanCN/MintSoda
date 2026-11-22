@@ -1,12 +1,13 @@
 package mint.soda.util.other;
 
+import mint.soda.commons.AiringUtils;
 import mint.soda.entity.Ani;
 import mint.soda.plugin.PluginHooks;
-import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import wushuo.tmdb.api.entity.Tmdb;
 
+import java.time.LocalDate;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -48,11 +49,11 @@ public final class TemplateVariables {
                 .filter(StrUtil::isNotBlank)
                 .orElse(""));
 
-        Date releaseDate = ani.getReleaseDate();
+        LocalDate releaseDate = AiringUtils.airingDate(ani.getReleaseDate());
         if (releaseDate != null) {
-            variables.put("year", String.valueOf(DateUtil.year(releaseDate)));
-            variables.put("month", String.valueOf(DateUtil.month(releaseDate) + 1));
-            variables.put("date", String.valueOf(DateUtil.dayOfMonth(releaseDate)));
+            variables.put("year", String.valueOf(releaseDate.getYear()));
+            variables.put("month", String.valueOf(releaseDate.getMonthValue()));
+            variables.put("date", String.valueOf(releaseDate.getDayOfMonth()));
         }
 
         variables.lazy("jpTitle", () -> RenameUtil.getJpTitle(ani));

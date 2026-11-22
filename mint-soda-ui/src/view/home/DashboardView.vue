@@ -102,13 +102,15 @@ const editAniRef = ref()
 const delAniRef = ref()
 const coverRef = ref()
 
-const todayLabel = computed(() => weekLabels[new Date().getDay()])
+// 放送日由后端按 30 小时制与东八区计算；分组标题使用后端标签，摘要显示本地化星期名。
+const todayWeekLabel = ref('')
+const todayLabel = ref('')
 const flatAnis = computed(() => weekList.value.flatMap(week => week.items || []))
 const enabledAnis = computed(() => flatAnis.value.filter(item => item.enable))
 const subscriptionTotal = computed(() => subscriptionTotalValue.value || flatAnis.value.length)
 const enabledTotal = computed(() => enabledAnis.value.length)
 const todayAnis = computed(() => {
-  const today = weekList.value.find(week => week.weekLabel === todayLabel.value)
+  const today = weekList.value.find(week => week.weekLabel === todayWeekLabel.value)
   return today ? (today.items || []).filter(item => item.enable) : []
 })
 const todayText = computed(() => todayAnis.value.length ? t('nsubscriptions', {n: todayAnis.value.length}) : t('nosubscriptions'))
@@ -127,6 +129,8 @@ const loadAni = async () => {
   const res = await http.listAni()
   weekList.value = res.data.weekList || []
   subscriptionTotalValue.value = res.data.total || 0
+  todayWeekLabel.value = res.data.todayWeekLabel || weekLabels[new Date().getDay()]
+  todayLabel.value = weekLabels[res.data.todayWeek] || todayWeekLabel.value
 }
 
 const loadAll = async () => {

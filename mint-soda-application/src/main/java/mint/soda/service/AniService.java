@@ -1,5 +1,6 @@
 package mint.soda.service;
 
+import mint.soda.commons.AiringUtils;
 import mint.soda.commons.ExceptionUtils;
 import mint.soda.commons.FileUtils;
 import mint.soda.commons.PinyinUtils;
@@ -255,7 +256,7 @@ public class AniService {
                 ).toList();
         listAni.setWeekList(weekAniList);
 
-        // 按拼音排序
+        // 默认顺序由 sortType 决定，未指定时使用设置中的默认排序。
         List<Ani> aniList = AniUtil.ANI_LIST;
 
         List<String> releaseDateList = aniList.stream()
@@ -265,8 +266,11 @@ public class AniService {
                 .map(it -> DateUtil.format(it, DatePattern.NORM_MONTH_PATTERN))
                 .distinct()
                 .toList();
+        int todayWeek = AiringUtils.todayWeek();
         listAni.setReleaseDateList(releaseDateList)
-                .setTotal(aniList.size());
+                .setTotal(aniList.size())
+                .setTodayWeek(todayWeek)
+                .setTodayWeekLabel(weeks.get(todayWeek));
 
         aniList = CollUtil.sort(aniList, sortType.comparator);
 
@@ -277,9 +281,9 @@ public class AniService {
             String pinyin = PinyinUtils.getPinyin(title, "");
             String pinyinInitials = PinyinUtils.getFirstLetter(title, "");
 
-            Date releaseDate = ani.getReleaseDate();
-            int week = DateUtil.dayOfWeek(releaseDate) - 1;
-            String weekLabel = weeks.get(week);
+            int week = AiringUtils.weekOf(ani.getReleaseDate());
+            // 日期缺失时归入当前放送日，避免落到固定分组。
+            String weekLabel = weeks.get(week < 0 ? AiringUtils.todayWeek() : week);
 
             ani
                     .setPinyin(pinyin)

@@ -108,10 +108,10 @@ const refreshLoading = ref(false)
 const enable = useLocalStorage('select-enable', t('enabled'))
 const sortType = subscriptionSort
 const sortOptions = [
+  {label: t('byupdateweekday'), value: 'UPDATE_WEEK'},
+  {label: t('byupdatetime'), value: 'DOWNLOAD_TIME'},
   {label: t('bypinyin'), value: 'PINYIN'},
   {label: t('bytitle'), value: 'TITLE'},
-  {label: t('byupdatetime'), value: 'DOWNLOAD_TIME'},
-  {label: t('byupdateweekday'), value: 'UPDATE_WEEK'},
   {label: t('bystandbyrsscount'), value: 'STANDBY_RSS'}
 ]
 

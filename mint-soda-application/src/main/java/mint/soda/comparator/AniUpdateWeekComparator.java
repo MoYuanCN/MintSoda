@@ -1,12 +1,10 @@
 package mint.soda.comparator;
 
+import mint.soda.commons.AiringUtils;
 import mint.soda.entity.Ani;
-import cn.hutool.core.date.DateUtil;
-
-import java.util.Date;
 
 /**
- * 按更新星期排序，从今天所在星期开始向后排列。
+ * 按更新星期排序，从当前放送日开始向后排列（0-6 点算作前一天）。
  */
 public class AniUpdateWeekComparator implements AniComparator {
     @Override
@@ -15,12 +13,10 @@ public class AniUpdateWeekComparator implements AniComparator {
     }
 
     private int weekOffset(Ani ani) {
-        Date releaseDate = ani.getReleaseDate();
-        if (releaseDate == null) {
+        int week = AiringUtils.weekOf(ani.getReleaseDate());
+        if (week < 0) {
             return Integer.MAX_VALUE;
         }
-        int today = DateUtil.dayOfWeek(new Date()) - 1;
-        int week = DateUtil.dayOfWeek(releaseDate) - 1;
-        return (week - today + 7) % 7;
+        return (week - AiringUtils.todayWeek() + 7) % 7;
     }
 }
