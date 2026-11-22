@@ -80,7 +80,6 @@ import {useEventListener} from "@vueuse/core"
 
 import AppearanceSettingsView from "@/view/config/AppearanceSettingsView.vue"
 import SubscriptionSettingsView from "@/view/config/SubscriptionSettingsView.vue"
-import NamingSettingsView from "@/view/config/NamingSettingsView.vue"
 import DownloadSettingsView from "@/view/config/DownloadSettingsView.vue"
 import MetadataSettingsView from "@/view/config/MetadataSettingsView.vue"
 import MatchRulesView from "@/view/config/MatchRulesView.vue"
@@ -122,16 +121,10 @@ const groups = [
         keywords: 'rss 订阅 刷新 间隔 并发 总集数 完结 备用 跳过 om it 偏移 默认规则'
       },
       {
-        name: 'naming',
-        label: t('navnaming'),
-        description: t('navdescnaming'),
-        keywords: '重命名 模板 文件名 年份 tmdb 字幕文件夹 rename template filename'
-      },
-      {
         name: 'download',
         label: t('navdownload'),
         description: t('navdescdownload'),
-        keywords: 'qbittorrent 下载器 地址 标签 限速 做种 延迟 重试 清理 保存位置 路径 剧场版 合集 下载路径 priority save path'
+        keywords: 'qbittorrent 下载器 地址 标签 限速 做种 延迟 重试 清理 保存位置 路径 剧场版 合集 下载路径 重命名 模板 文件名 字幕文件夹 priority save path rename'
       }
     ]
   },
@@ -206,7 +199,6 @@ const groups = [
 const views = {
   appearance: AppearanceSettingsView,
   subscription: SubscriptionSettingsView,
-  naming: NamingSettingsView,
   download: DownloadSettingsView,
   match: MatchRulesView,
   notification: NotificationView,
@@ -281,12 +273,10 @@ const tabKeyMap = {
     'enabledExclude', 'importExclude', 'enabledGlobalMatch', 'importGlobalMatch',
     'enabledGlobalReverseMatch', 'importGlobalReverseMatch'
   ]),
-  naming: new Set([
+  download: new Set([
     'rename', 'renameSleepSeconds', 'renameTemplate', 'maxFileNameLength',
     'renameDelYear', 'renameDelTmdbId', 'subtitleIndependentFolderEnabled',
-    'subtitleIndependentFolderName'
-  ]),
-  download: new Set([
+    'subtitleIndependentFolderName',
     'downloadToolType', 'downloadToolHost', 'downloadToolPassword', 'qbAuthType',
     'qbUsername', 'qbPassword', 'qbUseDownloadPath', 'qbContentLayout',
     'ratioLimit', 'seedingTimeLimit', 'inactiveSeedingTimeLimit', 'upLimit', 'dlLimit',

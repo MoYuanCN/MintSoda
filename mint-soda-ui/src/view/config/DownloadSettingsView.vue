@@ -59,18 +59,57 @@
       </SettingsItem>
     </SettingsCard>
 
+    <SettingsCard :title="$t('naming')" :description="$t('naminghint')">
+      <SettingsItem :label="$t('autorename')">
+        <el-switch v-model="props.config.rename"/>
+      </SettingsItem>
+      <SettingsItem :label="$t('renameinterval')">
+        <el-input-number v-model="props.config.renameSleepSeconds" :disabled="!props.config.rename" :min="5">
+          <template #suffix><span>{{ $t('seconds') }}</span></template>
+        </el-input-number>
+      </SettingsItem>
+      <SettingsItem :label="$t('renametemplate')">
+        <div class="stack stack-path">
+          <el-input ref="renameInputRef" v-model="props.config.renameTemplate"
+                    placeholder="${title} S${seasonFormat}E${episodeFormat}"/>
+          <el-alert v-if="!testRenameTemplate(props.config.renameTemplate)" type="warning"
+                    show-icon :closable="false"
+                    :title="$t('keepsseasonformateepisodeformatorsseasoneepi')"/>
+          <TemplateVariablesHint :variables="RENAME_VARIABLES" @insert="insertRenameVariable"/>
+        </div>
+      </SettingsItem>
+      <SettingsItem :label="$t('maxfilenamelength')">
+        <el-input-number v-model="props.config.maxFileNameLength" :min="0"/>
+      </SettingsItem>
+      <SettingsItem :label="$t('removeyear')">
+        <el-switch v-model="props.config.renameDelYear"/>
+      </SettingsItem>
+      <SettingsItem :label="$t('removetmdbid')">
+        <el-switch v-model="props.config.renameDelTmdbId"/>
+      </SettingsItem>
+      <SettingsItem :label="$t('separatesubtitlefolder')">
+        <div class="stack">
+          <el-switch v-model="props.config.subtitleIndependentFolderEnabled"/>
+          <el-input v-model="props.config.subtitleIndependentFolderName"
+                    :disabled="!props.config.subtitleIndependentFolderEnabled"/>
+          <el-text size="small" type="info">{{ $t('qbittorrentonly') }}</el-text>
+        </div>
+      </SettingsItem>
+    </SettingsCard>
+
     <SettingsCard :title="$t('savingpaths')">
       <SettingsItem :label="$t('savepath')">
         <div class="stack stack-path">
-          <el-input v-model="props.config.downloadPathTemplate"/>
+          <el-input ref="pathInputRef" v-model="props.config.downloadPathTemplate"/>
           <el-alert v-if="!testPathTemplate(props.config.downloadPathTemplate)" type="warning"
                     show-icon :closable="false"
                     :title="$t('yoursavepathdoesnotfollowthetemplatedownload')"/>
+          <TemplateVariablesHint :variables="DOWNLOAD_PATH_VARIABLES" @insert="insertPathVariable"/>
         </div>
       </SettingsItem>
       <SettingsItem :label="$t('moviesavepath')">
         <div class="stack stack-path">
-          <el-input v-model="props.config.ovaDownloadPathTemplate"/>
+          <el-input ref="ovaPathInputRef" v-model="props.config.ovaDownloadPathTemplate"/>
           <el-alert v-if="!testPathTemplate(props.config.ovaDownloadPathTemplate)" type="warning"
                     show-icon :closable="false"
                     :title="$t('yourmoviesavepathdoesnotfollowthetemplatedow')"/>
@@ -78,16 +117,14 @@
       </SettingsItem>
       <SettingsItem :label="$t('collectionsavepath')">
         <div class="stack stack-path">
-          <el-input v-model="props.config.collectionDownloadPathTemplate"
+          <el-input ref="collectionPathInputRef" v-model="props.config.collectionDownloadPathTemplate"
                     :placeholder="$t('leaveblanktousethenormalsavepath')"/>
-          <el-text size="small" type="info">
-            {{ $t('collectionpathhint') }}
-            {{ $t('supportsthesamevariablesasthenormalsavepathl') }}
-          </el-text>
+          <el-text size="small" type="info">{{ $t('collectionpathhint') }}</el-text>
           <el-alert v-if="props.config.collectionDownloadPathTemplate
                           && !testPathTemplate(props.config.collectionDownloadPathTemplate)"
                     type="warning" show-icon :closable="false"
                     :title="$t('thecollectionsavepathcontainsnovariablessoev')"/>
+          <TemplateVariablesHint :variables="DOWNLOAD_PATH_VARIABLES" @insert="insertCollectionPathVariable"/>
         </div>
       </SettingsItem>
     </SettingsCard>
@@ -124,17 +161,55 @@
 
 <script setup>
 import {ElMessage} from "element-plus"
-import {ref} from "vue"
+import {nextTick, ref} from "vue"
 import SettingsItem from "@/view/custom/SettingsItem.vue"
 import SettingsCard from "@/view/custom/SettingsCard.vue"
 import QBittorrentView from "@/view/config/download/qBittorrentView.vue"
 import PrioKeysView from "@/view/config/PrioKeysView.vue"
 import CustomTagsView from "@/view/config/CustomTagsView.vue"
+import TemplateVariablesHint from "@/view/config/TemplateVariablesHint.vue"
+import {DOWNLOAD_PATH_VARIABLES, RENAME_VARIABLES} from "@/js/template-variables.js"
 import * as http from "@/js/http.js"
 
 const props = defineProps({config: {type: Object, required: true}})
 
-const testPathTemplate = path => /\${[A-Za-z]+\}/.test(path || '')
+const testRenameTemplate = template => ['S${season}E${episode}', 'S${seasonFormat}E${episodeFormat}']
+    .some(pattern => (template || '').includes(pattern))
+
+const renameInputRef = ref()
+const pathInputRef = ref()
+const collectionPathInputRef = ref()
+
+// 在光标处插入占位符：选中文本时替换选区，否则插入到光标位置。
+// 变量标签在 mousedown 时阻止默认行为，输入框能保留焦点与光标位置。
+const insertVariable = (inputRef, value, token) => {
+  const input = inputRef.value?.input
+  const text = typeof value === 'string' ? value : ''
+  const start = input ? (input.selectionStart ?? text.length) : text.length
+  const end = input ? (input.selectionEnd ?? text.length) : text.length
+  const next = text.slice(0, start) + token + text.slice(end)
+  const caret = start + token.length
+  // 等 v-model 写回后再恢复光标，避免被重置到末尾。
+  nextTick(() => {
+    if (!input) return
+    input.focus()
+    input.setSelectionRange(caret, caret)
+  })
+  return next
+}
+
+const insertRenameVariable = token => {
+  props.config.renameTemplate = insertVariable(renameInputRef, props.config.renameTemplate, token)
+}
+
+const insertPathVariable = token => {
+  props.config.downloadPathTemplate = insertVariable(pathInputRef, props.config.downloadPathTemplate, token)
+}
+
+const insertCollectionPathVariable = token => {
+  props.config.collectionDownloadPathTemplate = insertVariable(
+      collectionPathInputRef, props.config.collectionDownloadPathTemplate, token)
+}
 
 const testing = ref(false)
 const testLogin = () => {

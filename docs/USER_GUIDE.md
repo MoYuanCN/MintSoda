@@ -60,8 +60,7 @@ MintSoda 只面向 Windows 和 Linux。发布页提供 Windows EXE 与 JAR，以
 | --- | --- | --- |
 | 常用 | 外观 | 主题模式、强调色、质感预设、字体与字号、背景与 Logo、布局与自定义样式 |
 | 常用 | 订阅 | RSS 刷新间隔与并发、集数处理、完结迁移、备用 RSS、新订阅默认规则 |
-| 常用 | 数据与命名 | 重命名模板、文件名处理、字幕文件夹 |
-| 常用 | 下载与保存 | qBittorrent 连接与认证、任务与并发、保存位置、清理规则、优先保留、限速与做种 |
+| 常用 | 下载与保存 | qBittorrent 连接与认证、任务与并发、重命名规则、保存位置、清理规则、优先保留、限速与做种 |
 | 规则 | 匹配 | 全局排除、全局匹配、反匹配 |
 | 规则 | 通知 | 通知模板、状态样式与各通知渠道 |
 | 服务 | 元数据 | Mikan、Bangumi、TMDB 与 GitHub Token |
@@ -80,7 +79,7 @@ MintSoda 只面向 Windows 和 Linux。发布页提供 Windows EXE 与 JAR，以
 
 ## qBittorrent
 
-在“设置 → 下载”中配置 qBittorrent 地址和认证方式：
+在“设置 → 下载与保存”中配置 qBittorrent 地址和认证方式：
 
 - **API Key**：用于支持 API Key 的 qBittorrent 服务。
 - **用户名密码**：用于未提供 API Key 的服务，程序使用 qBittorrent WebUI 登录认证。
@@ -139,16 +138,18 @@ MintSoda 只面向 Windows 和 Linux。发布页提供 Windows EXE 与 JAR，以
 
 “合集”页上传种子并选择 Bangumi / TMDB 条目后即可下载整季。保存位置会在名称、TMDB、字幕组、季、日期或剧场版标记变化时自动重新计算，也可以点击下载位置旁的刷新按钮手动更新。
 
-“设置 → 命名 → 合集保存位置”可以为合集单独指定目录，例如常规保存位置是 `/番剧/更新中`，合集可以保存到 `/番剧/合集`：
+“设置 → 下载与保存 → 合集保存位置”可以为合集单独指定目录，例如常规保存位置是 `/番剧/更新中`，合集可以保存到 `/番剧/合集`：
 
-- 支持与普通保存位置相同的变量，例如 `${title}`、`${season}`、`${year}`、`${quarterName}`。
+- 支持与普通保存位置相同的变量，例如 `${title}`、`${season}`、`${year}`、`${quarterName}`，界面上同样可以直接点击变量插入。
 - 留空表示不启用，合集使用添加合集时显示的路径；填写的是固定路径（不含变量）时，开始下载会按当前名称重新计算，避免沿用旧名称。
 - 启用后，添加合集弹窗中的下载位置输入框只读，并提示正在使用合集保存位置。
 - 该设置只影响合集下载，不影响普通 RSS 订阅。
 
 ## 重命名和保存路径
 
-全局重命名模板和下载路径可在“设置 → 命名”中修改；单条订阅可以启用自定义重命名模板或自定义保存路径。模板至少保留集数标记 `S${seasonFormat}E${episodeFormat}` 或 `S${season}E${episode}`，避免无法识别剧集编号。启用“已下载文件自动跳过”时，也要确认 qBittorrent 保存路径与 MintSoda 配置的下载路径一致。
+全局重命名模板和下载路径可在“设置 → 下载与保存”中修改；单条订阅可以启用自定义重命名模板或自定义保存路径。模板至少保留集数标记 `S${seasonFormat}E${episodeFormat}` 或 `S${season}E${episode}`，避免无法识别剧集编号。启用“已下载文件自动跳过”时，也要确认 qBittorrent 保存路径与 MintSoda 配置的下载路径一致。
+
+重命名模板与保存位置下方会直接列出可用的 `${...}` 变量：常用变量常驻显示，点击即可插入到输入框的光标位置，其余变量可展开查看。重命名另支持 `${episodeTitle}`、`${bgmEpisodeTitle}`、`${itemTitle}`、`${resolution}`；保存位置另支持 `${letter}`（拼音首字母）、`${monthFormat}`、`${quarter}`、`${quarterFormat}`、`${quarterName}` 与 `${tmdbYear}`。
 
 ## 标题匹配规则
 
@@ -237,7 +238,7 @@ MintSoda 只面向 Windows 和 Linux。发布页提供 Windows EXE 与 JAR，以
 
 **首次启动没有看到初始化页面**：Linux 会直接生成随机凭据并只写一次日志，可用 `journalctl -u mint-soda | head` 或 `mintsoda log` 查找；也可用 `MINT_SODA_USERNAME` / `MINT_SODA_PASSWORD` 覆盖后重启。
 
-**qBittorrent 连接失败**：确认地址含协议与端口、认证方式与 qBittorrent 实际配置一致；在“设置 → 下载”点击测试登录。若启用了 IP 白名单或反向代理信任，确认来源 IP 未拦截。
+**qBittorrent 连接失败**：确认地址含协议与端口、认证方式与 qBittorrent 实际配置一致；在“设置 → 下载与保存”点击测试登录。若启用了 IP 白名单或反向代理信任，确认来源 IP 未拦截。
 
 **订阅没有更新**：依次检查 RSS 间隔是否生效、订阅是否启用、RSS 地址是否可访问、全局排除或反匹配是否拦截、插件过滤器是否拒绝。日志页可看到每轮刷新结果。
 
