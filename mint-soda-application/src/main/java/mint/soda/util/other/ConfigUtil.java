@@ -163,6 +163,9 @@ public class ConfigUtil {
      * @param config 设置
      */
     public static void format(Config config) {
+        // 日志条数允许 16-100000，缺字段或越界时补齐到合法范围。
+        if (config.getLogsMax() == null) config.setLogsMax(128);
+        config.setLogsMax(Math.max(16, Math.min(100000, config.getLogsMax())));
         if (config.getExclude() == null) config.setExclude(new java.util.ArrayList<>());
         if (config.getGlobalMatch() == null) config.setGlobalMatch(new java.util.ArrayList<>());
         if (config.getGlobalReverseMatchRules() == null) config.setGlobalReverseMatchRules(new java.util.ArrayList<>());
@@ -216,9 +219,9 @@ public class ConfigUtil {
         String textColor = StrUtil.trimToEmpty(config.getAppTextColor());
         config.setAppTextColor(textColor.matches("#[0-9a-fA-F]{6}") ? textColor.toLowerCase() : "");
         if (config.getAppFontBold() == null) config.setAppFontBold(false);
-        // 已移除评分排序，SCORE 会解析为 null，统一回落到按更新星期。
+        // 已移除评分排序，SCORE 会解析为 null，统一回落到拼音。
         if (config.getSortType() == null) {
-            config.setSortType(mint.soda.enums.AniSortTypeEnum.UPDATE_WEEK);
+            config.setSortType(mint.soda.enums.AniSortTypeEnum.PINYIN);
         }
         if (config.getQbAuthType() == null) {
             config.setQbAuthType(StrUtil.startWith(config.getDownloadToolPassword(), "qbt_") ? "API_KEY" : "USER_PASSWORD");

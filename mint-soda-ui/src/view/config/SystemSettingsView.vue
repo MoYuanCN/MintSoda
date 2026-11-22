@@ -46,9 +46,11 @@
 
     <SettingsCard :title="$t('logginganddebug')" :description="$t('logginganddebughint')">
       <SettingsItem :label="$t('maxlogentries')">
-        <el-select v-model="props.config.logsMax" class="settings-select">
-          <el-option v-for="it in [128,256,512]" :key="it" :label="it" :value="it"/>
-        </el-select>
+        <div class="stack">
+          <el-input-number v-model="props.config.logsMax" :min="16" :max="100000" :step="128"
+                           style="width: 200px"/>
+          <el-text size="small" type="info">{{ $t('maxlogentrieshint') }}</el-text>
+        </div>
       </SettingsItem>
       <SettingsItem label="DEBUG">
         <el-switch v-model="props.config.debug"/>

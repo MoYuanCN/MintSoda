@@ -345,6 +345,7 @@ export default {
   "maxfilenamelength": "最大文件名长度",
   "maximumwaitperrssrequestontimeoutthelastsucc": "单个 RSS 请求的最长等待时间；超时后若已有成功内容会继续沿用旧内容",
   "maxlogentries": "最大日志条数",
+  "maxlogentrieshint": "范围 16-100000，条数越多占用内存越高",
   "messagetemplate": "消息模板",
   "minimalclear": "清透极简",
   "mint": "薄荷青白",

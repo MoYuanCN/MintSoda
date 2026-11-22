@@ -105,7 +105,7 @@
 | `followDay` | `Integer` | `14` | 追更天数 |
 | `autoDisabled` | `Boolean` | `false` | 自动禁用已完结番剧订阅 |
 | `debug` | `Boolean` | `false` | DEBUG |
-| `logsMax` | `Integer` | `128` | 最大日志条数 |
+| `logsMax` | `Integer` | `128` | 最大日志条数，范围 16-100000 |
 | `renameTemplate` | `String` | `[${subgroup}] ${title} S${seasonFormat}E${episodeFormat}` | 重命名模版 |
 | `renameDelYear` | `Boolean` | `true` | 重命名剔除年份 |
 | `renameDelTmdbId` | `Boolean` | `true` | 重命名剔除 TMDB ID |
@@ -245,7 +245,7 @@
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `sortType` | `AniSortTypeEnum` | `UPDATE_WEEK` | 订阅默认排序，`SCORE` 已移除，未知值回落到按更新星期 |
+| `sortType` | `AniSortTypeEnum` | `PINYIN` | 订阅默认排序 |
 | `autoStart` | `Boolean` | `false` | 开机自启动 |
 | `gitInfo` | `GitInfo` | 不落盘 | 读取时由构建信息填充，仅出现在接口响应中 |
 ## 取值约束

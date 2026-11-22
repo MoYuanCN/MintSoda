@@ -345,6 +345,7 @@ export default {
   "maxfilenamelength": "Max filename length",
   "maximumwaitperrssrequestontimeoutthelastsucc": "Maximum wait per RSS request; on timeout the last successful content is reused",
   "maxlogentries": "Max log entries",
+  "maxlogentrieshint": "Range 16-100000; more entries use more memory",
   "messagetemplate": "Message template",
   "minimalclear": "Minimal clear",
   "mint": "Mint",
