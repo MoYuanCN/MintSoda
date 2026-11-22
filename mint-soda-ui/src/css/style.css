@@ -197,7 +197,15 @@ body::before {
     .el-dialog { /* 圆角、阴影 */
         border-radius: var(--app-dialog-border-radius);
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+        /* 内部块状元素贴边时会盖住圆角，裁切到容器圆角内。 */
+        overflow: hidden;
     }
+}
+
+/* 弹窗内不再叠一层亚克力：背景色与 backdrop-filter 都会重复叠加，导致出现更白的方块。 */
+.el-dialog .el-empty {
+    background-color: transparent;
+    backdrop-filter: none;
 }
 
 /* MessageBox 与 Dialog 使用相同的容器圆角。 */
