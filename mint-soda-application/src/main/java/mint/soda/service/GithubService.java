@@ -32,7 +32,7 @@ public class GithubService {
         latestUrl = StrUtil.format(latestUrl, owner, repo);
 
         HttpRequest request = HttpReq.get(latestUrl)
-                .timeout(3000);
+                .timeout(10000);
 
         if (StrUtil.isNotBlank(githubToken)) {
             request.header(Header.AUTHORIZATION, "Bearer " + githubToken);
@@ -70,42 +70,57 @@ public class GithubService {
 
         String message = release.getMessage();
         if (StrUtil.isNotBlank(message)) {
-            log.error(message);
+            log.error("获取 {} 最新版本失败 {}", repo, message);
+            return updateInfo;
+        }
+        // 草稿与预发布不作为更新目标，避免自动更新拿到未完成的产物。
+        if (Boolean.TRUE.equals(release.getDraft()) || Boolean.TRUE.equals(release.getPrerelease())) {
+            log.info("{} 最新版本为草稿或预发布，跳过更新检查", repo);
+            return updateInfo;
+        }
+        if (StrUtil.isBlank(release.getTagName())) {
             return updateInfo;
         }
 
-        String latest = release.getTagName().replace("v", "");
+        String latest = release.getTagName().replaceFirst("^[Vv]", "");
+        if (StrUtil.isBlank(latest)) {
+            return updateInfo;
+        }
 
-            /*
-            禁止非跨小版本的更新
-            取前两位版本号判断是允许自动更新
-            */
-        String reg = "^[Vv]?(\\d+\\.\\d+)";
-        boolean autoUpdate = ReUtil.get(reg, latest, 1)
-                .equals(ReUtil.get(reg, currentVersion, 1));
+        /*
+        禁止非跨小版本的更新
+        取前两位版本号判断是允许自动更新
+        */
+        String latestMinor = ReUtil.get("^(\\d+\\.\\d+)", latest, 1);
+        String currentMinor = ReUtil.get("^(\\d+\\.\\d+)", StrUtil.nullToEmpty(currentVersion), 1);
+        boolean autoUpdate = StrUtil.isNotBlank(latestMinor) && latestMinor.equals(currentMinor);
 
         boolean update = VersionComparator.INSTANCE.compare(latest, currentVersion) > 0;
 
         updateInfo
                 .setDate(release.getPublishedAt())
-                .setAutoUpdate(autoUpdate)
+                .setAutoUpdate(autoUpdate && update)
                 .setUpdate(false)
                 .setLatest(latest)
-                .setMarkdownBody(release.getBody());
+                .setMarkdownBody(StrUtil.nullToEmpty(release.getBody()));
 
-
-        List<Github.Assets> assets = release.getAssets();
-        for (Github.Assets asset : assets) {
-            String name = asset.getName();
-            if (!filename.equals(name)) {
+        for (Github.Assets asset : Optional.ofNullable(release.getAssets()).orElse(List.of())) {
+            if (asset == null || !filename.equals(asset.getName())) {
                 continue;
             }
 
             Long size = asset.getSize();
-            String formatSize = FileUtils.formatSize(size, true);
+            if (size == null || size <= 0 || StrUtil.isBlank(asset.getBrowserDownloadUrl())) {
+                log.warn("{} 的发布产物 {} 缺少大小或下载地址，跳过更新", repo, filename);
+                return updateInfo;
+            }
 
-            String sha256 = asset.getDigest()
-                    .replace("sha256:", "");
+            String formatSize = FileUtils.formatSize(size, true);
+            String sha256 = StrUtil.removePrefix(StrUtil.nullToEmpty(asset.getDigest()), "sha256:");
+            if (StrUtil.isBlank(sha256)) {
+                log.warn("{} 的发布产物 {} 缺少 sha256，跳过更新", repo, filename);
+                return updateInfo;
+            }
 
             updateInfo
                     .setUpdate(update)
@@ -113,6 +128,10 @@ public class GithubService {
                     .setSha256(sha256)
                     .setSize(size)
                     .setFormatSize(formatSize);
+        }
+
+        if (update && StrUtil.isBlank(updateInfo.getDownloadUrl())) {
+            log.warn("{} 最新版本 {} 未提供 {}，跳过更新", repo, latest, filename);
         }
 
         return updateInfo;

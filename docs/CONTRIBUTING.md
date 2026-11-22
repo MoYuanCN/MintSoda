@@ -81,7 +81,6 @@ bash ./package.sh                            # JAR + Windows EXE
 ```
 
 - 环境要求 Java 25；前端工具链由 Maven 插件下载到忽略目录，无需系统安装 Node。
-- Windows profile 的 `generate-resources` 阶段需要 `bash` 与 `curl`。
 - 现有自动化测试仅 `MintSodaApplicationTests`，且会访问外部接口；除非任务要求，不要为小改动新增测试。
 - 改动工作流后，用 YAML 校验工具检查 `.github/workflows/*.yml`。
 - 交付前至少确认：项目可打包、旧配置可加载、下载与预览判定一致、日志无敏感信息、文档已同步。

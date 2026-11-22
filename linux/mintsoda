@@ -84,14 +84,30 @@ show_status() {
 
 do_update() {
     need_root || return
-    local url="https://github.com/MoYuanCN/MintSoda/releases/latest/download/MintSoda.jar"
-    local tmp
-    tmp="$(mktemp)"
+    local base="https://github.com/MoYuanCN/MintSoda/releases/latest/download"
+    local tmp sum
+    tmp="$(mktemp)"; sum="$(mktemp)"
     echo -e "${YELLOW}正在下载最新版本...${NC}"
-    if ! curl -fL "$url" -o "$tmp"; then
-        rm -f "$tmp"
+    if ! curl -fL "$base/MintSoda.jar" -o "$tmp"; then
+        rm -f "$tmp" "$sum"
         echo -e "${RED}下载失败${NC}"
         return 1
+    fi
+    if curl -fsL "$base/sha256.txt" -o "$sum" && [ -s "$sum" ]; then
+        local expected actual
+        expected="$(awk '$2=="MintSoda.jar"{print $1}' "$sum")"
+        actual="$(sha256sum "$tmp" | awk '{print $1}')"
+        if [ -n "$expected" ] && [ "$expected" != "$actual" ]; then
+            rm -f "$tmp" "$sum"
+            echo -e "${RED}sha256 校验失败${NC}"
+            return 1
+        fi
+    else
+        echo -e "${YELLOW}未找到 sha256.txt，跳过校验${NC}"
+    fi
+    rm -f "$sum"
+    if [ -f "$INSTALL_DIR/MintSoda.jar" ]; then
+        cp -f "$INSTALL_DIR/MintSoda.jar" "$INSTALL_DIR/MintSoda.jar.versionsBackup"
     fi
     if service_exists; then
         systemctl stop "$SERVICE"

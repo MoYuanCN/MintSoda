@@ -261,7 +261,7 @@ Body 有两种来源：
 ## 标识
 
 - 出站请求的 User-Agent 为 `MintSoda/<版本>`，可在实验性功能中覆盖。
-- 构建产物为 `MintSoda.jar` 与 `MintSoda.exe`；更新器为 `MintSoda-update.exe`。
+- 构建产物为 `MintSoda.jar` 与 `MintSoda.exe`；更新无需外部更新器，Windows 由临时 PowerShell 脚本在进程退出后替换并重启，Linux 通过退出码触发 systemd 重启。
 - 程序目录下存在 `config/` 或 `data/` 时直接使用程序目录，便于容器与隔离环境挂载配置与数据；Windows 非 exe 运行且两者都不存在时默认配置目录为 `MintSoda/`，便携运行（EXE）始终为 EXE 同目录的 `config/` 与 `data/`。
 - qBittorrent 的分类与标签统一为 `MintSoda`。
 - 日志为 `data/logs/MintSoda.log`，备份文件为 `MintSoda.backup.<版本>.zip`，ICS 文件名与日历名称同样使用 `MintSoda`。

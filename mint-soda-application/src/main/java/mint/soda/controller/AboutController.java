@@ -63,8 +63,8 @@ public class AboutController extends BaseController {
             return Result.success("更新成功, 正在重启...");
         } catch (Exception e) {
             String message = ExceptionUtils.getMessage(e);
-            log.info("更新失败 {}, {}", about.getLatest(), message);
-            return Result.success("更新失败 {}, {}", about.getLatest(), message);
+            log.warn("更新失败 {}: {}", about.getLatest(), message);
+            return Result.error("更新失败: {}", message);
         }
     }
 

@@ -52,7 +52,6 @@ logs
 /HANDOFF.md
 
 *.log
-MintSoda-update.exe
 *.versionsBackup
 .pnpm-store
 /mint-soda-ui/node/

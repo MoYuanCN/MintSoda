@@ -107,9 +107,8 @@ import 'markdown-it-github-alerts/styles/github-colors-light.css'
 import 'markdown-it-github-alerts/styles/github-colors-dark-media.css'
 import 'markdown-it-github-alerts/styles/github-base.css'
 
-import {authorization} from "@/js/global.js";
 import * as http from "@/js/http.js";
-import {uiCustomization, uiAssetUrl} from "@/js/global.js";
+import {authorization, uiCustomization, uiAssetUrl} from "@/js/global.js";
 const {t} = useI18n()
 let md = markdownit({
   html: true,
@@ -118,7 +117,8 @@ let md = markdownit({
 
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   const token = tokens[idx]
-  token.attrSet('target', '_blank') // 强制添加属性
+  token.attrSet('target', '_blank')
+  token.attrSet('rel', 'noopener noreferrer')
   return self.renderToken(tokens, idx, options)
 }
 
@@ -144,31 +144,33 @@ const stop = (status) => {
 }
 
 const update = async () => {
-  let sleep = ms => {
-    return new Promise(resolve => setTimeout(resolve, ms));
-  }
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
   actionLoading.value = true
-  http.update()
-      .then(async res => {
-        ElMessage.success(res.message)
-        for (let i = 0; i < 24; i++) {
-          await sleep(5000)
-          try {
-            let pingRes = await http.ping()
-            if (pingRes.code === 200) {
-              authorization.value = ''
-              location.reload()
-              return
-            }
-          } catch (e) {
-          }
-        }
-        ElMessage.error(t("errorwhilerestarting"))
-      })
-      .finally(() => {
-        actionLoading.value = false
-      })
+  try {
+    const res = await http.update()
+    dialogVisible.value = false
+    ElMessage.success(res.message)
+  } catch {
+    // 更新失败时保持弹窗，错误信息已由 http 层提示。
+    actionLoading.value = false
+    return
+  }
+  // 更新后进程退出会短暂离线，这里每 5 秒探测一次，最多等待 3 分钟。
+  for (let i = 0; i < 36; i++) {
+    await sleep(5000)
+    try {
+      const pingRes = await http.ping()
+      if (pingRes.code === 200) {
+        authorization.value = ''
+        location.reload()
+        return
+      }
+    } catch {
+    }
+  }
+  actionLoading.value = false
+  ElMessage.error(t("errorwhilerestarting"))
 }
 
 const about = ref({

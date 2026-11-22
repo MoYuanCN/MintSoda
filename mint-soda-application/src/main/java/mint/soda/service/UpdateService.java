@@ -58,17 +58,19 @@ public class UpdateService {
      */
     public synchronized void update(About about) {
         Boolean update = about.getUpdate();
-        if (!update) {
-            return;
+        if (!Boolean.TRUE.equals(update)) {
+            throw new IllegalStateException("当前已是最新版本");
         }
 
         MavenUtils.CurrentFile currentFile = MavenUtils.getCurrentFile();
 
-        Assert.isTrue(currentFile.isFile(), "不支持更新");
+        Assert.isTrue(currentFile.isFile(), "当前运行方式不支持更新");
 
         BaseUpdate baseUpdate = BaseUpdate.getInstance();
 
+        // 下载与校验在主线程完成后才退出，失败会直接返回给调用方。
         File updateFile = baseUpdate.downloadUpdateFile(about);
+        log.info("更新包已下载完成，准备替换 {} -> {}", updateFile.getName(), currentFile.getName());
 
         ThreadUtil.execute(() -> {
             try {

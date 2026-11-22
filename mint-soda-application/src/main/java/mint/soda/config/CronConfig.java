@@ -38,18 +38,18 @@ public class CronConfig {
         log.info("定时任务 自动更新");
         try {
             About about = updateService.about();
-            Boolean update = about.getUpdate();
-            autoUpdate = about.getAutoUpdate();
-            if (!autoUpdate) {
-                // 禁止非跨小版本的自动更新
+            // 只有存在新版本且允许跨小版本时才执行更新，避免每天都下载同一版本。
+            if (!Boolean.TRUE.equals(about.getUpdate())) {
                 return;
             }
-            if (update) {
-                log.info("检测到可更新版本 v{}", about.getLatest());
+            if (!Boolean.TRUE.equals(about.getAutoUpdate())) {
+                log.info("检测到 v{}，但跨小版本更新需手动执行", about.getLatest());
+                return;
             }
+            log.info("检测到可更新版本 v{}，开始自动更新", about.getLatest());
             updateService.update(about);
         } catch (Exception e) {
-            log.error(e.getMessage(), e);
+            log.error("自动更新失败: {}", e.getMessage(), e);
         }
     }
 
