@@ -1,6 +1,6 @@
 <template>
   <div class="settings-stack">
-    <SettingsCard :title="$t('siteaddresses')" :description="$t('navdescmetadata')">
+    <SettingsCard :title="$t('siteaddresses')" :description="$t('siteaddresseshint')">
       <SettingsItem label="Mikan">
         <el-input v-model="props.config.mikanHost" placeholder="https://mikanani.me" class="settings-wide"/>
       </SettingsItem>
@@ -61,6 +61,7 @@
                      @click="openUrl('https://github.com/login/oauth/authorize?client_id=Ov23li1dD89l7iGKhYa3&redirect_uri=https://github-app.wushuo.top/&scope=read:user')">
             {{ $t('getagithubtoken') }}
           </el-button>
+          <el-text size="small" type="info">{{ $t('githubtokenhint') }}</el-text>
         </div>
       </SettingsItem>
     </SettingsCard>

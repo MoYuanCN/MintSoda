@@ -113,7 +113,7 @@ const groups = [
         name: 'appearance',
         label: t('navappearance'),
         description: t('navdescappearance'),
-        keywords: '外观 主题 背景 模糊 透明度 圆角 强调色 logo 布局 排序 apperance theme background blur opacity'
+        keywords: '外观 主题 背景 模糊 透明度 圆角 强调色 logo 布局 排序 字体 字号 上传字体 apperance theme background blur opacity font typography'
       },
       {
         name: 'subscription',
@@ -125,13 +125,13 @@ const groups = [
         name: 'naming',
         label: t('navnaming'),
         description: t('navdescnaming'),
-        keywords: '重命名 模板 保存位置 路径 剧场版 合集 字幕文件夹 rename path template'
+        keywords: '重命名 模板 文件名 年份 tmdb 字幕文件夹 rename template filename'
       },
       {
         name: 'download',
         label: t('navdownload'),
         description: t('navdescdownload'),
-        keywords: 'qbittorrent 下载器 地址 标签 限速 做种 延迟 重试 清理 priority'
+        keywords: 'qbittorrent 下载器 地址 标签 限速 做种 延迟 重试 清理 保存位置 路径 剧场版 合集 下载路径 priority save path'
       }
     ]
   },
@@ -284,14 +284,14 @@ const tabKeyMap = {
   naming: new Set([
     'rename', 'renameSleepSeconds', 'renameTemplate', 'maxFileNameLength',
     'renameDelYear', 'renameDelTmdbId', 'subtitleIndependentFolderEnabled',
-    'subtitleIndependentFolderName', 'downloadPathTemplate', 'ovaDownloadPathTemplate',
-    'collectionDownloadPathTemplate'
+    'subtitleIndependentFolderName'
   ]),
   download: new Set([
     'downloadToolType', 'downloadToolHost', 'downloadToolPassword', 'qbAuthType',
     'qbUsername', 'qbPassword', 'qbUseDownloadPath', 'qbContentLayout',
     'ratioLimit', 'seedingTimeLimit', 'inactiveSeedingTimeLimit', 'upLimit', 'dlLimit',
     'downloadCount', 'delayedDownload', 'downloadRetry', 'customTags',
+    'downloadPathTemplate', 'ovaDownloadPathTemplate', 'collectionDownloadPathTemplate',
     'delete', 'awaitStalledUP', 'deleteStandbyRSSOnly',
     'priorityKeywordsEnable', 'priorityKeywords'
   ]),

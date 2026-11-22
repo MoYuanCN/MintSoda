@@ -22,7 +22,7 @@
       </SettingsItem>
     </SettingsCard>
 
-    <SettingsCard :title="$t('episodeandcompletion')">
+    <SettingsCard :title="$t('episodeandcompletion')" :description="$t('episodeandcompletionhint')">
       <SettingsItem :label="$t('autoskip')">
         <div class="stack">
           <el-switch v-model="props.config.fileExist" :disabled="!props.config.rename"/>

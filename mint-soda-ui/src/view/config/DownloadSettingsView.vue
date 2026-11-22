@@ -59,6 +59,38 @@
       </SettingsItem>
     </SettingsCard>
 
+    <SettingsCard :title="$t('savingpaths')">
+      <SettingsItem :label="$t('savepath')">
+        <div class="stack stack-path">
+          <el-input v-model="props.config.downloadPathTemplate"/>
+          <el-alert v-if="!testPathTemplate(props.config.downloadPathTemplate)" type="warning"
+                    show-icon :closable="false"
+                    :title="$t('yoursavepathdoesnotfollowthetemplatedownload')"/>
+        </div>
+      </SettingsItem>
+      <SettingsItem :label="$t('moviesavepath')">
+        <div class="stack stack-path">
+          <el-input v-model="props.config.ovaDownloadPathTemplate"/>
+          <el-alert v-if="!testPathTemplate(props.config.ovaDownloadPathTemplate)" type="warning"
+                    show-icon :closable="false"
+                    :title="$t('yourmoviesavepathdoesnotfollowthetemplatedow')"/>
+        </div>
+      </SettingsItem>
+      <SettingsItem :label="$t('collectionsavepath')">
+        <div class="stack stack-path">
+          <el-input v-model="props.config.collectionDownloadPathTemplate"
+                    :placeholder="$t('leaveblanktousethenormalsavepath')"/>
+          <el-text size="small" type="info">
+            {{ $t('collectionpathhint') }}
+            {{ $t('supportsthesamevariablesasthenormalsavepathl') }}
+          </el-text>
+          <el-alert v-if="props.config.collectionDownloadPathTemplate
+                          && !testPathTemplate(props.config.collectionDownloadPathTemplate)"
+                    type="warning" show-icon :closable="false"
+                    :title="$t('thecollectionsavepathcontainsnovariablessoev')"/>
+        </div>
+      </SettingsItem>
+    </SettingsCard>
     <SettingsCard :title="$t('cleanuprules')">
       <SettingsItem :label="$t('autodelete')">
         <div class="stack">
@@ -102,6 +134,8 @@ import * as http from "@/js/http.js"
 
 const props = defineProps({config: {type: Object, required: true}})
 
+const testPathTemplate = path => /\${[A-Za-z]+\}/.test(path || '')
+
 const testing = ref(false)
 const testLogin = () => {
   testing.value = true
@@ -117,5 +151,9 @@ const testLogin = () => {
   gap: 6px;
   width: 100%;
   justify-items: start;
+}
+
+.stack-path {
+  justify-items: stretch;
 }
 </style>

@@ -1,6 +1,6 @@
 <template>
   <div class="settings-stack">
-    <SettingsCard :title="$t('maintenance')">
+    <SettingsCard :title="$t('maintenance')" :description="$t('maintenancehint')">
       <SettingsItem :label="$t('autobackupsettings')">
         <div class="inline-fields">
           <el-switch v-model="props.config.configBackup"/>
@@ -44,7 +44,7 @@
       </SettingsItem>
     </SettingsCard>
 
-    <SettingsCard :title="$t('logginganddebug')">
+    <SettingsCard :title="$t('logginganddebug')" :description="$t('logginganddebughint')">
       <SettingsItem :label="$t('maxlogentries')">
         <el-select v-model="props.config.logsMax" class="settings-select">
           <el-option v-for="it in [128,256,512]" :key="it" :label="it" :value="it"/>
@@ -55,7 +55,7 @@
       </SettingsItem>
     </SettingsCard>
 
-    <SettingsCard :title="$t('updates')">
+    <SettingsCard :title="$t('updates')" :description="$t('updateshint')">
       <SettingsItem :label="$t('autoupdate')">
         <div class="stack">
           <el-switch v-model="props.config.autoUpdate"/>
