@@ -30,7 +30,7 @@ public final class TemplateVariables {
     }
 
     /**
-     * 从订阅生成常用字段：标题、字幕组、季、TMDB ID 与放送日期。
+     * 从订阅生成常用字段：标题、TMDB 标题、字幕组、季、TMDB ID 与放送日期。
      * <p>
      * {@code ${jpTitle}} 与 {@code ${bgmId}} 需要联网解析，仅在模板真正引用时才计算。
      */
@@ -44,6 +44,7 @@ public final class TemplateVariables {
         variables.put("subgroup", StrUtil.nullToEmpty(ani.getSubgroup()));
         variables.put("season", String.valueOf(season));
         variables.put("seasonFormat", String.format("%02d", season));
+        variables.put("themoviedbName", StrUtil.nullToEmpty(ani.getThemoviedbName()));
         variables.put("tmdbid", Optional.ofNullable(ani.getTmdb())
                 .map(Tmdb::getId)
                 .filter(StrUtil::isNotBlank)

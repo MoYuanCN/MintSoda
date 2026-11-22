@@ -9,7 +9,10 @@ export const RENAME_VARIABLES = [
   {key: 'episodeFormat', common: true},
   {key: 'season'},
   {key: 'episode'},
+  {key: 'themoviedbName'},
   {key: 'episodeTitle'},
+  {key: 'bgmEpisodeTitle'},
+  {key: 'bgmJpEpisodeTitle'},
   {key: 'itemTitle'},
   {key: 'resolution'},
   {key: 'jpTitle'},
@@ -33,6 +36,7 @@ export const DOWNLOAD_PATH_VARIABLES = [
   {key: 'quarterFormat'},
   {key: 'quarterName'},
   {key: 'tmdbYear'},
+  {key: 'themoviedbName'},
   {key: 'tmdbid'},
   {key: 'jpTitle'},
   {key: 'bgmId'}

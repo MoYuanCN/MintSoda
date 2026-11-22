@@ -283,7 +283,7 @@ context.registerTemplateVariableProvider(new TemplateVariableProvider() {
 
 - 之后模板里可直接写 `${myField}`，三类模板都会生效。
 - 与内置字段同名时插件值优先；返回 `null` 字段会被忽略。
-- 宿主内置字段包括 `${title}`、`${subgroup}`、`${season}`、`${seasonFormat}`、`${tmdbid}`、`${year}`、`${month}`、`${date}`、`${jpTitle}`、`${bgmId}` 等；`${jpTitle}` 与 `${bgmId}` 只在模板引用时才联网解析。
+- 宿主内置字段包括 `${title}`、`${themoviedbName}`、`${subgroup}`、`${season}`、`${seasonFormat}`、`${tmdbid}`、`${year}`、`${month}`、`${date}`、`${jpTitle}`、`${bgmId}` 等；重命名模板还可使用 `${episodeTitle}`、`${bgmEpisodeTitle}`、`${bgmJpEpisodeTitle}` 等集标题字段。`${jpTitle}` 与 `${bgmId}` 只在模板引用时才联网解析。
 - 宿主对同一订阅的变量有 5 秒缓存，避免逐条重命名时重复请求；不要在这里做耗时过长或带副作用的操作。
 
 ### 下载拦截

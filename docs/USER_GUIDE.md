@@ -149,7 +149,11 @@ MintSoda 只面向 Windows 和 Linux。发布页提供 Windows EXE 与 JAR，以
 
 全局重命名模板和下载路径可在“设置 → 下载与保存”中修改；单条订阅可以启用自定义重命名模板或自定义保存路径。模板至少保留集数标记 `S${seasonFormat}E${episodeFormat}` 或 `S${season}E${episode}`，避免无法识别剧集编号。启用“已下载文件自动跳过”时，也要确认 qBittorrent 保存路径与 MintSoda 配置的下载路径一致。
 
-重命名模板与保存位置下方会直接列出可用的 `${...}` 变量：常用变量常驻显示，点击即可插入到输入框的光标位置，其余变量可展开查看。重命名另支持 `${episodeTitle}`、`${bgmEpisodeTitle}`、`${itemTitle}`、`${resolution}`；保存位置另支持 `${letter}`（拼音首字母）、`${monthFormat}`、`${quarter}`、`${quarterFormat}`、`${quarterName}` 与 `${tmdbYear}`。
+重命名模板与保存位置下方会直接列出可用的 `${...}` 变量：常用变量常驻显示，点击即可插入到输入框的光标位置，其余变量可展开查看。
+
+重命名模板支持 `${title}`、`${themoviedbName}`、`${jpTitle}`、`${subgroup}`、`${season}`、`${seasonFormat}`、`${episode}`、`${episodeFormat}`、`${episodeTitle}`、`${bgmEpisodeTitle}`、`${bgmJpEpisodeTitle}`、`${itemTitle}`、`${resolution}`、`${tmdbid}`、`${bgmId}`，以及 `${year}`、`${month}`、`${date}`。
+
+保存位置支持 `${title}`、`${themoviedbName}`、`${jpTitle}`、`${subgroup}`、`${season}`、`${seasonFormat}`、`${tmdbid}`、`${bgmId}`、`${year}`、`${tmdbYear}`、`${month}`、`${monthFormat}`、`${letter}`（拼音首字母）、`${quarter}`、`${quarterFormat}` 与 `${quarterName}`；合集保存位置使用同一套变量。
 
 ## 标题匹配规则
 
