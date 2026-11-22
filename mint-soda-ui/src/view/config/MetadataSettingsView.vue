@@ -2,10 +2,12 @@
   <div class="settings-stack">
     <SettingsCard :title="$t('siteaddresses')" :description="$t('siteaddresseshint')">
       <SettingsItem label="Mikan">
-        <el-input v-model="props.config.mikanHost" placeholder="https://mikanani.me" class="settings-wide"/>
+        <el-input v-model="props.config.mikanHost" placeholder="https://mikanani.me" class="settings-wide"
+                  autocomplete="off" name="mikanHost"/>
       </SettingsItem>
       <SettingsItem label="Bangumi API">
-        <el-input v-model="props.config.bgmApi" placeholder="https://api.bgm.tv" class="settings-wide"/>
+        <el-input v-model="props.config.bgmApi" placeholder="https://api.bgm.tv" class="settings-wide"
+                  autocomplete="off" name="bgmApi"/>
       </SettingsItem>
       <SettingsItem label="Bangumi Token">
         <BangumiView :config="props.config"/>
@@ -33,22 +35,25 @@
         </div>
       </SettingsItem>
       <SettingsItem :label="$t('tmdblanguage')">
-        <el-select v-model="props.config.tmdbLanguage" class="settings-select" filterable>
+        <el-select v-model="props.config.tmdbLanguage" class="settings-select" filterable
+                   autocomplete="off" name="tmdbLanguage">
           <el-option v-for="item in tmdb_i18n" :key="item.i18n_tag" :value="item.i18n_tag"
                      :label="`${item.native_name} (${item.i18n_tag})`"/>
         </el-select>
       </SettingsItem>
       <SettingsItem label="API Key">
+        <!-- 浏览器会把密码框当成登录表单自动填充，首次聚焦前保持只读可阻止该行为。 -->
         <el-input v-model="props.config.tmdbApiKey" class="settings-wide" placeholder="TMDB API Key"
-                  show-password/>
+                  :readonly="!apiKeyEditable" @focus="apiKeyEditable = true"
+                  autocomplete="new-password" name="tmdbApiKey" data-lpignore="true" data-1p-ignore/>
       </SettingsItem>
       <SettingsItem label="API">
         <el-input v-model="props.config.tmdbApi" placeholder="https://api.themoviedb.org"
-                  class="settings-wide"/>
+                  class="settings-wide" autocomplete="off" name="tmdbApi"/>
       </SettingsItem>
       <SettingsItem label="Image">
         <el-input v-model="props.config.tmdbImage" placeholder="https://image.tmdb.org"
-                  class="settings-wide"/>
+                  class="settings-wide" autocomplete="off" name="tmdbImage"/>
       </SettingsItem>
     </SettingsCard>
 
@@ -56,7 +61,8 @@
       <SettingsItem :label="$t('githubtoken')">
         <div class="stack">
           <el-input v-model="props.config.githubToken" clearable
-                    :placeholder="$t('enteryourgithubtoken')" class="settings-wide"/>
+                    :placeholder="$t('enteryourgithubtoken')" class="settings-wide"
+                    autocomplete="off" name="githubToken" data-lpignore="true" data-1p-ignore/>
           <el-button bg :icon="Github" class="settings-self-start"
                      @click="openUrl('https://github.com/login/oauth/authorize?client_id=Ov23li1dD89l7iGKhYa3&redirect_uri=https://github-app.wushuo.top/&scope=read:user')">
             {{ $t('getagithubtoken') }}
@@ -74,9 +80,13 @@ import SettingsCard from "@/view/custom/SettingsCard.vue"
 import BangumiView from "@/view/config/basic/BangumiView.vue"
 import {Github} from "@vicons/fa"
 import {tmdb_i18n} from "@/js/tmdb-i18n.js"
+import {ref} from "vue"
 
 const props = defineProps({config: {type: Object, required: true}})
 const openUrl = url => window.open(url)
+
+// API Key 默认只读，避免浏览器在页面加载时自动填充密码。
+const apiKeyEditable = ref(false)
 </script>
 
 <style scoped>
