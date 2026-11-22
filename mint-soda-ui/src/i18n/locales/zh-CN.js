@@ -804,4 +804,13 @@ export default {
   "usethemedefault": "跟随主题",
   "authenticationmethod": "认证方式",
   "notificationchannels": "通知渠道",
+  "fontbuiltin": "内置字体",
+  "fontupload": "上传字体",
+  "fontsystem": "系统字体",
+  "fontdreamhansans": "梦源黑体 SC",
+  "fontdreamhanserif": "梦源宋体 SC",
+  "fontuploadbutton": "上传字体",
+  "fontuploadhint": "支持 TTF、OTF、WOFF、WOFF2，单个文件不超过 64MB；上传后保存在 data/fonts，并随设置备份一起导出。",
+  "fontuploaded": "字体已上传并应用",
+  "fontuploadfailed": "字体上传失败",
 }

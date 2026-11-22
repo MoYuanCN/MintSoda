@@ -107,6 +107,8 @@ export let configData = {
     "cardBlur": 14,
     "appCornerRadius": 12,
     "appFontFamily": "",
+    "appFontBuiltin": "",
+    "appFontFile": "",
     "appFontSize": 14,
     "appTextColor": "",
     "appFontBold": false,

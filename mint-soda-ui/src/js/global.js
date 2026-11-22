@@ -18,6 +18,48 @@ const authorization = useLocalStorage('authorization', '')
 const uiCustomization = ref({})
 const uiAssetUrl = path => path ? toApiUrl('api/uiAsset', {filename: path}) : ''
 
+/**
+ * 内置字体固定别名，避免与系统已安装的同名字体冲突。
+ */
+const BUILTIN_FONTS = {
+    sans: {family: 'MintSoda Sans', file: 'dreamhan-sans.woff2', weight: '100 900'},
+    serif: {family: 'MintSoda Serif', file: 'dreamhan-serif.woff2', weight: '100 900'}
+}
+const UPLOADED_FONT_FAMILY = 'MintSoda Uploaded'
+
+const fontResourceUrl = file => new URL(`fonts/${file}`, getBaseUrl()).toString()
+
+const fontFileUrl = file => toApiUrl('api/font/file', {filename: file, s: authorization.value})
+
+/**
+ * 写入 @font-face：内置字体走静态资源，上传字体走鉴权接口。
+ * 字体作为管理员上传的资源，只在授权后加载，未登录时回落到系统字体。
+ */
+const applyFontFaces = config => {
+    const rules = []
+    const builtin = BUILTIN_FONTS[config.appFontBuiltin]
+    if (builtin) {
+        rules.push(`@font-face{font-family:"${builtin.family}";font-weight:${builtin.weight};font-style:normal;font-display:swap;src:url("${fontResourceUrl(builtin.file)}") format("woff2")}`)
+    }
+    const file = String(config.appFontFile || '').trim()
+    if (file && authorization.value) {
+        const format = /\.[^.]+$/.exec(file)?.[0]?.slice(1) || 'woff2'
+        const formatName = format === 'ttf' ? 'truetype' : format === 'otf' ? 'opentype' : format
+        rules.push(`@font-face{font-family:"${UPLOADED_FONT_FAMILY}";font-weight:100 900;font-style:normal;font-display:swap;src:url("${fontFileUrl(file)}") format("${formatName}")}`)
+    }
+    let style = document.getElementById('app-font-faces')
+    if (!rules.length) {
+        style?.remove()
+        return
+    }
+    if (!style) {
+        style = document.createElement('style')
+        style.id = 'app-font-faces'
+        document.head.appendChild(style)
+    }
+    style.textContent = rules.join('\n')
+}
+
 const clamp = (value, min, max, fallback) => {
     const number = Number(value)
     return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback
@@ -134,10 +176,17 @@ const safeFontFamily = value => String(value || '').replace(/[\"'\;{}<>]/g, '').
 
 const applyTypography = config => {
     const root = document.documentElement
+    applyFontFaces(config)
+    const stacks = []
+    if (String(config.appFontFile || '').trim() && authorization.value) stacks.push(`"${UPLOADED_FONT_FAMILY}"`)
+    const builtin = BUILTIN_FONTS[config.appFontBuiltin]
+    if (builtin) stacks.push(`"${builtin.family}"`)
     const family = safeFontFamily(config.appFontFamily)
+    if (family) stacks.push(`"${family}"`)
+    stacks.push(FONT_STACK_DEFAULT)
     const size = clamp(config.appFontSize, 12, 22, 14)
     const color = /^#[0-9a-fA-F]{6}$/.test(String(config.appTextColor || '')) ? config.appTextColor : ''
-    root.style.setProperty('--app-font-family', family ? `"${family}", ${FONT_STACK_DEFAULT}` : FONT_STACK_DEFAULT)
+    root.style.setProperty('--app-font-family', stacks.join(', '))
     root.style.setProperty('--app-font-size', `${size}px`)
     root.style.setProperty('--app-text-color', color)
     root.classList.toggle('app-font-bold', Boolean(config.appFontBold))

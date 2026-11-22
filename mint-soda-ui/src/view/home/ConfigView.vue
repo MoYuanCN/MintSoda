@@ -269,7 +269,8 @@ const tabKeyMap = {
     'navOpacity', 'navBlur', 'dialogOpacity', 'dialogBlur',
     'appBackgroundImage', 'appBackgroundImageDark', 'loginBackgroundImage', 'loginBackgroundImageDark',
     'backgroundBlur', 'backgroundOpacity', 'loginLogoImage', 'appLogoImage',
-    'customCss', 'customJs', 'sortType'
+    'customCss', 'customJs', 'sortType',
+    'appFontFamily', 'appFontBuiltin', 'appFontFile', 'appFontSize', 'appTextColor', 'appFontBold'
   ]),
   subscription: new Set([
     'rss', 'rssSleepSeconds', 'rssConcurrency', 'rssTimeout',

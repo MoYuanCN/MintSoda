@@ -206,6 +206,10 @@ public class ConfigUtil {
         String fontFamily = StrUtil.trimToEmpty(config.getAppFontFamily())
                 .replaceAll("[^\\p{L}\\p{N} ._-]", "");
         config.setAppFontFamily(StrUtil.maxLength(fontFamily, 120));
+        String builtinFont = StrUtil.nullToEmpty(config.getAppFontBuiltin());
+        config.setAppFontBuiltin(Set.of("sans", "serif").contains(builtinFont) ? builtinFont : "");
+        String fontFile = FileUtil.getName(StrUtil.nullToEmpty(config.getAppFontFile()));
+        config.setAppFontFile(mint.soda.commons.FontUtils.allowedExtension(fontFile) ? fontFile : "");
         if (config.getAppFontSize() == null) config.setAppFontSize(14);
         config.setAppFontSize(Math.max(12, Math.min(22, config.getAppFontSize())));
         if (config.getAppTextColor() == null) config.setAppTextColor("");

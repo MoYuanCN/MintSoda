@@ -335,3 +335,7 @@ export let deleteTorrent = (id, hash) => api.post(`api/deleteTorrent?id=${id}&ha
 export let ping = () => api.get("api/ping")
 
 export let devNetworkCheck = () => api.post('api/devNetworkCheck')
+
+export let fontList = () => api.post('api/font/list')
+
+export let deleteFont = filename => api.post(`api/font/delete?filename=${encodeURIComponent(filename)}`)

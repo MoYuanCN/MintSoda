@@ -80,7 +80,7 @@ public class BackupService {
 
         List<File> backupFiles = Stream.of(
                         StoragePaths.coversDir(), StoragePaths.torrentsDir(),
-                        StoragePaths.assetsDir(),
+                        StoragePaths.assetsDir(), StoragePaths.fontsDir(),
                         StoragePaths.subscriptionsFile(), StoragePaths.configFile()
                 )
                 .filter(File::exists)

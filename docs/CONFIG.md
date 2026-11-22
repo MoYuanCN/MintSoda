@@ -20,12 +20,13 @@
 | `data/subscriptions.json` | 订阅列表 |
 | `data/backups/YYYY-MM-DD.zip` | 开启“设置备份”后每日生成的压缩包，保留 `configBackupDay` 天 |
 | `data/plugins/installed.json` | 插件安装记录，不进入备份 |
+| `data/fonts/` | 用户上传的字体文件 |
 
 目录选择：`CONFIG` 环境变量或 `--config=` 优先；未指定时，程序目录（JAR / EXE 所在目录）存在 `config/` 或 `data/` 就使用程序目录，便于把两个目录直接挂载进容器或隔离环境；否则使用工作目录下的 `config/`，Windows 再回落到用户目录的 `MintSoda/`。启动时会校验两个目录可写，失败即退出并指明目录。
 
 加载顺序：先由 `DefaultConfigFactory` 生成完整默认值，再把磁盘上的 JSON 覆盖上去（`null` 不覆盖），最后由 `ConfigUtil#format` 补齐缺失字段并做范围校正。
 
-自动备份的内容是 `data/images/covers/`、`data/torrents/`、`data/images/assets/`、`data/subscriptions.json`、`config/config.json` 与整个插件目录（含私有 `data/`，不含 `installed.json`），可用 `/api/importBackup` 或设置页导入恢复；导入只接受 `data/` 与 `config.json`、`subscriptions.json` 条目。
+自动备份的内容是 `data/images/covers/`、`data/torrents/`、`data/images/assets/`、`data/fonts/`、`data/subscriptions.json`、`config/config.json` 与整个插件目录（含私有 `data/`，不含 `installed.json`），可用 `/api/importBackup` 或设置页导入恢复；导入只接受 `data/` 与 `config.json`、`subscriptions.json` 条目。
 
 ## 字段清单
 
@@ -206,7 +207,9 @@
 | `dialogOpacity` | `Integer` | `84` | 弹窗不透明度 |
 | `dialogBlur` | `Integer` | `16` | 弹窗模糊度 |
 | `appCornerRadius` | `Integer` | `12` | 全局圆角（px） |
-| `appFontFamily` | `String` | 空 | 页面字体名，留空使用系统默认字体 |
+| `appFontFamily` | `String` | 空 | 系统字体名，留空使用系统默认字体 |
+| `appFontBuiltin` | `String` | 空 | 内置字体：`sans`（梦源黑体 SC）或 `serif`（梦源宋体 SC），留空不使用 |
+| `appFontFile` | `String` | 空 | 上传字体文件名，位于 `data/fonts/`，仅接受 `ttf`/`otf`/`woff`/`woff2` |
 | `appFontSize` | `Integer` | `14` | 全局字号（12–22px），同步缩放 Element Plus 各级字号 |
 | `appTextColor` | `String` | 空 | 文字颜色，仅接受 `#RRGGBB`，留空使用主题默认 |
 | `appFontBold` | `Boolean` | `false` | 是否加粗页面文字 |

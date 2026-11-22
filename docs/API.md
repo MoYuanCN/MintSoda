@@ -188,6 +188,10 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | `/api/file` | GET | 读取文件，`filename` 为 Base64 编码路径，仅允许图片 |
 | `/api/uiAsset` | GET | 读取外观图片，路径限定在 `data/images/assets` |
 | `/api/uiAsset/upload` | POST | 上传外观图片，白名单扩展名并校验文件头 |
+| `/api/font/upload` | POST | 上传字体（`multipart/form-data`），白名单扩展名、文件头与 64MB 体积校验 |
+| `/api/font/list` | POST | 已上传字体列表 |
+| `/api/font/file` | GET | 读取上传字体，路径限定在 `data/fonts`，按真实格式返回 `Content-Type` |
+| `/api/font/delete` | POST | 删除上传字体 |
 | `/api/upload` | POST | 通用上传，按内容摘要命名 |
 | `/api/uploadAndRead` | POST | 上传并返回 UTF-8 文本 |
 | `/api/uploadAndReadToBase64` | POST | 上传并返回 Base64 |

@@ -18,6 +18,7 @@ import java.util.List;
  *   data/images/covers/     订阅封面缓存
  *   data/images/previews/   站点预览图缓存
  *   data/images/assets/     用户上传的外观图
+ *   data/fonts/             用户上传的字体
  *   data/torrents/          种子缓存
  *   data/plugins/           插件与私有数据
  *   data/webui/             在线下载的 WebUI
@@ -90,6 +91,10 @@ public final class StoragePaths {
         return new File(imagesDir(), "assets");
     }
 
+    public static File fontsDir() {
+        return new File(dataDir(), "fonts");
+    }
+
     public static File torrentsDir() {
         return new File(dataDir(), "torrents");
     }
@@ -119,7 +124,7 @@ public final class StoragePaths {
      */
     public static void ensureLayout() {
         for (File dir : List.of(configDir(), imagesDir(), coversDir(), previewsDir(), assetsDir(),
-                torrentsDir(), pluginsDir(), backupsDir(), logsDir())) {
+                fontsDir(), torrentsDir(), pluginsDir(), backupsDir(), logsDir())) {
             FileUtil.mkdir(dir);
         }
     }
@@ -184,6 +189,7 @@ public final class StoragePaths {
         if (target.equals(coversDir().getAbsoluteFile())) return "data/images/covers";
         if (target.equals(previewsDir().getAbsoluteFile())) return "data/images/previews";
         if (target.equals(assetsDir().getAbsoluteFile())) return "data/images/assets";
+        if (target.equals(fontsDir().getAbsoluteFile())) return "data/fonts";
         if (target.equals(torrentsDir().getAbsoluteFile())) return "data/torrents";
         if (target.equals(pluginsDir().getAbsoluteFile())) return "data/plugins";
         if (target.equals(webuiDir().getAbsoluteFile())) return "data/webui";

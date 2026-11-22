@@ -568,6 +568,18 @@ public class Config implements Serializable {
     private String appFontFamily;
 
     /**
+     * 内置字体：sans（梦源黑体）或 serif（梦源宋体），留空表示不使用
+     */
+    @Schema(description = "内置字体")
+    private String appFontBuiltin;
+
+    /**
+     * 用户上传的字体文件名，位于 data/fonts
+     */
+    @Schema(description = "上传字体文件")
+    private String appFontFile;
+
+    /**
      * 全局字号，默认 14
      */
     @Schema(description = "全局字号")

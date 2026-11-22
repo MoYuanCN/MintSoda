@@ -25,7 +25,7 @@ public class WebFilter implements Filter {
     /**
      * 指定缓存的文件
      */
-    private static final List<String> CACHE_EXT = List.of("css", "js", "jpg", "png", "svg", "ico");
+    private static final List<String> CACHE_EXT = List.of("css", "js", "jpg", "png", "svg", "ico", "woff", "woff2", "ttf", "otf");
 
     @Override
     public void doFilter(ServletRequest req, ServletResponse res, FilterChain filterChain) throws IOException, ServletException {

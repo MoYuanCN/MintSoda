@@ -174,6 +174,8 @@ public class DefaultConfigFactory {
                 .setCardBlur(14)
                 .setAppCornerRadius(12)
                 .setAppFontFamily("")
+                .setAppFontBuiltin("")
+                .setAppFontFile("")
                 .setAppFontSize(14)
                 .setAppTextColor("")
                 .setAppFontBold(false)

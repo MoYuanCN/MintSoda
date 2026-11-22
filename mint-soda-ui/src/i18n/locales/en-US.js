@@ -804,4 +804,13 @@ export default {
   "usethemedefault": "Use theme default",
   "authenticationmethod": "Authentication",
   "notificationchannels": "Notification channels",
+  "fontbuiltin": "Built-in",
+  "fontupload": "Uploaded fonts",
+  "fontsystem": "System fonts",
+  "fontdreamhansans": "Dream Han Sans SC",
+  "fontdreamhanserif": "Dream Han Serif SC",
+  "fontuploadbutton": "Upload font",
+  "fontuploadhint": "TTF, OTF, WOFF or WOFF2 up to 64MB. Uploaded files are stored in data/fonts and included in settings backups.",
+  "fontuploaded": "Font uploaded and applied",
+  "fontuploadfailed": "Font upload failed",
 }

@@ -191,6 +191,7 @@ Body 有两种来源：
 - 支持应用/登录背景、应用/登录 Logo 的上传与选择，默认 Logo 使用项目图标 `/icon.png`；登录背景可一键继承应用背景，浅色与深色分别复制。
 - 设置页“外观”右侧常驻主题预览，直接读取根节点上的主题变量，滑杆、配色、预设与图片改动与真实界面同步生效。
 - 排版只写 CSS 变量：字体写入 `--app-font-family`，字号写入 `--app-font-size` 并派生 Element Plus 各级字号，文字颜色与加粗分别对应 `--el-text-color-*` 与字重类，不生成样式文件。
+- 字体来源分三层：内置“梦源黑体 SC / 梦源宋体 SC”以 WOFF2 随 WebUI 发布（`public/fonts/`，固定别名 `MintSoda Sans` / `MintSoda Serif`）；用户上传字体落在 `data/fonts/`，经 `commons/FontUtils` 按 sfnt 魔数与表目录（`head` + `maxp`/`CFF `）校验真实格式，并限制扩展名与 64MB 体积；上传字体通过 `/api/font/file`（带 `?s=` 令牌）以 `@font-face` 加载，未授权时回落到系统字体。
 - `/api/publicSettings` 只返回渲染登录页所需的无敏感外观字段。
 
 ## 插件系统

@@ -36,11 +36,39 @@
 
       <SettingsCard :title="$t('typography')" :description="$t('typographyhint')">
         <SettingsItem :label="$t('fontfamily')">
-          <el-select v-model="props.config.appFontFamily" class="appearance-select"
-                     :placeholder="$t('systemdefault')" filterable allow-create default-first-option
-                     clearable maxlength="120">
-            <el-option v-for="item in fontFamilyOptions" :key="item.value" :label="item.label" :value="item.value"/>
-          </el-select>
+          <div class="appearance-font-stack">
+            <div class="appearance-font">
+              <el-select v-model="fontFamily" class="appearance-select" :placeholder="$t('systemdefault')"
+                         filterable allow-create default-first-option clearable maxlength="120">
+                <el-option :label="$t('systemdefault')" value=""/>
+                <el-option-group v-if="builtinFontOptions.length" :label="$t('fontbuiltin')">
+                  <el-option v-for="item in builtinFontOptions" :key="item.value" :label="item.label"
+                             :value="item.value"/>
+                </el-option-group>
+                <el-option-group v-if="uploadedFontOptions.length" :label="$t('fontupload')">
+                  <el-option v-for="item in uploadedFontOptions" :key="item.value" :label="item.label"
+                             :value="item.value"/>
+                </el-option-group>
+                <el-option-group :label="$t('fontsystem')">
+                  <el-option v-for="item in fontFamilyOptions" :key="item.value" :label="item.label"
+                             :value="item.value"/>
+                </el-option-group>
+              </el-select>
+              <UploadView url="api/font/upload" :extensions="['ttf', 'otf', 'woff', 'woff2']"
+                          :callback="fontUploaded">
+                <el-button bg icon="Upload">{{ $t('fontuploadbutton') }}</el-button>
+              </UploadView>
+            </div>
+            <el-text size="small" type="info">{{ $t('fontuploadhint') }}</el-text>
+          </div>
+        </SettingsItem>
+        <SettingsItem v-if="uploadedFonts.length" :label="$t('fontupload')">
+          <div class="appearance-font-list">
+            <el-tag v-for="font in uploadedFonts" :key="font.filename" closable type="info" effect="plain"
+                    @close="removeFont(font)">
+              {{ font.name }}
+            </el-tag>
+          </div>
         </SettingsItem>
         <SettingsItem :label="$t('fontsize')">
           <el-slider v-model="props.config.appFontSize" :min="12" :max="22" :step="1" show-input
@@ -236,7 +264,7 @@
 
 <script setup>
 import {useI18n} from "vue-i18n"
-import {ref, watch} from "vue"
+import {computed, onMounted, ref, watch} from "vue"
 import {Adjust, Css3Alt, Js, Moon, Sun} from "@vicons/fa"
 import {ElMessage} from "element-plus"
 import {
@@ -254,6 +282,7 @@ import SettingsCard from "@/view/custom/SettingsCard.vue"
 import UiAssetPicker from "@/view/config/UiAssetPicker.vue"
 import ThemePreview from "@/view/config/ThemePreview.vue"
 import UploadView from "@/view/custom/UploadView.vue"
+import * as http from "@/js/http.js"
 
 const {t} = useI18n()
 const props = defineProps({config: {type: Object, required: true}})
@@ -340,10 +369,82 @@ const fontFamilyOptions = [
   {value: 'KaiTi', label: 'KaiTi'}
 ]
 
+// 内置字体固定两个别名，避免与系统字体重名。
+const builtinFontOptions = computed(() => [
+  {value: 'builtin:sans', label: t('fontdreamhansans')},
+  {value: 'builtin:serif', label: t('fontdreamhanserif')}
+])
+
+const uploadedFonts = ref([])
+
+const uploadedFontOptions = computed(() => uploadedFonts.value.map(font => ({
+  value: `upload:${font.filename}`,
+  label: font.name
+})))
+
+// 三个字体字段映射为一个选择值，避免互相覆盖。
+const fontFamily = computed({
+  get: () => {
+    if (props.config.appFontFile) return `upload:${props.config.appFontFile}`
+    if (props.config.appFontBuiltin) return `builtin:${props.config.appFontBuiltin}`
+    return props.config.appFontFamily || ''
+  },
+  set: value => {
+    props.config.appFontBuiltin = ''
+    props.config.appFontFile = ''
+    props.config.appFontFamily = ''
+    if (!value) return
+    if (value.startsWith('builtin:')) {
+      props.config.appFontBuiltin = value.slice(8)
+    } else if (value.startsWith('upload:')) {
+      props.config.appFontFile = value.slice(7)
+    } else {
+      props.config.appFontFamily = value
+    }
+  }
+})
+
+const loadFonts = () => {
+  http.fontList()
+      .then(res => {
+        uploadedFonts.value = res.data || []
+      })
+      .catch(() => {})
+}
+
+// 字体变化后立即重建 @font-face，界面无需保存即可预览。
+const syncFontFaces = () => applyUiCustomization(props.config)
+
+const fontUploaded = res => {
+  if (res.code !== 200) {
+    ElMessage.error(res.message || t('fontuploadfailed'))
+    return
+  }
+  props.config.appFontBuiltin = ''
+  props.config.appFontFamily = ''
+  props.config.appFontFile = res.data.filename
+  syncFontFaces()
+  loadFonts()
+  ElMessage.success(t('fontuploaded'))
+}
+
+const removeFont = font => {
+  http.deleteFont(font.filename)
+      .then(res => {
+        if (props.config.appFontFile === font.filename) props.config.appFontFile = ''
+        syncFontFaces()
+        loadFonts()
+        ElMessage.success(res.message)
+      })
+      .catch(() => {})
+}
+
 const textColorPresets = ['#1F2329', '#2B2B2B', '#3D3D3D', '#000000', '#FFFFFF', '#5A6B7B']
 
 const resetTypography = () => {
   props.config.appFontFamily = ''
+  props.config.appFontBuiltin = ''
+  props.config.appFontFile = ''
   props.config.appFontSize = 14
   props.config.appTextColor = ''
   props.config.appFontBold = false
@@ -368,6 +469,8 @@ const callback = res => {
 }
 
 // 外观字段改动后立即写回 CSS 变量，预览与整个界面同步，不需要先保存。
+onMounted(loadFonts)
+
 watch(() => [
   props.config.appBackgroundImage,
   props.config.loginBackgroundImage,
@@ -381,6 +484,8 @@ watch(() => [
   props.config.accentColor,
   props.config.themeDynamicColor,
   props.config.appFontFamily,
+  props.config.appFontBuiltin,
+  props.config.appFontFile,
   props.config.appFontSize,
   props.config.appTextColor,
   props.config.appFontBold,
@@ -420,6 +525,25 @@ watch(() => [
 
 .appearance-select {
   width: 200px;
+}
+
+.appearance-font-stack {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+
+.appearance-font {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.appearance-font-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .appearance-slider {
