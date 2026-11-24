@@ -249,7 +249,7 @@ export default {
   "autodisablemain": "主 RSS 完结即禁用",
   "autodisableany": "任意 RSS 完结即禁用",
   "autodisableall": "全部 RSS 完结后禁用",
-  "autodisablemodehint": "主 RSS 与每条备用 RSS 各自统计已处理集数，达到 Bangumi 总集数即视为该 RSS 完结；未启用备用 RSS 时三种方式效果相同。",
+  "autodisablemodehint": "主 RSS 与每条备用 RSS 各自统计已下载完成的集数，达到 Bangumi 总集数才视为该 RSS 完结；刚提交或仍在下载的任务不计入，未启用备用 RSS 时三种方式效果相同。",
   "fetchtmdbidautomaticallyegtmdbid242143": "自动获取tmdbId, 如: 女仆冥土小姐。 [tmdbid=242143]",
   "fileisempty": "文件为空",
   "fileselectednentries": "已选择文件，共 {n} 条数据",

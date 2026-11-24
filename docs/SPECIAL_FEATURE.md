@@ -73,7 +73,9 @@
 
 - 达到 Bangumi 总集数（`totalEpisodeNumber`）后停用订阅，入口在“设置 → 订阅”。
 - `autoDisabledMode` 决定完结判定：`MAIN`（默认）只看主 RSS，`ANY` 任一 RSS 完结即禁用，`ALL` 要求全部 RSS 完结。
-- 主 RSS 与每条备用 RSS 分别统计已处理集数（`DownloadService#isCompleted`），同一集来自多条 RSS 时合并条目会为这些 RSS 共同计入，避免因去重导致永远无法完结。
+- 统计口径是**下载完成**：`DownloadService#downloadedEpisodes` 汇总本地已存在文件、主动跳过（禁止下载 / 只下载最新集）以及 `TorrentsInfo#finished()` 为真的任务；本轮刚提交或仍在下载的任务不计入，避免满集但最后一集未下完就禁用。
+- 任务列表为空可能来自下载器请求失败，此时不会用“任务不存在”推断已完成；任务被自动删除后仍以种子记录兜底，刚提交的条目不受兜底影响。
+- 主 RSS 与每条备用 RSS 分别统计（`DownloadService#isCompleted`），同一集来自多条 RSS 时合并条目会为这些 RSS 共同计入，避免因去重导致永远无法完结。
 - 未启用备用 RSS（`standbyRss`）时三种方式等价。
 
 ### 订阅排序

@@ -249,7 +249,7 @@ export default {
   "autodisablemain": "Disable once the main RSS finishes",
   "autodisableany": "Disable once any RSS finishes",
   "autodisableall": "Disable only after all RSS finish",
-  "autodisablemodehint": "The main RSS and each standby RSS count handled episodes separately; an RSS counts as finished when it reaches the Bangumi total. With standby RSS off, all three modes behave the same.",
+  "autodisablemodehint": "The main RSS and each standby RSS count completed downloads separately; an RSS counts as finished only when it reaches the Bangumi total. Newly submitted or still-downloading tasks are not counted. With standby RSS off, all three modes behave the same.",
   "fetchtmdbidautomaticallyegtmdbid242143": "Fetch tmdbId automatically, e.g. 女仆冥土小姐。 [tmdbid=242143]",
   "fileisempty": "File is empty",
   "fileselectednentries": "File selected, {n} entries",

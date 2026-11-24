@@ -96,8 +96,10 @@ public class DownloadService {
 
         List<TorrentsInfo> torrentsInfos = TorrentUtil.getTorrentsInfos();
 
-        // 本次已处理（下载、已存在或按规则跳过）的集数；完结判定时还要结合各 RSS 已发布的集数。
-        Set<Integer> handledEpisodes = new HashSet<>();
+        // 明确已完成下载的集（本地文件已存在或按规则主动跳过），其余条目在循环后核对任务状态。
+        Set<Integer> settledEpisodes = new HashSet<>();
+        // 本轮刚提交的集：即使任务列表暂时查不到，也不能当成已下载完成。
+        Set<Integer> submittedEpisodes = new HashSet<>();
         AutoDisabledModeEnum autoDisabledMode = ObjectUtil.defaultIfNull(
                 CONFIG.getAutoDisabledMode(), AutoDisabledModeEnum.MAIN);
         List<Item> items = ItemsUtil.getItems(ani);
@@ -149,15 +151,12 @@ public class DownloadService {
             // 已经下载过
             if (torrent.exists()) {
                 log.debug("种子记录已存在 {}", reName);
-                if (!is5) {
-                    handledEpisodes.add(episode.intValue());
-                }
                 continue;
             }
 
             if (notDownload.contains(episode)) {
                 if (!is5) {
-                    handledEpisodes.add(episode.intValue());
+                    settledEpisodes.add(episode.intValue());
                 }
                 log.debug("已被禁止下载: {}", reName);
                 continue;
@@ -176,13 +175,13 @@ public class DownloadService {
                     // 日期不一致则跳过
                     if (!pubDateFormat.equals(newPubDateFormat)) {
                         if (!is5) {
-                            handledEpisodes.add(episode.intValue());
+                            settledEpisodes.add(episode.intValue());
                         }
                         continue;
                     }
                 } else if (item != newItem) {
                     if (!is5) {
-                        handledEpisodes.add(episode.intValue());
+                        settledEpisodes.add(episode.intValue());
                     }
                     continue;
                 }
@@ -241,9 +240,6 @@ public class DownloadService {
             // 已经下载过
             if (torrentHashes.contains(hash)) {
                 log.info("已有下载任务 hash:{} name:{}", hash, reName);
-                if (!is5) {
-                    handledEpisodes.add(episode.intValue());
-                }
                 continue;
             }
 
@@ -251,7 +247,7 @@ public class DownloadService {
             if (itemDownloaded(ani, item, aniTorrents)) {
                 log.info("本地文件已存在 {}", reName);
                 if (!is5) {
-                    handledEpisodes.add(episode.intValue());
+                    settledEpisodes.add(episode.intValue());
                 }
                 continue;
             }
@@ -281,9 +277,8 @@ public class DownloadService {
 
             download(ani, item, savePath, saveTorrent);
             torrentHashes.add(hash);
-
             if (!is5) {
-                handledEpisodes.add(episode.intValue());
+                submittedEpisodes.add(episode.intValue());
             }
             count++;
         }
@@ -304,7 +299,11 @@ public class DownloadService {
         if (totalEpisodeNumber < 1) {
             return;
         }
-        if (isCompleted(ani, items, handledEpisodes, autoDisabledMode, totalEpisodeNumber)) {
+        // 任务列表为空时无法区分“任务已完成并被删除”和“下载器请求失败”，此时不做兜底判定。
+        boolean torrentListAvailable = !torrentsInfos.isEmpty();
+        Set<Integer> downloadedEpisodes = downloadedEpisodes(ani, items, aniTorrents, torrentsInfos,
+                settledEpisodes, submittedEpisodes, torrentListAvailable);
+        if (isCompleted(ani, items, downloadedEpisodes, autoDisabledMode, totalEpisodeNumber)) {
             log.info("{} 第 {} 季 共 {} 集 已全部下载完成, 自动停止订阅", title, season, totalEpisodeNumber);
             NotificationUtil.send(CONFIG, ani,
                     NotificationStatusUtil.text(NotificationStatusEnum.COMPLETED, ani, title, ""),
@@ -336,12 +335,116 @@ public class DownloadService {
     }
 
     /**
+     * 统计真正完成下载的集数。
+     * <p>
+     * 只有下载器中的任务已完成、本地文件已存在，或按规则主动跳过（禁止下载、只下载最新集）
+     * 才算完成；本轮刚提交、仍在排队或下载中的任务不计入，因此满集但最后一集未下载完时
+     * 不会提前禁用订阅。任务在下载器中被自动删除（做种完毕或清理）时，以本地视频文件兜底；
+     * 仅当任务列表确实拿到了其它任务、确信是“任务已被删除”时才用种子记录兜底，避免把
+     * “下载器请求失败查不到”误判成“已下载”。
+     */
+    private static Set<Integer> downloadedEpisodes(Ani ani, List<Item> items, List<TorrentsInfo> aniTorrents,
+                                                   List<TorrentsInfo> allTorrents,
+                                                   Set<Integer> settledEpisodes, Set<Integer> submittedEpisodes,
+                                                   boolean torrentListAvailable) {
+        // 只用该订阅自己的任务，避免不同订阅同名条目互相误判。
+        Map<String, TorrentsInfo> byHash = new HashMap<>();
+        Map<String, TorrentsInfo> byName = new HashMap<>();
+        for (TorrentsInfo info : aniTorrents) {
+            Optional.ofNullable(info.getHash())
+                    .filter(StrUtil::isNotBlank)
+                    .ifPresent(hash -> byHash.putIfAbsent(hash.toLowerCase(), info));
+            Optional.ofNullable(info.getName())
+                    .filter(StrUtil::isNotBlank)
+                    .ifPresent(name -> byName.putIfAbsent(name.toLowerCase(), info));
+        }
+        // 任务仍在下载器中、只是保存位置与订阅当前路径不一致时，不能当成“已被删除”。
+        Set<String> globalKeys = new HashSet<>();
+        for (TorrentsInfo info : allTorrents) {
+            Optional.ofNullable(info.getHash())
+                    .filter(StrUtil::isNotBlank)
+                    .ifPresent(hash -> globalKeys.add("h:" + hash.toLowerCase()));
+            Optional.ofNullable(info.getName())
+                    .filter(StrUtil::isNotBlank)
+                    .ifPresent(name -> globalKeys.add("n:" + name.toLowerCase()));
+        }
+
+        // 下载目录只列一次，任务被删除时用实际文件确认该集确实已下载。
+        List<File> localFiles = Boolean.FALSE.equals(ani.getOva())
+                ? DownloadPass.listFiles(DownloadPathResolver.resolve(ani))
+                : List.of();
+
+        Set<Integer> downloaded = new HashSet<>(settledEpisodes);
+        for (Item item : items) {
+            if (ItemsUtil.is5(item)) {
+                continue;
+            }
+            int episode = item.getEpisode().intValue();
+            if (downloaded.contains(episode)) {
+                continue;
+            }
+            File torrent = TorrentUtil.getTorrent(ani, item);
+            String hash = FileUtil.mainName(torrent).trim().toLowerCase();
+            TorrentsInfo info = byHash.get(StrUtil.nullToEmpty(item.getInfoHash()).toLowerCase());
+            if (info == null) {
+                info = byHash.get(hash);
+            }
+            if (info == null) {
+                info = byName.get(StrUtil.nullToEmpty(item.getReName()).toLowerCase());
+            }
+            boolean stillInDownloader = globalKeys.contains("h:" + hash)
+                    || globalKeys.contains("n:" + StrUtil.nullToEmpty(item.getReName()).toLowerCase());
+            boolean done;
+            if (info != null) {
+                // 任务仍在下载器中时以实际状态为准，排队与下载中都视为未完成。
+                done = Boolean.TRUE.equals(info.finished());
+            } else if (submittedEpisodes.contains(episode) || stillInDownloader) {
+                // 本轮刚提交或任务仍在下载器中，只是暂时没匹配到，不能据此判定完成。
+                done = false;
+            } else {
+                // 任务已被自动删除：本地文件存在即视为已下载，其次才用种子记录兜底。
+                done = localVideoExists(ani, localFiles, episode)
+                        || (torrentListAvailable && torrent.exists());
+            }
+            if (done) {
+                downloaded.add(episode);
+            }
+        }
+        return downloaded;
+    }
+
+    /**
+     * 下载目录中是否存在该集的视频文件，按 SxxExx 编号匹配。
+     */
+    private static boolean localVideoExists(Ani ani, List<File> files, int episode) {
+        if (files.isEmpty()) {
+            return false;
+        }
+        Integer season = ani.getSeason();
+        return files.stream()
+                .filter(file -> FileUtils.isVideoFormat(file.getName()))
+                .anyMatch(file -> {
+                    String fileName = file.getName();
+                    if (!ReUtil.contains(StringEnum.SEASON_REG, fileName)) {
+                        return false;
+                    }
+                    String seasonStr = ReUtil.get(StringEnum.SEASON_REG, fileName, 1);
+                    String episodeStr = ReUtil.get(StringEnum.SEASON_REG, fileName, 2);
+                    if (StrUtil.isBlank(seasonStr) || StrUtil.isBlank(episodeStr)) {
+                        return false;
+                    }
+                    return season == Integer.parseInt(seasonStr)
+                            && episode == (int) Double.parseDouble(episodeStr);
+                });
+    }
+
+    /**
      * 按配置的优先级判断订阅是否完结。
      * <p>
      * 主 RSS 始终参与判断；启用备用 RSS 时，每条备用 RSS 也各自统计。一条 RSS 完结指它已发布满
-     * Bangumi 总集数，且这些集都已在本次处理（下载、已存在或按规则跳过），避免限速时提前禁用。
+     * Bangumi 总集数，且这些集都已完成下载（含本地已有与主动跳过），仅发布或刚提交不算完成。
      */
-    private static boolean isCompleted(Ani ani, List<Item> items, Set<Integer> handledEpisodes,
+    private static boolean isCompleted(Ani ani, List<Item> items, Set<Integer> downloadedEpisodes,
                                        AutoDisabledModeEnum mode, int totalEpisodeNumber) {
         Map<String, Set<Integer>> published = publishedEpisodes(items);
         List<String> sources = new ArrayList<>();
@@ -356,23 +459,23 @@ public class DownloadService {
         List<String> active = sources.stream().filter(StrUtil::isNotBlank).distinct().toList();
         if (active.isEmpty()) {
             // 没有可判定的 RSS 时沿用主 RSS 口径，配合发布集数统计仍可覆盖手动填写的订阅。
-            return rssCompleted(published, handledEpisodes, StrUtil.nullToEmpty(ani.getUrl()), totalEpisodeNumber);
+            return rssCompleted(published, downloadedEpisodes, StrUtil.nullToEmpty(ani.getUrl()), totalEpisodeNumber);
         }
         if (mode == AutoDisabledModeEnum.ANY) {
-            return active.stream().anyMatch(source -> rssCompleted(published, handledEpisodes, source, totalEpisodeNumber));
+            return active.stream().anyMatch(source -> rssCompleted(published, downloadedEpisodes, source, totalEpisodeNumber));
         }
         if (mode == AutoDisabledModeEnum.ALL) {
-            return active.stream().allMatch(source -> rssCompleted(published, handledEpisodes, source, totalEpisodeNumber));
+            return active.stream().allMatch(source -> rssCompleted(published, downloadedEpisodes, source, totalEpisodeNumber));
         }
-        return rssCompleted(published, handledEpisodes, StrUtil.nullToEmpty(ani.getUrl()), totalEpisodeNumber);
+        return rssCompleted(published, downloadedEpisodes, StrUtil.nullToEmpty(ani.getUrl()), totalEpisodeNumber);
     }
 
-    private static boolean rssCompleted(Map<String, Set<Integer>> published, Set<Integer> handledEpisodes,
+    private static boolean rssCompleted(Map<String, Set<Integer>> published, Set<Integer> downloadedEpisodes,
                                         String source, int totalEpisodeNumber) {
         Set<Integer> episodes = published.get(source);
         return episodes != null
                 && episodes.size() >= totalEpisodeNumber
-                && handledEpisodes.containsAll(episodes);
+                && downloadedEpisodes.containsAll(episodes);
     }
 
     /**
