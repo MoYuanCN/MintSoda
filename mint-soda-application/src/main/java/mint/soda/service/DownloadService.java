@@ -6,7 +6,9 @@ import mint.soda.commons.GsonStatic;
 import mint.soda.entity.Ani;
 import mint.soda.entity.Config;
 import mint.soda.entity.Item;
+import mint.soda.entity.StandbyRss;
 import mint.soda.entity.torrent.TorrentsInfo;
+import mint.soda.enums.AutoDisabledModeEnum;
 import mint.soda.enums.NotificationStatusEnum;
 import mint.soda.plugin.PluginHook;
 import mint.soda.service.support.DownloadNotifier;
@@ -94,7 +96,10 @@ public class DownloadService {
 
         List<TorrentsInfo> torrentsInfos = TorrentUtil.getTorrentsInfos();
 
-        int currentDownloadCount = 0;
+        // 本次已处理（下载、已存在或按规则跳过）的集数；完结判定时还要结合各 RSS 已发布的集数。
+        Set<Integer> handledEpisodes = new HashSet<>();
+        AutoDisabledModeEnum autoDisabledMode = ObjectUtil.defaultIfNull(
+                CONFIG.getAutoDisabledMode(), AutoDisabledModeEnum.MAIN);
         List<Item> items = ItemsUtil.getItems(ani);
 
         ItemsUtil.omit(ani, items);
@@ -133,7 +138,7 @@ public class DownloadService {
             }
             String reName = item.getReName();
             File torrent = TorrentUtil.getTorrent(ani, item);
-            boolean master = item.getMaster();
+            boolean master = Boolean.TRUE.equals(item.getMaster());
             String hash = FileUtil.mainName(torrent)
                     .trim().toLowerCase();
 
@@ -144,15 +149,15 @@ public class DownloadService {
             // 已经下载过
             if (torrent.exists()) {
                 log.debug("种子记录已存在 {}", reName);
-                if (master && !is5) {
-                    currentDownloadCount++;
+                if (!is5) {
+                    handledEpisodes.add(episode.intValue());
                 }
                 continue;
             }
 
             if (notDownload.contains(episode)) {
-                if (master && !is5) {
-                    currentDownloadCount++;
+                if (!is5) {
+                    handledEpisodes.add(episode.intValue());
                 }
                 log.debug("已被禁止下载: {}", reName);
                 continue;
@@ -170,14 +175,14 @@ public class DownloadService {
                     String newPubDateFormat = DateUtil.format(newPubDate, "yyyy-MM-dd");
                     // 日期不一致则跳过
                     if (!pubDateFormat.equals(newPubDateFormat)) {
-                        if (master && !is5) {
-                            currentDownloadCount++;
+                        if (!is5) {
+                            handledEpisodes.add(episode.intValue());
                         }
                         continue;
                     }
                 } else if (item != newItem) {
-                    if (master && !is5) {
-                        currentDownloadCount++;
+                    if (!is5) {
+                        handledEpisodes.add(episode.intValue());
                     }
                     continue;
                 }
@@ -236,8 +241,8 @@ public class DownloadService {
             // 已经下载过
             if (torrentHashes.contains(hash)) {
                 log.info("已有下载任务 hash:{} name:{}", hash, reName);
-                if (master && !is5) {
-                    currentDownloadCount++;
+                if (!is5) {
+                    handledEpisodes.add(episode.intValue());
                 }
                 continue;
             }
@@ -245,8 +250,8 @@ public class DownloadService {
             // 未开启rename不进行检测
             if (itemDownloaded(ani, item, aniTorrents)) {
                 log.info("本地文件已存在 {}", reName);
-                if (master && !is5) {
-                    currentDownloadCount++;
+                if (!is5) {
+                    handledEpisodes.add(episode.intValue());
                 }
                 continue;
             }
@@ -277,8 +282,8 @@ public class DownloadService {
             download(ani, item, savePath, saveTorrent);
             torrentHashes.add(hash);
 
-            if (master && !is5) {
-                currentDownloadCount++;
+            if (!is5) {
+                handledEpisodes.add(episode.intValue());
             }
             count++;
         }
@@ -299,7 +304,7 @@ public class DownloadService {
         if (totalEpisodeNumber < 1) {
             return;
         }
-        if (currentDownloadCount >= totalEpisodeNumber) {
+        if (isCompleted(ani, items, handledEpisodes, autoDisabledMode, totalEpisodeNumber)) {
             log.info("{} 第 {} 季 共 {} 集 已全部下载完成, 自动停止订阅", title, season, totalEpisodeNumber);
             NotificationUtil.send(CONFIG, ani,
                     NotificationStatusUtil.text(NotificationStatusEnum.COMPLETED, ani, title, ""),
@@ -307,6 +312,67 @@ public class DownloadService {
             ani.setEnable(false);
             AniUtil.sync();
         }
+    }
+
+    /**
+     * 统计每条 RSS 已发布的集数；同一集出现在多条 RSS 时，合并条目会为这些 RSS 同时记入。
+     */
+    private static Map<String, Set<Integer>> publishedEpisodes(List<Item> items) {
+        Map<String, Set<Integer>> published = new LinkedHashMap<>();
+        for (Item item : items) {
+            // x.5 集不计入总集数，与下载计数的既有口径一致。
+            if (ItemsUtil.is5(item)) {
+                continue;
+            }
+            int episode = item.getEpisode().intValue();
+            for (String source : Optional.ofNullable(item.getRssSources()).orElseGet(List::of)) {
+                if (StrUtil.isBlank(source)) {
+                    continue;
+                }
+                published.computeIfAbsent(source, key -> new HashSet<>()).add(episode);
+            }
+        }
+        return published;
+    }
+
+    /**
+     * 按配置的优先级判断订阅是否完结。
+     * <p>
+     * 主 RSS 始终参与判断；启用备用 RSS 时，每条备用 RSS 也各自统计。一条 RSS 完结指它已发布满
+     * Bangumi 总集数，且这些集都已在本次处理（下载、已存在或按规则跳过），避免限速时提前禁用。
+     */
+    private static boolean isCompleted(Ani ani, List<Item> items, Set<Integer> handledEpisodes,
+                                       AutoDisabledModeEnum mode, int totalEpisodeNumber) {
+        Map<String, Set<Integer>> published = publishedEpisodes(items);
+        List<String> sources = new ArrayList<>();
+        sources.add(StrUtil.nullToEmpty(ani.getUrl()));
+        if (Boolean.TRUE.equals(CONFIG.getStandbyRss())) {
+            Optional.ofNullable(ani.getStandbyRssList()).orElseGet(List::of)
+                    .stream()
+                    .map(StandbyRss::getUrl)
+                    .map(StrUtil::nullToEmpty)
+                    .forEach(sources::add);
+        }
+        List<String> active = sources.stream().filter(StrUtil::isNotBlank).distinct().toList();
+        if (active.isEmpty()) {
+            // 没有可判定的 RSS 时沿用主 RSS 口径，配合发布集数统计仍可覆盖手动填写的订阅。
+            return rssCompleted(published, handledEpisodes, StrUtil.nullToEmpty(ani.getUrl()), totalEpisodeNumber);
+        }
+        if (mode == AutoDisabledModeEnum.ANY) {
+            return active.stream().anyMatch(source -> rssCompleted(published, handledEpisodes, source, totalEpisodeNumber));
+        }
+        if (mode == AutoDisabledModeEnum.ALL) {
+            return active.stream().allMatch(source -> rssCompleted(published, handledEpisodes, source, totalEpisodeNumber));
+        }
+        return rssCompleted(published, handledEpisodes, StrUtil.nullToEmpty(ani.getUrl()), totalEpisodeNumber);
+    }
+
+    private static boolean rssCompleted(Map<String, Set<Integer>> published, Set<Integer> handledEpisodes,
+                                        String source, int totalEpisodeNumber) {
+        Set<Integer> episodes = published.get(source);
+        return episodes != null
+                && episodes.size() >= totalEpisodeNumber
+                && handledEpisodes.containsAll(episodes);
     }
 
     /**

@@ -219,6 +219,10 @@ public class ConfigUtil {
         String textColor = StrUtil.trimToEmpty(config.getAppTextColor());
         config.setAppTextColor(textColor.matches("#[0-9a-fA-F]{6}") ? textColor.toLowerCase() : "");
         if (config.getAppFontBold() == null) config.setAppFontBold(false);
+        // 旧配置没有完结判定方式，或写出了未知值时统一回落到主 RSS 完结即禁用。
+        if (config.getAutoDisabledMode() == null) {
+            config.setAutoDisabledMode(mint.soda.enums.AutoDisabledModeEnum.MAIN);
+        }
         // 已移除评分排序，SCORE 会解析为 null，统一回落到拼音。
         if (config.getSortType() == null) {
             config.setSortType(mint.soda.enums.AniSortTypeEnum.PINYIN);

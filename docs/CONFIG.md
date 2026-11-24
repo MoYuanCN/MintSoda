@@ -104,6 +104,7 @@
 | `omit` | `Boolean` | `true` | 检测遗漏集数 |
 | `followDay` | `Integer` | `14` | 追更天数 |
 | `autoDisabled` | `Boolean` | `false` | 自动禁用已完结番剧订阅 |
+| `autoDisabledMode` | `AutoDisabledModeEnum` | `MAIN` | 完结判定方式：`MAIN` 主 RSS 完结即禁用、`ANY` 任意 RSS 完结即禁用、`ALL` 全部 RSS 完结后禁用；未启用备用 RSS 时三者相同 |
 | `debug` | `Boolean` | `false` | DEBUG |
 | `logsMax` | `Integer` | `128` | 最大日志条数，范围 16-100000 |
 | `renameTemplate` | `String` | `[${subgroup}] ${title} S${seasonFormat}E${episodeFormat}` | 重命名模版 |

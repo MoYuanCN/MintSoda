@@ -138,7 +138,8 @@ public class ItemsUtil {
         String subgroup = StrUtil.blankToDefault(ani.getSubgroup(), "未知字幕组");
         List<Item> items = new ArrayList<>(ItemsUtil.getItems(ani, url, subgroup));
         for (Item item : items) {
-            item.setMaster(true);
+            item.setMaster(true)
+                    .setRssSources(new ArrayList<>(List.of(StrUtil.nullToEmpty(url))));
         }
 
         if (!Boolean.TRUE.equals(CONFIG.getStandbyRss())) {
@@ -146,7 +147,7 @@ public class ItemsUtil {
             return items;
         }
 
-        List<StandbyRss> standbyRssList = ani.getStandbyRssList();
+        List<StandbyRss> standbyRssList = Optional.ofNullable(ani.getStandbyRssList()).orElseGet(List::of);
         for (StandbyRss rss : standbyRssList) {
             subgroup = StrUtil.blankToDefault(rss.getLabel(), "未知字幕组");
             // 只需替换集数偏移，浅拷贝避免每个备用 RSS 都序列化整个订阅对象。
@@ -155,19 +156,49 @@ public class ItemsUtil {
             clone.setOffset(rss.getOffset());
             List<Item> standbyItems = ItemsUtil.getItems(clone, rss.getUrl(), subgroup);
             for (Item item : standbyItems) {
-                item.setMaster(false);
+                item.setMaster(false)
+                        .setRssSources(new ArrayList<>(List.of(StrUtil.nullToEmpty(rss.getUrl()))));
             }
             items.addAll(standbyItems);
         }
         // 多字幕组共存模式
         Boolean coexist = CONFIG.getCoexist();
         if (coexist) {
-            items = CollUtil.distinct(items, Item::getReName, false);
+            items = mergeItems(items, Item::getReName);
         } else {
-            items = CollUtil.distinct(items, it -> it.getEpisode().toString(), false);
+            items = mergeItems(items, it -> it.getEpisode().toString());
         }
         items.sort(Comparator.comparingDouble(Item::getEpisode));
         return items;
+    }
+
+    /**
+     * 合并重复条目，保留首条的下载信息，但把各 RSS 来源合并到同一条目上。
+     * <p>
+     * 同一集可能同时出现在主 RSS 与备用 RSS，自动禁用需要据此判断每条 RSS 是否完结。
+     */
+    private static List<Item> mergeItems(List<Item> items, Function<Item, Object> keyFn) {
+        Map<Object, Item> merged = new LinkedHashMap<>();
+        for (Item item : items) {
+            Object key = keyFn.apply(item);
+            Item exist = merged.get(key);
+            if (exist == null) {
+                merged.put(key, item);
+                continue;
+            }
+            List<String> sources = new ArrayList<>(
+                    Optional.ofNullable(exist.getRssSources()).orElseGet(List::of));
+            for (String source : Optional.ofNullable(item.getRssSources()).orElseGet(List::of)) {
+                if (StrUtil.isNotBlank(source) && !sources.contains(source)) {
+                    sources.add(source);
+                }
+            }
+            exist.setRssSources(sources);
+            if (Boolean.TRUE.equals(item.getMaster())) {
+                exist.setMaster(true);
+            }
+        }
+        return new ArrayList<>(merged.values());
     }
 
     /**

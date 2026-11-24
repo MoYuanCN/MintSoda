@@ -267,7 +267,7 @@ const tabKeyMap = {
   subscription: new Set([
     'rss', 'rssSleepSeconds', 'rssConcurrency', 'rssTimeout',
     'fileExist', 'skip5', 'omit', 'updateTotalEpisodeNumber', 'forceUpdateTotalEpisodeNumber',
-    'autoDisabled', 'completed', 'completedPathTemplate', 'standbyRss', 'coexist',
+    'autoDisabled', 'autoDisabledMode', 'completed', 'completedPathTemplate', 'standbyRss', 'coexist',
     'downloadNew', 'titleYear', 'offset', 'offsetType', 'bgmJpName', 'bgmImageSize',
     'customEpisode', 'customEpisodeStr', 'customEpisodeGroupIndex',
     'enabledExclude', 'importExclude', 'enabledGlobalMatch', 'importGlobalMatch',

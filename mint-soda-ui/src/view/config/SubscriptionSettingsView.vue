@@ -51,6 +51,15 @@
         <div class="stack">
           <el-switch v-model="props.config.autoDisabled"/>
           <el-text size="small" type="info">{{ $t('fetchthetotalepisodecountfrombangumianddisab') }}</el-text>
+          <el-select v-model="props.config.autoDisabledMode" class="settings-select"
+                     :disabled="!props.config.autoDisabled">
+            <el-option value="MAIN" :label="$t('autodisablemain')"/>
+            <el-option value="ANY" :label="$t('autodisableany')"/>
+            <el-option value="ALL" :label="$t('autodisableall')"/>
+          </el-select>
+          <el-text v-if="props.config.autoDisabled" size="small" type="info">
+            {{ $t('autodisablemodehint') }}
+          </el-text>
           <el-checkbox v-model="props.config.completed"
                        :disabled="!props.config.autoDisabled"
                        :label="$t('completedsubscriptionmigration')"/>

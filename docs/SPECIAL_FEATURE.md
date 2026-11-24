@@ -69,6 +69,13 @@
 - `collectionDownloadPathTemplate` 留空表示沿用普通保存位置；仅在使用 `${bgmId}` 时才解析 BGM ID。
 - `/api/collectionDownloadPath` 供合集弹窗显示实际路径。
 
+### 自动禁用订阅
+
+- 达到 Bangumi 总集数（`totalEpisodeNumber`）后停用订阅，入口在“设置 → 订阅”。
+- `autoDisabledMode` 决定完结判定：`MAIN`（默认）只看主 RSS，`ANY` 任一 RSS 完结即禁用，`ALL` 要求全部 RSS 完结。
+- 主 RSS 与每条备用 RSS 分别统计已处理集数（`DownloadService#isCompleted`），同一集来自多条 RSS 时合并条目会为这些 RSS 共同计入，避免因去重导致永远无法完结。
+- 未启用备用 RSS（`standbyRss`）时三种方式等价。
+
 ### 订阅排序
 
 | 枚举 | 说明 |

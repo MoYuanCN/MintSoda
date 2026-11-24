@@ -35,6 +35,7 @@ export let configData = {
     "offset": false,
     "titleYear": false,
     "autoDisabled": false,
+    "autoDisabledMode": "MAIN",
     "skip5": true,
     "standbyRss": false,
     "coexist": false,

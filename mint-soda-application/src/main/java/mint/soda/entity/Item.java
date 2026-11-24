@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.Serializable;
 import java.util.Date;
+import java.util.List;
 
 /**
  * 资源项
@@ -80,6 +81,13 @@ public class Item implements Serializable {
      */
     @Schema(description = "字幕组")
     private String subgroup;
+
+    /**
+     * 发布该条目的 RSS 地址集合（主 RSS 与备用 RSS），仅用于按 RSS 判断完结。
+     * 接口序列化走 Gson，transient 字段不会出现在预览结果中。
+     */
+    @Schema(hidden = true)
+    private transient List<String> rssSources;
 
     /**
      * 发布时间

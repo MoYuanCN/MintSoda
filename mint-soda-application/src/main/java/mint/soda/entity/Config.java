@@ -1,6 +1,7 @@
 package mint.soda.entity;
 
 import mint.soda.enums.AniSortTypeEnum;
+import mint.soda.enums.AutoDisabledModeEnum;
 import mint.soda.enums.BgmTokenTypeEnum;
 import mint.soda.enums.OffsetTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -238,6 +239,12 @@ public class Config implements Serializable {
      */
     @Schema(description = "自动禁用已完结番剧订阅")
     private Boolean autoDisabled;
+
+    /**
+     * 自动禁用的完结判定方式：主 RSS / 任意 RSS / 全部 RSS
+     */
+    @Schema(description = "自动禁用完结判定方式")
+    private AutoDisabledModeEnum autoDisabledMode;
 
     /**
      * 自动跳过 x.5 集数

@@ -5,6 +5,7 @@ import mint.soda.entity.Config;
 import mint.soda.entity.Login;
 import mint.soda.entity.NotificationTemplate;
 import mint.soda.enums.AniSortTypeEnum;
+import mint.soda.enums.AutoDisabledModeEnum;
 import mint.soda.enums.BgmTokenTypeEnum;
 import mint.soda.enums.OffsetTypeEnum;
 import mint.soda.util.other.NotificationStatusUtil;
@@ -87,6 +88,7 @@ public class DefaultConfigFactory {
                 .setOffsetType(OffsetTypeEnum.AUTO_OFFSET)
                 .setTitleYear(true)
                 .setAutoDisabled(false)
+                .setAutoDisabledMode(AutoDisabledModeEnum.MAIN)
                 .setDownloadPathTemplate(downloadPathTemplate)
                 .setOvaDownloadPathTemplate(ovaDownloadPathTemplate)
                 .setCollectionDownloadPathTemplate("")
