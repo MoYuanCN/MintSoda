@@ -86,5 +86,5 @@ jobs:
             echo
             echo "版本：\`${{ steps.artifacts.outputs.version }}\`"
             echo
-            echo '产物 `MintSoda.jar` 与 `MintSoda.exe` 已作为附件上传，保留 7 天。'
+            echo "产物 \`MintSoda.jar\` 与 \`MintSoda.exe\` 已作为附件上传，保留 7 天。"
           } >> "$GITHUB_STEP_SUMMARY"
