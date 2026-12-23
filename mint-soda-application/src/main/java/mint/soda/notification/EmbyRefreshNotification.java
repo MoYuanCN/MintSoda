@@ -38,11 +38,20 @@ public class EmbyRefreshNotification implements BaseNotification {
     @Override
     public Boolean send(NotificationConfig notificationConfig, Ani ani, String text, NotificationStatusEnum notificationStatusEnum) {
         Long embyDelayed = notificationConfig.getEmbyDelayed();
-        if (embyDelayed > 0) {
-            ThreadUtil.sleep(embyDelayed, TimeUnit.SECONDS);
-        }
         try {
             EmbyRefreshService embyRefreshService = SpringUtil.getBean(EmbyRefreshService.class);
+            if (embyDelayed != null && embyDelayed > 0) {
+                // 延迟在独立线程中等待，避免阻塞通知发送线程池。
+                ThreadUtil.execAsync(() -> {
+                    ThreadUtil.sleep(embyDelayed, TimeUnit.SECONDS);
+                    try {
+                        embyRefreshService.refresh(notificationConfig);
+                    } catch (Exception e) {
+                        log.error(e.getMessage(), e);
+                    }
+                });
+                return true;
+            }
             embyRefreshService.refresh(notificationConfig);
             return true;
         } catch (Exception e) {
