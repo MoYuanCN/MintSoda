@@ -19,6 +19,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 import java.net.InetSocketAddress;
+import java.util.concurrent.Executors;
 
 @Slf4j
 @Component
@@ -51,12 +52,24 @@ public class Runner implements ApplicationRunner {
             log.info("version {}", version);
 
 
-            for (String ip : NetUtil.localIpv4s()) {
-                InetSocketAddress inetSocketAddress = new InetSocketAddress(ip, Integer.parseInt(port));
-                if (NetUtil.isOpen(inetSocketAddress, 100)) {
-                    log.info("http://{}:{}", ip, port);
-                }
-            }
+            // 多虚拟网卡环境下探测较慢，放到后台虚拟线程执行，避免阻塞启动。
+            int serverPort = Integer.parseInt(port);
+            Thread.ofVirtual()
+                    .name("mint-soda-startup-ip-probe")
+                    .start(() -> {
+                        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                            for (String ip : NetUtil.localIpv4s()) {
+                                executor.submit(() -> {
+                                    InetSocketAddress inetSocketAddress = new InetSocketAddress(ip, serverPort);
+                                    if (NetUtil.isOpen(inetSocketAddress, 100)) {
+                                        log.info("http://{}:{}", ip, serverPort);
+                                    }
+                                });
+                            }
+                        } catch (Exception e) {
+                            log.debug("探测本机监听地址失败: {}", e.getMessage());
+                        }
+                    });
         } catch (Exception e) {
             String message = ExceptionUtils.getMessage(e);
             log.error(message, e);

@@ -73,15 +73,23 @@ public class AniUtil {
                 .setOverride(false);
 
         ANI_LIST.clear();
+        List<Ani> missingCoverAnis = new ArrayList<>();
         for (Ani ani : anis) {
             if (Objects.isNull(ani.getReleaseDate())) {
                 ani.setReleaseDate(new Date());
             }
 
-            // 自动修补缺失的封面
+            // 启动阶段只读取本地已缓存封面，缺失封面交由后台线程异步补齐，避免阻塞启动。
             String image = ani.getImage();
-            String cover = saveCover(image);
-            ani.setCover(cover);
+            String cachedCover = findCachedCover(image);
+            if (Objects.nonNull(cachedCover)) {
+                ani.setCover(cachedCover);
+            } else {
+                ani.setCover(ensureDefaultCover());
+                if (StrUtil.isNotBlank(image)) {
+                    missingCoverAnis.add(ani);
+                }
+            }
 
             Ani newAni = AniUtil.createAni();
             BeanUtil.copyProperties(newAni, ani, copyOptions);
@@ -89,6 +97,68 @@ public class AniUtil {
             ANI_LIST.add(ani);
         }
         log.debug("加载订阅 共{}项", ANI_LIST.size());
+        repairMissingCoversAsync(missingCoverAnis);
+    }
+
+    /**
+     * 确保默认封面文件存在并返回其相对路径。
+     */
+    private static String ensureDefaultCover() {
+        File filesDir = StoragePaths.coversDir();
+        FileUtil.mkdir(filesDir);
+
+        String cover = "cover.png";
+        File defaultFile = new File(filesDir, cover);
+        if (!defaultFile.exists()) {
+            try (InputStream inputStream = ResourceUtil.getStream("image/cover.png")) {
+                FileUtil.writeFromStream(inputStream, defaultFile);
+            } catch (Exception e) {
+                log.error(e.getMessage(), e);
+            }
+        }
+        return cover;
+    }
+
+    /**
+     * 仅检查本地是否已缓存指定封面，不发起网络请求。
+     */
+    private static String findCachedCover(String coverUrl) {
+        if (StrUtil.isBlank(coverUrl)) {
+            return ensureDefaultCover();
+        }
+        String extName = FileUtil.extName(URLUtil.getPath(coverUrl));
+        String filename = SecureUtil.md5(coverUrl) + "." + extName;
+        String relativePath = filename.charAt(0) + "/" + filename;
+        File file = new File(StoragePaths.coversDir(), relativePath);
+        return file.exists() ? relativePath : null;
+    }
+
+    /**
+     * 后台补齐启动时缺失的封面图片。
+     */
+    private static void repairMissingCoversAsync(List<Ani> missingCoverAnis) {
+        if (missingCoverAnis.isEmpty()) {
+            return;
+        }
+        Thread.ofVirtual()
+                .name("mint-soda-cover-repair")
+                .start(() -> {
+                    boolean updated = false;
+                    for (Ani ani : missingCoverAnis) {
+                        try {
+                            String cover = saveCover(ani.getImage());
+                            if (!Objects.equals(cover, ani.getCover())) {
+                                ani.setCover(cover);
+                                updated = true;
+                            }
+                        } catch (Exception e) {
+                            log.warn("异步补齐封面失败 {}: {}", ani.getTitle(), e.getMessage());
+                        }
+                    }
+                    if (updated) {
+                        sync();
+                    }
+                });
     }
 
     private static void normalizeReverseRules(Ani ani) {
@@ -381,22 +451,12 @@ public class AniUtil {
      * @return 相对于 covers 目录的封面路径，例如 a/图片文件名.jpg 或默认封面 cover.png
      */
     public static String saveCover(String coverUrl, Boolean isOverride) {
-        File filesDir = StoragePaths.coversDir();
-        FileUtil.mkdir(filesDir);
-
-        // 默认空图片
-        String cover = "cover.png";
-        File defaultFile = new File(filesDir, cover);
-        if (!defaultFile.exists()) {
-            try (InputStream inputStream = ResourceUtil.getStream("image/cover.png")) {
-                FileUtil.writeFromStream(inputStream, defaultFile);
-            } catch (Exception e) {
-                log.error(e.getMessage(), e);
-            }
-        }
+        String cover = ensureDefaultCover();
         if (StrUtil.isBlank(coverUrl)) {
             return cover;
         }
+
+        File filesDir = StoragePaths.coversDir();
 
         String extName = FileUtil.extName(URLUtil.getPath(coverUrl));
         // 取url的md5作为文件名, 避免重复下载
