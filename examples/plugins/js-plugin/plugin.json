@@ -2,7 +2,7 @@
   "id": "js-demo-plugin",
   "name": "JavaScript 示例插件",
   "version": "1.0.0",
-  "apiVersion": 5,
+  "apiVersion": 6,
   "runtime": "JAVASCRIPT",
   "entry": "main.js",
   "author": "MintSoda",

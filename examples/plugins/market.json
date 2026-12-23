@@ -12,7 +12,7 @@
       "downloadUrl": "https://example.com/plugins/hello-plugin-1.0.0.jar",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "size": 12345,
-      "apiVersion": 5,
+      "apiVersion": 6,
       "permissions": [
         "notification",
         "item-filter",
@@ -45,7 +45,7 @@
       "downloadUrl": "https://example.com/plugins/js-demo-plugin-1.0.0.zip",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "size": 4096,
-      "apiVersion": 5,
+      "apiVersion": 6,
       "permissions": [
         "notification",
         "item-filter",
@@ -78,7 +78,7 @@
       "downloadUrl": "https://example.com/plugins/lua-demo-plugin-1.0.0.zip",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "size": 3072,
-      "apiVersion": 5,
+      "apiVersion": 6,
       "permissions": [
         "notification",
         "item-filter",

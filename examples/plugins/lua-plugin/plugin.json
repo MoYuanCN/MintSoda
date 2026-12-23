@@ -2,7 +2,7 @@
   "id": "lua-demo-plugin",
   "name": "Lua 示例插件",
   "version": "1.0.0",
-  "apiVersion": 5,
+  "apiVersion": 6,
   "runtime": "LUA",
   "entry": "main.lua",
   "author": "MintSoda",
