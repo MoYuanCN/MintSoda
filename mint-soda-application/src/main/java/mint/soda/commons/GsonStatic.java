@@ -48,8 +48,8 @@ public class GsonStatic {
         try {
             return GSON.fromJson(body, tClass);
         } catch (Exception e) {
-            log.error("JSON 错误: {}", body);
-            log.error(e.getMessage(), e);
+            // 不输出完整响应体，避免配置、令牌等敏感内容写入日志。
+            log.error("JSON 解析失败 {}: {}", tClass.getSimpleName(), e.getMessage());
             throw e;
         }
     }

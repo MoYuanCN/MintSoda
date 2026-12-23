@@ -39,12 +39,13 @@ public class PluginInstaller {
      * 从远程地址下载并安装。
      *
      * @param url    插件 JAR 地址
-     * @param sha256 期望的 sha256，为空时不做校验
+     * @param sha256 期望的 sha256，远程安装必填
      * @param size   期望的字节数，为空时不做校验
      * @param source 记录到注册表的来源
      */
     public PluginInfo installFromUrl(String url, String sha256, Long size, String source) {
         URLUtils.verify(url);
+        Assert.notBlank(sha256, "远程安装插件必须提供 sha256");
         File temp = FileUtil.createTempFile("plugin-", packageSuffix(url), true);
         try {
             HttpReq.get(url).then(res -> {

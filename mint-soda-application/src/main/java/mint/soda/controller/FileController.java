@@ -38,7 +38,14 @@ public class FileController extends BaseController {
         filename = Base64.decodeStr(filename);
 
         verifyFileFormat(filename);
-        doFile(filename);
+
+        // 只允许读取封面缓存目录内的相对路径，拒绝绝对路径与越界访问。
+        File cover = StoragePaths.resolveInside(StoragePaths.coversDir(), filename);
+        if (cover == null || !cover.isFile()) {
+            writeNotFound();
+            return;
+        }
+        doFile(cover);
     }
 
     /** Serve only images uploaded through the dedicated branding asset endpoint. */
@@ -87,18 +94,8 @@ public class FileController extends BaseController {
      *
      * @param filename 文件名
      */
-    private void doFile(String filename) {
+    private void doFile(File file) {
         HttpServletResponse response = Global.RESPONSE.get();
-
-        File file = new File(filename);
-        if (!file.exists()) {
-            File cover = StoragePaths.resolveInside(StoragePaths.coversDir(), filename);
-            if (cover == null || !cover.exists()) {
-                writeNotFound();
-                return;
-            }
-            file = cover;
-        }
 
         long fileLength = file.length();
         String contentType = getContentType(file.getName());
