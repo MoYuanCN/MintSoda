@@ -17,6 +17,7 @@ import cn.hutool.system.OsInfo;
 import cn.hutool.system.SystemUtil;
 
 import java.io.File;
+import java.net.Proxy;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -116,6 +117,7 @@ public class DefaultConfigFactory {
                 .setProxyPort(8080)
                 .setProxyUsername("")
                 .setProxyPassword("")
+                .setProxyType(Proxy.Type.HTTP)
                 .setDownloadCount(0)
                 // loginConfigured 保持 null，交给 ConfigUtil.format 依据已有凭据判断，
                 // 否则会被默认值覆盖成“未初始化”并重置账号。
@@ -224,7 +226,7 @@ public class DefaultConfigFactory {
                 .setProxyList(proxyList)
                 .setFollowDay(14)
                 .setBangumiIniEnabled(false)
-                .setMaxFileNameLength(0)
+                .setMaxFileNameBytes(240)
                 .setLimitLoginAttempts(true)
                 .setReverseProxyTrustIpList(List.of("127.0.0.1"))
                 .setReverseProxyTrustIpListEnabled(false)

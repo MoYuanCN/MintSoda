@@ -109,7 +109,7 @@ public class TorrentUtil {
      * @return 文件夹
      */
     public static File getTorrentDir(Ani ani) {
-        String id = ani.getId();
+        String id = StrUtil.blankToDefault(ani.getId(), "_");
 
         File torrentsRoot = StoragePaths.torrentsDir();
 

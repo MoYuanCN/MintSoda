@@ -325,8 +325,8 @@ public class ItemsUtil {
                 infoHash = FileUtil.mainName(torrent);
             }
 
-            infoHash = infoHash.toLowerCase();
-            infoHash = URLUtil.decode(infoHash);
+            infoHash = URLUtil.decode(infoHash.toLowerCase());
+            infoHash = FileUtil.cleanInvalid(infoHash);
 
             try {
                 length = StrUtil.nullToDefault(length, "0");
@@ -375,7 +375,15 @@ public class ItemsUtil {
                         log.error(e.getMessage(), e);
                     }
                     return false;
-                }).toList();
+                })
+                // 同一集按发布时间从早到晚排序，去重时保留最后发布的条目。
+                .sorted(Comparator.comparingDouble(Item::getEpisode)
+                        .thenComparingLong(it -> Optional.of(it)
+                                .map(Item::getPubDate)
+                                .map(Date::getTime)
+                                .orElse(0L))
+                )
+                .toList();
         // 集数在重命名阶段才解析，命中结果此时才能按集数记录。
         for (Map.Entry<Item, String> entry : reverseTargets.entrySet()) {
             assignmentChanged |= MatchRuleUtil.rememberAssignment(ani, entry.getKey(), entry.getValue());

@@ -124,8 +124,10 @@ public class MikanService {
                         }
                         Elements lis = el.select("li");
                         for (Element li : lis) {
+                            // 列表缩略图尺寸较小，统一请求海报比例缩略图，保证海报墙清晰且体积可控
                             String img = getMikanHost() + li.selectFirst("span")
                                     .attr("data-src");
+                            img = StrUtil.subBefore(img, "?", false) + "?width=460&height=640&format=webp";
                             Elements aa = li.select("a");
                             if (aa.isEmpty()) {
                                 continue;
@@ -140,6 +142,7 @@ public class MikanService {
                                             .setCover(img)
                                             .setTitle(title)
                                             .setUrl(href)
+                                            .setScore(0.0)
                                             .setExists(bangumiIdSet.contains(id))
                             );
                         }

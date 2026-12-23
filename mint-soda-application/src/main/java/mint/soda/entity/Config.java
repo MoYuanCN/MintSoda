@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
+import java.net.Proxy;
 import java.util.List;
 import java.util.Map;
 
@@ -305,6 +306,12 @@ public class Config implements Serializable {
      */
     @Schema(description = "代理密码")
     private String proxyPassword;
+
+    /**
+     * 代理类型
+     */
+    @Schema(description = "代理类型")
+    private Proxy.Type proxyType;
 
     /**
      * 同时下载数量限制
@@ -787,10 +794,10 @@ public class Config implements Serializable {
     private Boolean bangumiIniEnabled;
 
     /**
-     * 最大文件名长度 不包含后缀 如: .mkv .mp4
+     * 主文件名的 UTF-8 字节上限，不包含扩展名，0 表示不限。
      */
-    @Schema(description = "最大文件名长度(不含后缀)")
-    private Integer maxFileNameLength;
+    @Schema(description = "最大文件名长度（UTF-8 字节数，不含扩展名，0 不限）")
+    private Integer maxFileNameBytes;
 
     /**
      * 限制尝试次数

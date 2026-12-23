@@ -33,6 +33,9 @@ public class MikanInfo implements Serializable {
     @Schema(description = "已存在")
     private Boolean exists;
 
+    @Schema(description = "评分")
+    private Double score;
+
     /**
      * 标题
      */

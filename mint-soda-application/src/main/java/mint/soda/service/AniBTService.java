@@ -23,6 +23,7 @@ import java.util.List;
 @Service
 public class AniBTService {
     private static final String HOST = "https://anibt.net";
+    private static final String COVER_VARIANT = "/v4/w360.webp";
 
     public AniBT list(AniBTQueryDTO dto) {
         String title = dto.getTitle();
@@ -75,6 +76,7 @@ public class AniBTService {
                     .peek(anime -> {
                         boolean exists = bgmIdList.contains(anime.getBgmId());
                         anime.setExists(exists);
+                        anime.setCover(coverUrl(anime.getCover()));
                     })
                     .toList();
             weekday.setAnimes(animeList);
@@ -90,6 +92,23 @@ public class AniBTService {
         aniBT.setByWeekday(byWeekday);
 
         return aniBT;
+    }
+
+    /**
+     * 列表统一请求官网海报的缩略版本，原图过大导致缩小后断图并拖慢海报墙加载。
+     */
+    static String coverUrl(String cover) {
+        if (StrUtil.isBlank(cover) || cover.endsWith(COVER_VARIANT)) {
+            return cover;
+        }
+        String path = StrUtil.subBefore(cover, "?", false);
+        String query = cover.substring(path.length());
+        String fileName = StrUtil.subAfter(path, "/", true);
+        if (StrUtil.isBlank(fileName)) {
+            return cover;
+        }
+        String scaled = StrUtil.subBefore(fileName, ".", true) + COVER_VARIANT;
+        return path.replace(fileName, scaled) + query;
     }
 
     public List<AniBT.Group> getGroups(String bgmId) {

@@ -7,31 +7,37 @@ import cn.hutool.core.lang.Opt;
 import cn.hutool.core.lang.func.Func1;
 import cn.hutool.core.lang.func.LambdaUtil;
 import cn.hutool.core.text.StrFormatter;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import wushuo.tmdb.api.entity.TmdbEpisode;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 @Slf4j
 public class RenameUtil {
     private static final Config CONFIG = ConfigUtil.CONFIG;
+    private static final Pattern TRAILING_HASH = Pattern.compile("\\[([A-Z]|\\d){8}]$");
+    private static final Map<Class<?>, String> FIELD_PLACEHOLDERS = new ConcurrentHashMap<>();
     public static final String REG_STR = "(.*|\\[.*])(( - |Vol |[Ee][Pp]?)\\d+(\\.5)?( ?\\(\\d+\\))?|【\\d+(\\.5)?】|\\[\\d+(\\.5)?( ?\\(\\d+\\))?( ?[vV]\\d)?( ?END)?( ?完)?( ?FIN)?]|第\\d+(\\.5)?[话話集]( - END)?|^\\[TOC].* \\d+|^六四位元字幕组.*★\\d+(\\.5)?★)";
 
     public static Boolean rename(Ani ani, Item item) {
-        int offset = ani.getOffset() + reverseSubgroupOffset(ani, item.getSubgroup());
-        int season = ani.getSeason();
+        int offset = ObjectUtil.defaultIfNull(ani.getOffset(), 0) + reverseSubgroupOffset(ani, item.getSubgroup());
+        int season = ObjectUtil.defaultIfNull(ani.getSeason(), 1);
         String title = ani.getTitle();
-        Boolean ova = ani.getOva();
+        Boolean ova = Boolean.TRUE.equals(ani.getOva());
 
         if (ova) {
             title = renameDel(title);
-            item.setReName(title);
+            item.setReName(truncateFileName(title));
             return true;
         }
 
-        Boolean customEpisode = ani.getCustomEpisode();
+        Boolean customEpisode = Boolean.TRUE.equals(ani.getCustomEpisode());
         String customEpisodeStr = ani.getCustomEpisodeStr();
         Integer customEpisodeGroupIndex = ani.getCustomEpisodeGroupIndex();
         String renameTemplate = getRenameTemplate(ani);
@@ -43,7 +49,7 @@ public class RenameUtil {
         itemTitle = itemTitle.replace("\n", " ").trim();
         itemTitle = itemTitle.replace("\t", " ").trim();
         // 去除结尾的 8 位 Hash
-        itemTitle = itemTitle.replaceAll("\\[([A-Z]|\\d){8}]$", "").trim();
+        itemTitle = TRAILING_HASH.matcher(itemTitle).replaceAll("").trim();
 
         String e;
         // 是否使用自定义剧规则
@@ -73,7 +79,7 @@ public class RenameUtil {
         // x.5
         boolean is5 = ItemsUtil.is5(episode);
 
-        boolean skip5 = CONFIG.getSkip5();
+        boolean skip5 = Boolean.TRUE.equals(CONFIG.getSkip5());
         if (skip5 && is5) {
             return false;
         }
@@ -109,15 +115,29 @@ public class RenameUtil {
 
         String reName = getName(renameTemplate);
 
-        Integer maxFileNameLength = CONFIG.getMaxFileNameLength();
-
-        if (maxFileNameLength > 0) {
-            reName = StrUtil.sub(reName, 0, maxFileNameLength);
-        }
-
-        item
-                .setReName(reName);
+        item.setReName(truncateFileName(reName));
         return true;
+    }
+
+    /**
+     * 按 UTF-8 字节数截取主文件名，配置为空或小于等于 0 时不截断。
+     */
+    private static String truncateFileName(String name) {
+        Integer configured = CONFIG.getMaxFileNameBytes();
+        int limit = configured == null ? 0 : configured;
+        if (limit <= 0 || name == null) {
+            return name;
+        }
+        byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length <= limit) {
+            return name;
+        }
+        int end = Math.min(limit, bytes.length);
+        // 若截断位置落在多字节字符中间，退到该字符首字节再截取。
+        while (end > 0 && (bytes[end] & 0xC0) == 0x80) {
+            end--;
+        }
+        return new String(bytes, 0, end, StandardCharsets.UTF_8).trim();
     }
 
     /**
@@ -168,11 +188,23 @@ public class RenameUtil {
             return template;
         }
         for (Func1<T, Object> func1 : list) {
+            String placeholder = FIELD_PLACEHOLDERS.get(func1.getClass());
+            if (placeholder == null) {
+                try {
+                    placeholder = StrFormatter.format("${{}}", LambdaUtil.getFieldName(func1));
+                } catch (Exception ignored) {
+                    continue;
+                }
+                FIELD_PLACEHOLDERS.put(func1.getClass(), placeholder);
+            }
             try {
-                String fieldName = LambdaUtil.getFieldName(func1);
-                String s = StrFormatter.format("${{}}", fieldName);
-                String v = func1.callWithRuntimeException(object).toString();
-                template = template.replace(s, v);
+                if (!template.contains(placeholder)) {
+                    continue;
+                }
+                Object value = func1.callWithRuntimeException(object);
+                if (value != null) {
+                    template = template.replace(placeholder, value.toString());
+                }
             } catch (Exception ignored) {
             }
         }

@@ -26,6 +26,7 @@ import cn.hutool.system.SystemUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
+import java.net.Proxy;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -223,10 +224,16 @@ public class ConfigUtil {
         if (config.getAutoDisabledMode() == null) {
             config.setAutoDisabledMode(mint.soda.enums.AutoDisabledModeEnum.MAIN);
         }
-        // 已移除评分排序，SCORE 会解析为 null，统一回落到拼音。
+        // 已移除评分排序，SCORE 会解析为 null，统一回落到按更新星期。
         if (config.getSortType() == null) {
-            config.setSortType(mint.soda.enums.AniSortTypeEnum.PINYIN);
+            config.setSortType(mint.soda.enums.AniSortTypeEnum.UPDATE_WEEK);
         }
+        if (config.getQbContentLayout() == null) config.setQbContentLayout("Original");
+        if (config.getOffsetType() == null) config.setOffsetType(mint.soda.enums.OffsetTypeEnum.AUTO_OFFSET);
+        if (config.getTmdbOriginalName() == null) config.setTmdbOriginalName(false);
+        if (config.getProxyType() == null) config.setProxyType(Proxy.Type.HTTP);
+        if (config.getMaxFileNameBytes() == null) config.setMaxFileNameBytes(240);
+        config.setMaxFileNameBytes(Math.max(0, config.getMaxFileNameBytes()));
         if (config.getQbAuthType() == null) {
             config.setQbAuthType(StrUtil.startWith(config.getDownloadToolPassword(), "qbt_") ? "API_KEY" : "USER_PASSWORD");
         }

@@ -64,7 +64,7 @@ public class AniService {
         }
 
         first = AniUtil.ANI_LIST.stream()
-                .filter(it -> it.getTitle().equals(ani.getTitle()) && it.getSeason().equals(ani.getSeason()))
+                .filter(it -> it.getTitle().equals(ani.getTitle()) && Objects.equals(it.getSeason(), ani.getSeason()))
                 .findFirst();
 
         String title = ani.getTitle();
@@ -113,7 +113,7 @@ public class AniService {
         DefaultAniFactory.normalize(ani);
         Optional<Ani> first = AniUtil.ANI_LIST.stream()
                 .filter(it -> !it.getId().equals(ani.getId()))
-                .filter(it -> it.getTitle().equals(ani.getTitle()) && it.getSeason().equals(ani.getSeason()))
+                .filter(it -> it.getTitle().equals(ani.getTitle()) && Objects.equals(it.getSeason(), ani.getSeason()))
                 .findFirst();
         if (first.isPresent()) {
             throw new IllegalArgumentException("订阅标题重复");
@@ -464,10 +464,11 @@ public class AniService {
         ImportAniDataDTO.Conflict conflict = dto.getConflict();
 
         for (Ani ani : aniList) {
+            DefaultAniFactory.normalize(ani);
             String title = ani.getTitle();
             int season = ani.getSeason();
             Optional<Ani> first = AniUtil.ANI_LIST.stream()
-                    .filter(it -> it.getTitle().equals(title) && it.getSeason() == season)
+                    .filter(it -> Objects.equals(it.getTitle(), title) && Objects.equals(it.getSeason(), season))
                     .findFirst();
 
             if (first.isEmpty()) {
