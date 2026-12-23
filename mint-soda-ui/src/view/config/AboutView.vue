@@ -128,49 +128,82 @@ const actionLoading = ref(false)
 const appLogo = computed(() => uiCustomization.value.appLogoImage
     ? uiAssetUrl(uiCustomization.value.appLogoImage)
     : '/icon.png')
-const stop = (status) => {
+const probePing = async (timeoutMs = 3000) => {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const res = await fetch(`api/ping?_=${Date.now()}`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal
+    })
+    if (!res.ok) return {ok: false, instanceId: ''}
+    const json = await res.json()
+    return {ok: json?.code === 200, instanceId: typeof json?.data === 'string' ? json.data : ''}
+  } catch {
+    return {ok: false, instanceId: ''}
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const waitForRestart = async previousInstanceId => {
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+  let sawDisconnect = false
+  for (let i = 0; i < 60; i++) {
+    await sleep(2000)
+    const {ok, instanceId} = await probePing()
+    if (!ok) {
+      sawDisconnect = true
+      continue
+    }
+    const isNewInstance = previousInstanceId && instanceId && instanceId !== previousInstanceId
+    const recoveredAfterDown = sawDisconnect && (!previousInstanceId || !instanceId || instanceId !== previousInstanceId)
+    if (isNewInstance || recoveredAfterDown) {
+      authorization.value = ''
+      location.reload()
+      return true
+    }
+  }
+  return false
+}
+
+const stop = async (status) => {
   actionLoading.value = true
-  http.stop(status)
-      .then(res => {
-        ElMessage.success(res.message)
-        setTimeout(() => {
-          authorization.value = ''
-          location.reload()
-        }, 5000)
-      })
-      .finally(() => {
-        actionLoading.value = false
-      })
+  try {
+    const previous = status === 0 ? await probePing() : null
+    const res = await http.stop(status)
+    ElMessage.success(res.message)
+    if (status !== 0) {
+      authorization.value = ''
+      setTimeout(() => location.reload(), 5000)
+      return
+    }
+    const recovered = await waitForRestart(previous?.instanceId || '')
+    if (!recovered) {
+      ElMessage.error(t("errorwhilerestarting"))
+    }
+  } finally {
+    actionLoading.value = false
+  }
 }
 
 const update = async () => {
-  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-
   actionLoading.value = true
   try {
+    const previous = await probePing()
     const res = await http.update()
     dialogVisible.value = false
     ElMessage.success(res.message)
+    const recovered = await waitForRestart(previous?.instanceId || '')
+    if (!recovered) {
+      ElMessage.error(t("errorwhilerestarting"))
+    }
   } catch {
     // 更新失败时保持弹窗，错误信息已由 http 层提示。
+  } finally {
     actionLoading.value = false
-    return
   }
-  // 更新后进程退出会短暂离线，这里每 5 秒探测一次，最多等待 3 分钟。
-  for (let i = 0; i < 36; i++) {
-    await sleep(5000)
-    try {
-      const pingRes = await http.ping()
-      if (pingRes.code === 200) {
-        authorization.value = ''
-        location.reload()
-        return
-      }
-    } catch {
-    }
-  }
-  actionLoading.value = false
-  ElMessage.error(t("errorwhilerestarting"))
 }
 
 const about = ref({
