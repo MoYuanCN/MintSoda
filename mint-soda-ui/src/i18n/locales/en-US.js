@@ -893,4 +893,9 @@ export default {
   "passkeytransportnfc": "NFC security key",
   "passkeytransportble": "Bluetooth security key",
   "passkeytransportother": "Other",
+  "listmode": "List view",
+  "posterwallmode": "Poster wall",
+  "copymagnet": "Copy magnet link",
+  "downloadtorrent": "Download torrent",
+  "openpage": "Open page",
 }

@@ -4,6 +4,12 @@
       <SettingsItem :label="$t('enable-3')">
         <el-switch v-model="props.config.proxy"/>
       </SettingsItem>
+      <SettingsItem :label="$t('type')">
+        <el-select v-model="props.config.proxyType" :disabled="!props.config.proxy" class="settings-select">
+          <el-option label="HTTP" value="HTTP"/>
+          <el-option label="SOCKS" value="SOCKS"/>
+        </el-select>
+      </SettingsItem>
       <SettingsItem label="IP">
         <el-input v-model.trim="props.config.proxyHost" :disabled="!props.config.proxy"
                   placeholder="192.168.0.x" class="settings-wide"/>

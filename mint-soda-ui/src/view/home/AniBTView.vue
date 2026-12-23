@@ -21,10 +21,11 @@
       </el-button>
     </div>
   </el-dialog>
-  <el-dialog append-to-body v-model="dialogVisible" center title="AniBT">
+  <el-dialog append-to-body v-model="dialogVisible" center class="rss-source-dialog" title="AniBT"
+             width="min(920px, calc(100vw - 24px))">
     <el-checkbox-group v-model="rssList">
       <div class="content-wrapper">
-        <div class="search-section">
+        <div class="source-toolbar">
           <div class="search-header">
             <el-input v-model:model-value="title" clearable :placeholder="$t('enteratitletosearch')"
                       prefix-icon="Search"
@@ -35,7 +36,7 @@
                       @keyup.enter="search()"/>
             <el-button :loading="searchLoading" bg icon="Search" text @click="search()">{{ $t('search') }}</el-button>
           </div>
-          <div class="flex season-selector">
+          <div class="source-actions">
             <el-select v-model="season" class="season-select"
                        :disabled="title.length > 0 || loading"
                        @change="change">
@@ -43,7 +44,19 @@
                          :label="itemSeason" :value="itemSeason">
               </el-option>
             </el-select>
-            <el-button :disabled="rssList.length < 1" bg icon="Plus" text @click="batchAddition">{{ $t('batchadd') }}</el-button>
+            <el-button :disabled="rssList.length < 1" bg icon="Plus" text @click="batchAddition">
+              {{ rssList.length ? `${$t('batchadd')} (${rssList.length})` : $t('batchadd') }}
+            </el-button>
+            <el-segmented v-model="viewMode" :options="VIEW_MODE_OPTIONS" class="view-mode-switch"
+                          @change="selectName = ''">
+              <template #default="{ item }">
+                <el-tooltip :content="item.label" placement="top" :show-after="300">
+                  <span class="view-mode-option" :aria-label="item.label">
+                    <el-icon><component :is="item.icon"/></el-icon>
+                  </span>
+                </el-tooltip>
+              </template>
+            </el-segmented>
           </div>
         </div>
         <div v-loading="loading" class="scroll-container">
@@ -51,76 +64,46 @@
             <el-tab-pane v-for="item in data.items" :key="item.weekdayLabel"
                          :label="item.weekdayLabel" :name="item.weekdayLabel" lazy>
               <el-scrollbar class="week-pane-scrollbar">
-                <div class="collapse-content">
+                <RssSourcePosterGridView v-if="viewMode === 'grid'"
+                                         :items="posterItems(item.animes)"
+                                         :selected="selectName"
+                                         :loading="loading"
+                                         v-slot="{ item: anime }"
+                                         @toggle="togglePoster"
+                                         @open="open">
+                  <RssSourceGroupList :groups="groups[anime.id]" :loading="groupLoading === anime.id"
+                                      name-key="name"
+                                      :group-date="group => group['lastUpdatedAt'] ? fromNow(group['lastUpdatedAt'], 'MM/DD/YYYY') : ''"
+                                      :item-date="ti => ti['publishedAt'] ? formatDate(ti['publishedAt']) : ''"
+                                      @add="callback"
+                                      @check="batchGroupChange"
+                                      @copy="copy"/>
+                </RssSourcePosterGridView>
+                <div v-else class="collapse-content">
                   <el-collapse accordion @change="collapseChange">
-                    <el-collapse-item v-for="anime in item.animes" :name="anime['bgmId']">
+                    <el-collapse-item v-for="anime in item.animes" :key="anime['bgmId']" :name="anime['bgmId']"
+                                      class="anime-row">
                       <template #title>
-                        <div class="flex collapse-title">
-                          <img :src="proxyImage(anime['cover'])" class="cover" v-if="anime.cover"
-                               @click.stop="open(`https://anibt.net/anime/${anime['bgmId']}`)">
-                          <div class="flex collapse-title">
-                            <el-text :truncated="false" line-clamp="1" size="small"
-                                     class="title-text">
-                              {{ anime.title.primary }}
-                            </el-text>
+                        <div class="anime-row-title">
+                          <img v-if="anime.cover" :src="proxyImage(anime['cover'])" class="cover"
+                               loading="lazy" @click.stop="open(`https://anibt.net/anime/${anime['bgmId']}`)"/>
+                          <div class="anime-row-main">
+                            <span class="title-text" :title="animeTitle(anime)">{{ animeTitle(anime) }}</span>
                           </div>
-                          <el-badge v-if="anime['exists']" class="item badge-margin" type="primary"
-                                    :value="$t('subscribed')"/>
+                          <div class="anime-row-badges">
+                            <span v-if="anime['rating'] > 0" class="score-pill">★ {{ Number(anime['rating']).toFixed(1) }}</span>
+                            <span v-if="anime['exists']" class="exists-pill">{{ $t('subscribed') }}</span>
+                          </div>
                         </div>
                       </template>
-                      <div v-if="selectName === anime.bgmId" v-loading="groupLoading"
-                           class="group-content">
-                        <el-collapse accordion>
-                          <el-collapse-item v-for="group in groups[anime.bgmId]">
-                            <template #title>
-                              <div class="group-title-wrapper">
-                                <div class="group-checkbox-wrapper">
-                                  <el-checkbox :value="JSON.stringify(group)" class="checkbox-margin" @click.stop
-                                               @change="batchGroupChange($event, group)"/>
-                                </div>
-                                <div class="group-label">
-                                  <el-text style="max-width: 100px;" truncated>{{ group.name }}</el-text>
-                                  &nbsp;
-                                  <el-text class="mx-1" size="small">
-                                    {{ fromNow(group['lastUpdatedAt'], 'MM/DD/YYYY') }}
-                                  </el-text>
-                                </div>
-                                <div v-if="showTag()">
-                                  <el-tag v-for="tag in group['groupRegex']['tags']"
-                                          class="tag-margin">
-                                    {{ tag }}
-                                  </el-tag>
-                                </div>
-                                <div class="group-action">
-                                  <el-button bg @click.stop="callback(group)" icon="Plus">
-                                    {{ $t('add') }}
-                                  </el-button>
-                                </div>
-                              </div>
-                            </template>
-                            <div class="group-items">
-                              <div v-for="ti in group.items" class="item-margin">
-                                <el-card shadow="never">
-                                  <div>
-                                    <h5>
-                                      {{ ti.title }}
-                                    </h5>
-                                    <div class="item-footer">
-                                      <p>
-                                        {{ ti['formatSize'] }}
-                                        {{ formatDate(ti['publishedAt']) }}
-                                      </p>
-                                      <div>
-                                        <el-button :icon="DocumentCopy" bg text @click="copy(ti['magnet']  )"/>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </el-card>
-                              </div>
-                            </div>
-                          </el-collapse-item>
-                        </el-collapse>
-                      </div>
+                      <RssSourceGroupList v-if="selectName === anime.bgmId" :groups="groups[anime.bgmId]"
+                                          :loading="groupLoading === anime.bgmId"
+                                          name-key="name"
+                                          :group-date="group => group['lastUpdatedAt'] ? fromNow(group['lastUpdatedAt'], 'MM/DD/YYYY') : ''"
+                                          :item-date="ti => ti['publishedAt'] ? formatDate(ti['publishedAt']) : ''"
+                                          @add="callback"
+                                          @check="batchGroupChange"
+                                          @copy="copy"/>
                     </el-collapse-item>
                   </el-collapse>
                 </div>
@@ -136,10 +119,13 @@
 <script setup>
 import {useI18n} from "vue-i18n"
 import {ref} from "vue";
-import {ElMessage, ElText} from "element-plus";
-import {DocumentCopy} from "@element-plus/icons-vue";
+import {ElMessage} from "element-plus";
+import {Grid, List} from "@element-plus/icons-vue";
+import {useLocalStorage} from "@vueuse/core";
 import * as http from "@/js/http.js";
 import BatchAdditionView from './BatchAdditionView.vue'
+import RssSourceGroupList from './RssSourceGroupList.vue'
+import RssSourcePosterGridView from './RssSourcePosterGridView.vue'
 import {formatDate, fromNow} from "@/js/format.js";
 import {proxyImage} from "@/js/global.js";
 const {t} = useI18n()
@@ -148,11 +134,17 @@ const props = defineProps({
   fillMode: {type: Boolean, default: false}
 })
 
+const VIEW_MODE_OPTIONS = [
+  {value: 'list', label: t('listmode'), icon: List},
+  {value: 'grid', label: t('posterwallmode'), icon: Grid}
+]
+const viewMode = useLocalStorage('rss-source-view-mode', 'list')
+
 // 批量添加订阅
 let rssList = ref([]);
 let batchAdditionItems = ref([])
 
-let groupLoading = ref(false)
+let groupLoading = ref('')
 let activeName = ref("")
 let dialogVisible = ref(false)
 let loading = ref(false)
@@ -165,6 +157,8 @@ let season = ref('')
 
 let show = (bgmUrl = '') => {
   dialogVisible.value = true
+  selectName.value = ''
+  groups.value = {}
   data.value = {
     'seasons': [],
     'items': []
@@ -187,6 +181,7 @@ let search = async (bgmUrl = '') => {
         season.value = requestedSeason
         data.value.seasons = availableSeasons
         data.value.items = byWeekday
+        selectName.value = ''
         if (byWeekday.length) {
           activeName.value = byWeekday[0].weekdayLabel
         }
@@ -207,23 +202,49 @@ let change = (v) => {
 let selectName = ref('')
 let groups = ref({})
 
+let loadGroups = id => {
+  if (!id || groups.value[id]) {
+    return
+  }
+  groupLoading.value = id
+  http.aniBTGroup(id)
+      .then(res => {
+        groups.value[id] = res.data || []
+      })
+      .finally(() => {
+        if (groupLoading.value === id) {
+          groupLoading.value = ''
+        }
+      })
+}
+
 let collapseChange = (v) => {
   if (!v) {
     return
   }
   selectName.value = v
-  if (groups.value[v]) {
-    return;
-  }
-  groupLoading.value = true
-  http.aniBTGroup(v)
-      .then(res => {
-        groups.value[v] = res.data
-      })
-      .finally(() => {
-        groupLoading.value = false
-      })
+  loadGroups(v)
 }
+
+let togglePoster = id => {
+  if (selectName.value === id) {
+    selectName.value = ''
+    return
+  }
+  selectName.value = id
+  loadGroups(id)
+}
+
+let animeTitle = anime => anime?.title?.primary || anime?.title?.chinese || anime?.title?.romaji || ''
+
+let posterItems = animes => (animes || []).map(anime => ({
+  id: anime.bgmId,
+  title: animeTitle(anime),
+  cover: anime.cover,
+  exists: anime.exists,
+  score: anime.rating || 0,
+  url: `https://anibt.net/anime/${anime.bgmId}`
+}))
 
 
 let matchDialogVisible = ref(false)
@@ -291,10 +312,6 @@ let cancelBatchMatch = () => {
   batchMatchGroup.value = null
 }
 
-let showTag = () => {
-  return window.innerWidth > 900;
-}
-
 let open = url => {
   window.open(url);
 }
@@ -333,10 +350,6 @@ let copy = (v) => {
 </script>
 
 <style scoped>
-.el-collapse {
-  --el-collapse-header-height: 55px;
-}
-
 .match-item {
   margin-right: 12px;
   display: inline;
@@ -356,28 +369,72 @@ let copy = (v) => {
   min-height: 300px;
 }
 
-.search-section {
-  margin: 4px;
+.source-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 4px 4px 10px;
 }
 
 .search-header {
+  flex: 1 1 220px;
+  min-width: 0;
   display: flex;
-  justify-content: space-between;
   gap: 8px;
 }
 
-.season-selector {
-  margin-top: 8px;
-  width: 100%;
-  justify-content: space-between;
+.source-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.source-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 .season-select {
-  max-width: 140px;
+  width: 124px;
+}
+
+.view-mode-switch {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-bg-color);
+  --el-segmented-bg-color: var(--el-bg-color);
+  --el-segmented-item-selected-bg-color: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+  --el-segmented-item-selected-color: var(--el-color-primary);
+  --el-segmented-item-hover-bg-color: var(--el-fill-color-light);
+  --el-segmented-item-active-bg-color: var(--el-fill-color);
+  --el-border-radius-base: 6px;
+}
+
+.view-mode-switch :deep(.el-segmented__item) {
+  padding: 0;
+  min-height: 26px;
+}
+
+.view-mode-switch :deep(.el-segmented__item-selected) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 38%, transparent);
+}
+
+.view-mode-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 26px;
+  font-size: 15px;
 }
 
 .scroll-container {
-  margin: 8px 0 4px 0;
+  margin: 4px 0 0;
   height: 600px;
 }
 
@@ -385,84 +442,178 @@ let copy = (v) => {
   margin: 0 4px;
 }
 
+.week-tabs :deep(.el-tabs__header) {
+  margin-bottom: 10px;
+}
+
+.week-tabs :deep(.el-tabs__nav-wrap::after),
+.week-tabs :deep(.el-tabs__active-bar) {
+  display: none;
+}
+
+.week-tabs :deep(.el-tabs__nav-wrap) {
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: color-mix(in srgb, var(--el-fill-color-lighter) 80%, transparent);
+}
+
+.week-tabs :deep(.el-tabs__nav) {
+  display: flex;
+  gap: 4px;
+}
+
+.week-tabs :deep(.el-tabs__item) {
+  height: 30px;
+  padding: 0 12px !important;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--el-text-color-regular);
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+
+.week-tabs :deep(.el-tabs__item:hover) {
+  color: var(--el-text-color-primary);
+  background: var(--el-fill-color-light);
+}
+
+.week-tabs :deep(.el-tabs__item.is-active) {
+  color: var(--el-color-primary);
+  font-weight: 650;
+  background: color-mix(in srgb, var(--el-color-primary) 14%, transparent);
+  border-color: color-mix(in srgb, var(--el-color-primary) 26%, transparent);
+}
+
 .collapse-content {
-  margin-left: 15px;
+  padding: 2px 6px 8px 2px;
 }
 
-.collapse-title {
-  align-items: center;
+.anime-row :deep(> .el-collapse-item__header) {
+  height: 80px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: calc(var(--app-corner-radius) * .85);
+  border: 1px solid var(--el-border-color-lighter);
+  background: color-mix(in srgb, var(--el-fill-color-lighter) 75%, transparent);
+  overflow: hidden;
+  transition: border-color .16s ease, background-color .16s ease;
 }
 
-.title-text {
-  margin-left: 6px;
-  line-height: 1.6;
-  font-weight: bold;
-}
-
-.badge-margin {
-  margin-left: 4px;
-}
-
-.group-content {
-  margin-left: 15px;
-  min-height: 50px;
-}
-
-.group-title-wrapper {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-}
-
-.group-checkbox-wrapper {
-  height: 100%;
-}
-
-.checkbox-margin {
-  margin-right: 8px;
-}
-
-.group-label {
-  display: flex;
-  align-items: center;
+.anime-row :deep(> .el-collapse-item__header > .el-collapse-item__title) {
+  min-width: 0;
   flex: 1;
-  text-align: start;
-}
-
-.group-action {
   display: flex;
   align-items: center;
-  margin-right: 14px;
-  margin-left: 4px;
+  overflow: hidden;
 }
 
-.group-items {
-  margin-left: 15px;
+.anime-row :deep(> .el-collapse-item__header:hover) {
+  border-color: var(--el-border-color);
+  background: var(--el-fill-color-light);
 }
 
-.item-margin {
-  margin-bottom: 4px;
+.anime-row :deep(> .el-collapse-item__wrap) {
+  border-bottom: none;
 }
 
-.item-footer {
+.anime-row :deep(> .el-collapse-item__wrap > .el-collapse-item__content) {
+  margin-bottom: 8px;
+  padding: 10px 12px;
+}
+
+.anime-row-title {
   width: 100%;
+  min-width: 0;
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 12px;
+  padding-right: 10px;
 }
 
 .cover {
-  border-radius: var(--el-border-radius-base);
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color-lighter);
   cursor: pointer;
-  width: 45px;
-  height: 45px;
+  width: 44px;
+  height: 62px;
   object-fit: cover;
   flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .16);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.cover:hover {
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .24);
+}
+
+.anime-row-main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  text-align: left;
+}
+
+.anime-row-badges {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.score-pill,
+.exists-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.score-pill {
+  gap: 3px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, .13);
+  border: 1px solid rgba(251, 191, 36, .24);
+}
+
+.exists-pill {
+  font-weight: 600;
+  color: #34d399;
+  background: rgba(52, 211, 153, .14);
+  border: 1px solid rgba(52, 211, 153, .28);
 }
 
 .match-content {
   max-width: 500px;
   min-width: 200px;
   margin-bottom: 4px;
+}
+
+@media (max-width: 600px) {
+  .scroll-container {
+    height: 520px;
+  }
+
+  .season-select {
+    width: 104px;
+  }
 }
 </style>

@@ -893,4 +893,9 @@ export default {
   "passkeytransportnfc": "NFC 安全密钥",
   "passkeytransportble": "蓝牙安全密钥",
   "passkeytransportother": "其他方式",
+  "listmode": "列表模式",
+  "posterwallmode": "海报墙模式",
+  "copymagnet": "复制磁力链接",
+  "downloadtorrent": "下载种子",
+  "openpage": "打开页面",
 }

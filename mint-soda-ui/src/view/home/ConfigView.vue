@@ -274,7 +274,7 @@ const tabKeyMap = {
     'enabledGlobalReverseMatch', 'importGlobalReverseMatch'
   ]),
   download: new Set([
-    'rename', 'renameSleepSeconds', 'renameTemplate', 'maxFileNameLength',
+    'rename', 'renameSleepSeconds', 'renameTemplate', 'maxFileNameBytes',
     'renameDelYear', 'renameDelTmdbId', 'subtitleIndependentFolderEnabled',
     'subtitleIndependentFolderName',
     'downloadToolType', 'downloadToolHost', 'downloadToolPassword', 'qbAuthType',
@@ -293,7 +293,7 @@ const tabKeyMap = {
     'tmdbLanguage', 'tmdbRomaji', 'tmdbOriginalName', 'tmdbAnime',
     'tmdbApiKey', 'tmdbApi', 'tmdbImage', 'githubToken'
   ]),
-  network: new Set(['proxy', 'proxyHost', 'proxyPort', 'proxyUsername', 'proxyPassword', 'proxyList']),
+  network: new Set(['proxy', 'proxyHost', 'proxyPort', 'proxyType', 'proxyUsername', 'proxyPassword', 'proxyList']),
   security: new Set([
     'login', 'loginEffectiveHours', 'multiLoginForbidden', 'verifyLoginIp', 'limitLoginAttempts',
     'innerIP', 'allowCors', 'ipWhitelist', 'ipWhitelistStr',

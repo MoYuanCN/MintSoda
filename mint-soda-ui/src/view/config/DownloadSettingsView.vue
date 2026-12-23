@@ -79,7 +79,11 @@
         </div>
       </SettingsItem>
       <SettingsItem :label="$t('maxfilenamelength')">
-        <el-input-number v-model="props.config.maxFileNameLength" :min="0"/>
+        <el-input-number v-model="props.config.maxFileNameBytes" :min="0">
+          <template #suffix>
+            <span>{{ $t('bytes') }}</span>
+          </template>
+        </el-input-number>
       </SettingsItem>
       <SettingsItem :label="$t('removeyear')">
         <el-switch v-model="props.config.renameDelYear"/>
