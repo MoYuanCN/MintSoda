@@ -10,8 +10,10 @@ import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Shared item filtering for RSS downloads and collection previews. */
 @Slf4j
@@ -29,6 +31,7 @@ public final class MatchRuleUtil {
      * 单条订阅保留的路由记录上限。
      */
     private static final int MAX_ASSIGNMENTS = 500;
+    private static final Pattern SUBGROUP_RULE = Pattern.compile(StringEnum.SUBGROUP_REG_STR);
 
     private MatchRuleUtil() {
     }
@@ -42,13 +45,13 @@ public final class MatchRuleUtil {
         // 反匹配标记本身不是字幕组，后续判定统一使用占位名。
         String currentSubgroup = plainSubgroup(subgroupName);
         if (reverseEnabled) {
-            ReverseMatchRule matched = firstReverseMatch(
-                    Optional.ofNullable(ani.getReverseMatchRules()).orElseGet(List::of), title);
+            List<ReverseMatchRule> localRules = ani.getReverseMatchRules();
+            ReverseMatchRule matched = firstReverseMatch(localRules == null ? List.of() : localRules, title);
             // 只有显式启用全局反匹配，或用「反匹配」标记订阅时才回落到设置中的全局规则。
             if (matched == null && (Boolean.TRUE.equals(ani.getGlobalReverseMatch())
                     || isReverseMarker(ani.getSubgroup()))) {
-                matched = firstReverseMatch(
-                        Optional.ofNullable(CONFIG.getGlobalReverseMatchRules()).orElseGet(List::of), title);
+                List<ReverseMatchRule> globalRules = CONFIG.getGlobalReverseMatchRules();
+                matched = firstReverseMatch(globalRules == null ? List.of() : globalRules, title);
             }
             if (matched != null) {
                 String target = targetSubgroup(matched, currentSubgroup);
@@ -224,24 +227,48 @@ public final class MatchRuleUtil {
         if (rules == null || rules.isEmpty()) {
             return List.of();
         }
-        return rules.stream()
-                .map(rule -> mapSubgroup(rule, subgroupName))
-                .filter(StrUtil::isNotBlank)
-                .toList();
+        List<String> result = null;
+        for (String rule : rules) {
+            String mapped = mapSubgroup(rule, subgroupName);
+            if (StrUtil.isNotBlank(mapped)) {
+                if (result == null) {
+                    result = new ArrayList<>(Math.min(rules.size(), 8));
+                }
+                result.add(mapped);
+            }
+        }
+        return result == null ? List.of() : result;
     }
 
     private static String mapSubgroup(String rule, String subgroupName) {
         if (StrUtil.isBlank(rule)) {
             return "";
         }
-        String scopedSubgroup = ReUtil.get(StringEnum.SUBGROUP_REG_STR, rule, 1);
-        if (StrUtil.isBlank(scopedSubgroup)) {
+        String[] scoped = splitScopedRule(rule);
+        if (scoped == null) {
             return rule;
         }
-        if (scopedSubgroup.equals(subgroupName)) {
-            return ReUtil.get(StringEnum.SUBGROUP_REG_STR, rule, 2);
+        return scoped[0].equals(subgroupName) ? scoped[1] : "";
+    }
+
+    /**
+     * 拆分 {@code {{字幕组}}:正则} 形式的规则，普通规则返回 null。
+     * <p>
+     * 直接按分隔符拆分避免每条规则、每个条目都走正则匹配，遇到换行等特殊输入再回退正则。
+     */
+    private static String[] splitScopedRule(String rule) {
+        if (rule.startsWith("{{") && rule.indexOf('\n') < 0) {
+            int end = rule.lastIndexOf("}}:");
+            if (end > 2 && end + 3 < rule.length()) {
+                return new String[]{rule.substring(2, end), rule.substring(end + 3)};
+            }
+            return null;
         }
-        return "";
+        Matcher matcher = SUBGROUP_RULE.matcher(rule);
+        if (matcher.matches()) {
+            return new String[]{matcher.group(1), matcher.group(2)};
+        }
+        return null;
     }
 
     private static boolean matchesAny(List<String> rules, String title, String subgroupName) {

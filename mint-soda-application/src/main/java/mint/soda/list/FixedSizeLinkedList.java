@@ -23,12 +23,9 @@ public class FixedSizeLinkedList<T> extends LinkedList<T> {
         Integer value = config.getLogsMax();
         // 日志条数允许 16-100000，超出范围的旧配置按边界修正。
         int logsMax = value == null ? 128 : Math.max(16, Math.min(100000, value));
-        if (!Integer.valueOf(logsMax).equals(value)) {
-            config.setLogsMax(logsMax);
-        }
 
-        if (size() > logsMax) {
-            removeRange(0, size() - logsMax);
+        while (size() > logsMax) {
+            removeFirst();
         }
         return r;
     }

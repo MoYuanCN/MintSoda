@@ -62,6 +62,13 @@ public class MavenUtils {
         if (Objects.nonNull(version)) {
             return version;
         }
+        // 打包后的 JAR / EXE 在清单里直接记录了版本，优先读取，避免每次请求都解析 pom.xml。
+        Package pkg = MavenUtils.class.getPackage();
+        String implementationVersion = pkg == null ? null : pkg.getImplementationVersion();
+        if (StrUtil.isNotBlank(implementationVersion)) {
+            version = implementationVersion;
+            return version;
+        }
         File file = new File("pom.xml");
         if (file.exists()) {
             Document document = XmlUtil.readXML(file);

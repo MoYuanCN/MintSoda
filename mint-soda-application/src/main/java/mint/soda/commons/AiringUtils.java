@@ -1,7 +1,6 @@
 package mint.soda.commons;
 
-import cn.hutool.core.date.DateUtil;
-
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -18,14 +17,27 @@ public class AiringUtils {
     public static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
     private static final int DAY_OFFSET_HOURS = 6;
+    private static final long TODAY_CACHE_MS = 30_000L;
+
+    private static volatile LocalDate cachedToday;
+    private static volatile long cachedTodayAt;
 
     /**
      * 当前的放送日，0-6 点归入前一天。
+     * <p>
+     * 排序与列表接口会频繁读取当天放送日，短暂缓存结果，减少每次调用创建时钟对象的开销。
      *
      * @return 放送日
      */
     public static LocalDate today() {
-        return LocalDateTime.now(ZONE).minusHours(DAY_OFFSET_HOURS).toLocalDate();
+        long now = System.currentTimeMillis();
+        LocalDate today = cachedToday;
+        if (today == null || now < cachedTodayAt || now - cachedTodayAt >= TODAY_CACHE_MS) {
+            today = LocalDateTime.now(ZONE).minusHours(DAY_OFFSET_HOURS).toLocalDate();
+            cachedToday = today;
+            cachedTodayAt = now;
+        }
+        return today;
     }
 
     /**
@@ -58,7 +70,7 @@ public class AiringUtils {
         if (date == null) {
             return null;
         }
-        return LocalDate.parse(DateUtil.formatDate(date));
+        return Instant.ofEpochMilli(date.getTime()).atZone(ZoneId.systemDefault()).toLocalDate();
     }
 
     /**

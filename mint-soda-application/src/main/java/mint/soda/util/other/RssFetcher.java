@@ -11,6 +11,9 @@ import cn.hutool.http.Header;
 import cn.hutool.http.HttpRequest;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -83,15 +86,37 @@ public final class RssFetcher {
     public static void beginBatch() {
         CACHE.clear();
         FAILED_THIS_PASS.clear();
-        // 订阅被删除后 ETag 与退避记录没有入口清理，超过阈值时整体丢弃即可重建。
+        long now = System.currentTimeMillis();
+        // 清理已过期的退避记录与对应提示标记
+        BACKOFF_UNTIL.entrySet().removeIf(entry -> entry.getValue() == null || entry.getValue() <= now);
+        BACKOFF_LOGGED.removeIf(url -> !BACKOFF_UNTIL.containsKey(url));
+        // 订阅被删除后 ETag 与退避记录没有入口清理，超过阈值时按时间淘汰最旧的一部分。
         if (LAST_GOOD.size() > MAX_TRACKED_URLS) {
-            LAST_GOOD.clear();
+            evictOldest(LAST_GOOD);
         }
         if (BACKOFF_UNTIL.size() > MAX_TRACKED_URLS) {
             BACKOFF_UNTIL.clear();
             BACKOFF_LOGGED.clear();
         }
         batchActive = true;
+    }
+
+    /**
+     * 按获取时间淘汰最旧的条目，保留较新的条件请求记录，避免整体清空导致重复全量下载。
+     */
+    private static void evictOldest(Map<String, Fetch> map) {
+        int target = MAX_TRACKED_URLS * 3 / 4;
+        int removeCount = map.size() - target;
+        if (removeCount <= 0) {
+            return;
+        }
+        List<Map.Entry<String, Fetch>> entries = new ArrayList<>(map.entrySet());
+        entries.sort(Comparator.comparingLong(entry ->
+                entry.getValue() == null ? 0L : entry.getValue().fetchedAt()));
+        for (int i = 0; i < removeCount && i < entries.size(); i++) {
+            Map.Entry<String, Fetch> entry = entries.get(i);
+            map.remove(entry.getKey(), entry.getValue());
+        }
     }
 
     /**

@@ -13,6 +13,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 模板占位符的统一替换。
@@ -21,6 +23,8 @@ import java.util.function.Supplier;
  * 容易在新增字段时遗漏其中一处。这里集中生成字段值，取值昂贵的字段按需解析。
  */
 public final class TemplateVariables {
+
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]+)}");
 
     private final Map<String, String> values = new LinkedHashMap<>();
     private final Map<String, Supplier<String>> lazy = new LinkedHashMap<>();
@@ -92,33 +96,30 @@ public final class TemplateVariables {
         if (StrUtil.isBlank(template)) {
             return StrUtil.nullToEmpty(template);
         }
-        String result = template;
-        for (Map.Entry<String, String> entry : values.entrySet()) {
-            result = replace(result, entry.getKey(), entry.getValue());
+        if (!template.contains("${")) {
+            return template;
         }
-        for (Map.Entry<String, Supplier<String>> entry : lazy.entrySet()) {
-            String placeholder = placeholder(entry.getKey());
-            if (!result.contains(placeholder)) {
-                continue;
+        Matcher matcher = PLACEHOLDER.matcher(template);
+        StringBuilder builder = new StringBuilder(template.length());
+        while (matcher.find()) {
+            String key = matcher.group(1);
+            String value = values.get(key);
+            if (value == null && lazy.containsKey(key)) {
+                value = resolved.computeIfAbsent(key, k -> {
+                    try {
+                        return StrUtil.nullToEmpty(lazy.get(k).get());
+                    } catch (Exception e) {
+                        return "";
+                    }
+                });
             }
-            String value = resolved.computeIfAbsent(entry.getKey(), key -> {
-                try {
-                    return StrUtil.nullToEmpty(entry.getValue().get());
-                } catch (Exception e) {
-                    return "";
-                }
-            });
-            result = result.replace(placeholder, value);
+            if (value == null) {
+                matcher.appendReplacement(builder, Matcher.quoteReplacement(matcher.group()));
+            } else {
+                matcher.appendReplacement(builder, Matcher.quoteReplacement(value));
+            }
         }
-        return result;
-    }
-
-    private static String replace(String template, String key, String value) {
-        String placeholder = placeholder(key);
-        return template.contains(placeholder) ? template.replace(placeholder, value) : template;
-    }
-
-    private static String placeholder(String key) {
-        return "${" + key + "}";
+        matcher.appendTail(builder);
+        return builder.toString();
     }
 }

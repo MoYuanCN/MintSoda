@@ -1,6 +1,8 @@
 package mint.soda.cache;
 
-import java.util.Iterator;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -70,23 +72,22 @@ public final class CacheUtils {
     }
 
     /**
-     * 淘汰：先清理已过期条目，仍超出容量时移除写入最早的条目。
+     * 淘汰：先清理已过期条目，仍超出容量时一次移除最旧的一批条目，避免连续全表扫描。
      */
     private static void evict() {
         long now = System.currentTimeMillis();
         CACHE.entrySet().removeIf(entry -> entry.getValue().expired(now));
-        while (CACHE.size() > MAX_SIZE) {
-            Map.Entry<Object, Entry> oldest = null;
-            for (Iterator<Map.Entry<Object, Entry>> it = CACHE.entrySet().iterator(); it.hasNext(); ) {
-                Map.Entry<Object, Entry> candidate = it.next();
-                if (oldest == null || candidate.getValue().sequence() < oldest.getValue().sequence()) {
-                    oldest = candidate;
-                }
-            }
-            if (oldest == null) {
-                return;
-            }
-            CACHE.remove(oldest.getKey(), oldest.getValue());
+        int overflow = CACHE.size() - MAX_SIZE;
+        if (overflow <= 0) {
+            return;
+        }
+        int targetSize = (int) (MAX_SIZE * 0.9);
+        int removeCount = Math.max(overflow, CACHE.size() - targetSize);
+        List<Map.Entry<Object, Entry>> entries = new ArrayList<>(CACHE.entrySet());
+        entries.sort(Comparator.comparingLong(entry -> entry.getValue().sequence()));
+        for (int i = 0; i < removeCount && i < entries.size(); i++) {
+            Map.Entry<Object, Entry> entry = entries.get(i);
+            CACHE.remove(entry.getKey(), entry.getValue());
         }
     }
 }
