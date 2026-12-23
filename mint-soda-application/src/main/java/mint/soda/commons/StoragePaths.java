@@ -119,6 +119,10 @@ public final class StoragePaths {
         return new File(dataDir(), SUBSCRIPTIONS_FILE_NAME);
     }
 
+    public static File passkeysFile() {
+        return new File(dataDir(), "passkeys.json");
+    }
+
     /**
      * 创建基础目录。
      */
@@ -194,6 +198,7 @@ public final class StoragePaths {
         if (target.equals(pluginsDir().getAbsoluteFile())) return "data/plugins";
         if (target.equals(webuiDir().getAbsoluteFile())) return "data/webui";
         if (target.equals(subscriptionsFile().getAbsoluteFile())) return "data/" + SUBSCRIPTIONS_FILE_NAME;
+        if (target.equals(passkeysFile().getAbsoluteFile())) return "data/passkeys.json";
         if (target.equals(configFile().getAbsoluteFile())) return CONFIG_FILE_NAME;
         return null;
     }

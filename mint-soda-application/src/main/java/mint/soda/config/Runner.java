@@ -7,6 +7,7 @@ import mint.soda.service.TaskService;
 import mint.soda.util.other.AniUtil;
 import mint.soda.util.other.ConfigUtil;
 import mint.soda.util.other.LoginBootstrapUtil;
+import mint.soda.util.other.PasskeyUtil;
 import cn.hutool.core.net.NetUtil;
 import cn.hutool.core.util.RuntimeUtil;
 import jakarta.annotation.Resource;
@@ -43,6 +44,7 @@ public class Runner implements ApplicationRunner {
             backupService.backup();
 
             AniUtil.load();
+            PasskeyUtil.load();
             pluginManager.init();
             taskService.start();
             String version = MavenUtils.getVersion();

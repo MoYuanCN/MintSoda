@@ -81,7 +81,8 @@ public class BackupService {
         List<File> backupFiles = Stream.of(
                         StoragePaths.coversDir(), StoragePaths.torrentsDir(),
                         StoragePaths.assetsDir(), StoragePaths.fontsDir(),
-                        StoragePaths.subscriptionsFile(), StoragePaths.configFile()
+                        StoragePaths.subscriptionsFile(), StoragePaths.passkeysFile(),
+                        StoragePaths.configFile()
                 )
                 .filter(File::exists)
                 .toList();

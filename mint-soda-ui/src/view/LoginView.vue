@@ -47,6 +47,19 @@
                      :loading="loading" native-type="submit" @click="login">
             {{ $t('signin') }}
           </el-button>
+
+          <template v-if="passkeyAvailable">
+            <div class="login-divider">
+              <span>{{ $t('passkeyor') }}</span>
+            </div>
+            <el-button class="login-passkey-btn" size="large"
+                       :loading="passkeyLoading" @click="loginWithPasskey">
+              <el-icon class="el-icon--left">
+                <Key/>
+              </el-icon>
+              {{ $t('passkeylogin') }}
+            </el-button>
+          </template>
         </el-form>
       </section>
     </main>
@@ -63,13 +76,20 @@
 import {useI18n} from "vue-i18n"
 import {computed, onMounted, ref} from "vue";
 import * as http from "@/js/http.js";
-import {Lock, User} from "@element-plus/icons-vue";
+import {Key, Lock, User} from "@element-plus/icons-vue";
 import {ElMessage} from "element-plus";
+import {
+  formatPasskeyError,
+  getPasskeyUnsupportedReason,
+  startPasskeyAuthentication
+} from "@/js/passkey.js";
 import {authorization, rememberThePassword} from "@/js/global.js";
 import {uiCustomization, uiAssetUrl} from "@/js/global.js";
 import LocaleSwitcher from "@/view/custom/LocaleSwitcher.vue";
 const {t} = useI18n()
 let loading = ref(false)
+let passkeyLoading = ref(false)
+let passkeyAvailable = ref(false)
 const loginLogo = computed(() => uiCustomization.value.loginLogoImage
     ? uiAssetUrl(uiCustomization.value.loginLogoImage)
     : '/icon.png')
@@ -127,8 +147,46 @@ let test = () => {
       })
 }
 
+let checkPasskeyStatus = () => {
+  if (getPasskeyUnsupportedReason()) {
+    passkeyAvailable.value = false
+    return
+  }
+  http.passkeyStatus()
+      .then(res => {
+        passkeyAvailable.value = Boolean(res?.data?.available && res?.data?.hasPasskey)
+      })
+      .catch(() => {
+        passkeyAvailable.value = false
+      })
+}
+
+let loginWithPasskey = async () => {
+  if (passkeyLoading.value) {
+    return
+  }
+  passkeyLoading.value = true
+  try {
+    const optRes = await http.passkeyLoginOptions()
+    const {challengeId, publicKey} = optRes.data || {}
+    const assertion = await startPasskeyAuthentication(publicKey)
+    const verifyRes = await http.passkeyLoginVerify({
+      challengeId,
+      ...assertion
+    })
+    authorization.value = verifyRes.data
+  } catch (err) {
+    if (err && err.name && err.name !== 'Error') {
+      ElMessage.error(formatPasskeyError(err))
+    }
+  } finally {
+    passkeyLoading.value = false
+  }
+}
+
 onMounted(() => {
   test()
+  checkPasskeyStatus()
   let {remember, username, password} = rememberThePassword.value;
   if (remember && username && password) {
     user.value.username = username
@@ -276,6 +334,30 @@ onMounted(() => {
 .login-submit {
   width: 100%;
   margin-top: 4px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -6px 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.login-divider::before,
+.login-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--el-border-color);
+}
+
+.login-passkey-btn {
+  width: 100%;
+  margin-left: 0;
   font-weight: 600;
   letter-spacing: .02em;
 }

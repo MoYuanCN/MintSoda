@@ -345,3 +345,19 @@ export let devNetworkCheck = () => api.post('api/devNetworkCheck')
 export let fontList = () => api.post('api/font/list')
 
 export let deleteFont = filename => api.post(`api/font/delete?filename=${encodeURIComponent(filename)}`)
+
+export let passkeyStatus = () => api.post('api/passkey/status', null, {silent: true})
+
+export let passkeyLoginOptions = () => api.post('api/passkey/login/options')
+
+export let passkeyLoginVerify = (payload) => api.post('api/passkey/login/verify', payload)
+
+export let passkeyList = () => api.post('api/passkey/list')
+
+export let passkeyRegisterOptions = () => api.post('api/passkey/register/options')
+
+export let passkeyRegisterVerify = (payload) => api.post('api/passkey/register/verify', payload)
+
+export let passkeyRename = (id, name) => api.post('api/passkey/rename', {id, name})
+
+export let passkeyDelete = (id) => api.post('api/passkey/delete', {id})

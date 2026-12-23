@@ -11,6 +11,7 @@ import mint.soda.plugin.PluginManager;
 import mint.soda.service.PluginArchive;
 import mint.soda.service.TaskService;
 import mint.soda.util.other.AniUtil;
+import mint.soda.util.other.PasskeyUtil;
 import mint.soda.util.other.ConfigUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.lang.Assert;
@@ -120,6 +121,7 @@ public class BackupController extends BaseController {
         // 重新加载设置与插件；插件目录可能已被整体替换。
         ConfigUtil.load();
         AniUtil.load();
+        PasskeyUtil.load();
         pluginManager.rescan();
         taskService.restart();
 
