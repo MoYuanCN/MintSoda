@@ -850,4 +850,9 @@ export default {
   "tpltmdbYear": "TMDB year",
   "showmorevariables": "Show {n} more variables",
   "hidemorevariables": "Hide variables",
+  "bytes": "bytes",
+  "rssready": "RSS ready",
+  "rssrefreshing": "Refreshing",
+  "rssreadyhint": "No refresh task in progress",
+  "rssrefreshinghint": "Syncing subscription sources in the background",
 }

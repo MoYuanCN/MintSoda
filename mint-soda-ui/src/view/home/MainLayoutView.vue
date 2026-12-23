@@ -50,6 +50,16 @@
           <span>{{ $t('settings') }}</span>
         </el-menu-item>
       </el-menu>
+      <div class="app-rss" :class="{'is-running': rssStatus.running}"
+           :title="rssStatus.running ? $t('rssrefreshinghint') : $t('rssreadyhint')">
+        <span v-if="!rssStatus.running" class="app-rss-dot"/>
+        <el-icon v-else class="app-rss-spin">
+          <Refresh/>
+        </el-icon>
+        <span class="app-rss-text">
+          {{ rssStatus.running ? ($t('rssrefreshing') + (rssStatus.total > 0 ? ` ${rssStatus.completed}/${rssStatus.total}` : '')) : $t('rssready') }}
+        </span>
+      </div>
       <div class="app-locale">
         <LocaleSwitcher class="app-locale-inner" :show-label="hasRoomForLocaleLabel"/>
       </div>
@@ -58,11 +68,12 @@
 </template>
 
 <script setup>
-import {computed, onMounted, ref} from "vue";
+import {computed, onBeforeUnmount, onMounted, ref} from "vue";
 import {RouterView, useRoute} from "vue-router";
-import {Collection, Grid, House, Setting, Tickets} from "@element-plus/icons-vue";
+import {Collection, Grid, House, Refresh, Setting, Tickets} from "@element-plus/icons-vue";
 import LocaleSwitcher from "@/view/custom/LocaleSwitcher.vue";
 import {initLayout, uiCustomization, uiAssetUrl} from "@/js/global.js";
+import {rssStatus, startRssStatusPolling, stopRssStatusPolling} from "@/js/rss-status.js";
 
 const route = useRoute()
 // 插件页面挂在 /plugins/:pluginId/:pageId，导航仍高亮“插件”。
@@ -83,6 +94,12 @@ if (typeof window !== 'undefined') {
 onMounted(() => {
   syncLocaleLabel()
   initLayout()
+  startRssStatusPolling()
+})
+
+onBeforeUnmount(() => {
+  stopRssStatusPolling()
+  window.removeEventListener('resize', syncLocaleLabel)
 })
 </script>
 
@@ -91,6 +108,55 @@ onMounted(() => {
   width: 100%;
   height: 100%;
   display: flex;
+}
+
+.app-rss {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 10px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  color: var(--el-text-color-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  min-width: 0;
+  background: var(--el-fill-color-lighter);
+}
+
+.app-rss.is-running {
+  color: var(--el-color-primary);
+  border-color: color-mix(in srgb, var(--el-color-primary) 32%, transparent);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+}
+
+.app-rss-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+  flex-shrink: 0;
+}
+
+.app-rss-spin {
+  flex-shrink: 0;
+  animation: app-rss-spin 1.1s linear infinite;
+}
+
+.app-rss-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes app-rss-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .app-nav {
@@ -202,6 +268,10 @@ onMounted(() => {
   }
 
   .app-brand {
+    display: none;
+  }
+
+  .app-rss {
     display: none;
   }
 

@@ -850,4 +850,9 @@ export default {
   "tpltmdbYear": "TMDB 年份",
   "showmorevariables": "展開其餘 {n} 個變數",
   "hidemorevariables": "收合變數",
+  "bytes": "位元組",
+  "rssready": "RSS 就緒",
+  "rssrefreshing": "重新整理中",
+  "rssreadyhint": "目前沒有進行中的重新整理任務",
+  "rssrefreshinghint": "背景正在同步訂閱來源",
 }

@@ -63,11 +63,12 @@
             </template>
           </el-dropdown>
           <el-button :aria-label="$t('refresh')"
-                     :loading="refreshLoading"
+                     :loading="refreshLoading || rssStatus.running"
+                     :disabled="rssStatus.running"
                      class="auto-button"
                      icon="Refresh"
                      @click="confirmRefreshAni">
-            {{ $t('refresh') }}
+            {{ rssStatus.running && rssStatus.total > 0 ? `${rssStatus.completed}/${rssStatus.total}` : $t('refresh') }}
           </el-button>
           <el-button :aria-label="$t('manage')" @click="manageRef?.show" class="auto-button" icon="Fold">
             {{ $t('manage') }}
@@ -95,6 +96,7 @@ import CollectionView from "@/view/home/CollectionView.vue";
 import ManageView from "@/view/home/ManageView.vue";
 import PageHeaderView from "@/view/custom/PageHeaderView.vue";
 import * as http from "@/js/http.js";
+import {notifyRssRefreshStarted, rssStatus} from "@/js/rss-status.js";
 const {t} = useI18n()
 const listRef = ref()
 const addRef = ref()
@@ -163,6 +165,7 @@ const refreshAni = () => {
   http.refreshAll()
       .then(res => {
         ElMessage.success(res.message)
+        notifyRssRefreshStarted()
         listRef.value?.getList()
       })
       .finally(() => {

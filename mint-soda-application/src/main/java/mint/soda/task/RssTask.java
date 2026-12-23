@@ -3,6 +3,7 @@ package mint.soda.task;
 import mint.soda.commons.ExceptionUtils;
 import mint.soda.entity.Ani;
 import mint.soda.entity.Config;
+import mint.soda.entity.RssStatus;
 import mint.soda.service.DownloadService;
 import mint.soda.util.other.AniUtil;
 import mint.soda.util.other.ConfigUtil;
@@ -28,6 +29,7 @@ public class RssTask implements BaseTask {
     public static final List<Ani> ANI_LIST = AniUtil.ANI_LIST;
     public static final AtomicBoolean DOWNLOAD_LOCK = new AtomicBoolean(false);
     public static AtomicBoolean LOOP = new AtomicBoolean(false);
+    public static volatile RssStatus RSS_STATUS = new RssStatus();
 
     /**
      * 单轮刷新中并发预取 RSS 的默认最大连接数。
@@ -46,11 +48,13 @@ public class RssTask implements BaseTask {
     public static void syncDownload(List<Ani> aniList) {
         syncLock(lock -> lock.set(true));
         try {
+            RSS_STATUS.setRunning(true);
             download(aniList);
         } catch (Exception e) {
             String message = ExceptionUtils.getMessage(e);
             log.error(message, e);
         } finally {
+            RSS_STATUS = new RssStatus();
             DOWNLOAD_LOCK.set(false);
         }
     }
@@ -84,7 +88,13 @@ public class RssTask implements BaseTask {
             Integer concurrency = ConfigUtil.CONFIG.getRssConcurrency();
             ItemsUtil.prefetchRss(aniList,
                     concurrency == null ? DEFAULT_RSS_PREFETCH_CONCURRENCY : concurrency);
-            for (Ani ani : aniList) {
+            List<Ani> list = aniList.stream()
+                    .filter(ani -> Boolean.TRUE.equals(ani.getEnable()))
+                    .toList();
+            RSS_STATUS.setTotal(list.size());
+            int count = 0;
+
+            for (Ani ani : list) {
                 if (!LOOP.get()) {
                     // 停止循环
                     return;
@@ -96,12 +106,7 @@ public class RssTask implements BaseTask {
                 }
 
                 String title = ani.getTitle();
-                Boolean enable = ani.getEnable();
-                if (!enable) {
-                    log.debug("{} 未启用", title);
-                    continue;
-                }
-
+                RSS_STATUS.setCurrentTitle(title);
                 try {
                     downloadService.downloadAni(ani);
                 } catch (Exception e) {
@@ -109,6 +114,7 @@ public class RssTask implements BaseTask {
                     log.error("{} {}", title, message);
                     log.error(message, e);
                 }
+                RSS_STATUS.setCompleted(++count);
             }
         } finally {
             AniUtil.endDeferredSync();
