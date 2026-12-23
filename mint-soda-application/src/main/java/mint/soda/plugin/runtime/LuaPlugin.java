@@ -154,6 +154,8 @@ public class LuaPlugin implements Plugin {
         org.luaj.vm2.compiler.LuaC.install(g);
         // 必须走 load，DebugLib 要在这里拿到 Globals 引用才会被闭包调用。
         g.load(timeoutLib());
+        // 超时检查依赖 Globals.debuglib，不对脚本暴露 debug 库。
+        g.set("debug", LuaValue.NIL);
         g.set("dofile", LuaValue.NIL);
         g.set("loadfile", LuaValue.NIL);
         g.set("require", LuaValue.NIL);
