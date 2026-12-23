@@ -44,7 +44,7 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        version="$(sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' pom.xml | head -n 1)
+        version="$(sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' pom.xml | head -n 1)"
         if [ -z "$version" ]; then
           echo "无法读取项目版本" >&2
           exit 1
