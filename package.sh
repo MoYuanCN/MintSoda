@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 set -euo pipefail
 
@@ -8,7 +8,7 @@ NC='\033[0m'
 
 MVN="${MVN:-mvn}"
 
-if ! "$MVN" -B -ntp package \
+if ! "$MVN" -B -ntp -T 1C package \
     -DskipTests \
     -P windows \
     --file pom.xml; then
