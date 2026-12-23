@@ -171,7 +171,7 @@ public class ConfigService {
     public ProxyTest testProxy(String url, Config config) {
         url = Base64.decodeStr(url);
 
-        log.info(url);
+        log.debug("代理测试 {}", url);
 
         HttpRequest httpRequest = HttpReq.get(url);
         HttpReq.setProxy(httpRequest, config);

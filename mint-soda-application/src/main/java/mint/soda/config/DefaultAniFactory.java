@@ -84,6 +84,9 @@ public class DefaultAniFactory {
         return ani
                 .setId(UUID.randomUUID().toString())
                 .setMikanTitle("")
+                .setSeason(1)
+                .setTitle("")
+                .setUrl("")
                 .setStandbyRssList(new ArrayList<>())
                 .setOffset(0)
                 .setReleaseDate(new DateTime())
