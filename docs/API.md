@@ -83,7 +83,10 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | `GET /api/custom.js` / `GET /api/custom.css` | 管理员配置的自定义资源，会注入页面 |
 | `GET /api/uiAsset` | 外观图片，限定在 `data/images/assets` |
 | `POST /api/testIpWhitelist` | 当前来源 IP 是否命中白名单 |
-| `POST /api/ping` | 存活测试 |
+| `GET/POST /api/ping` | 存活测试，返回进程实例标识 |
+| `POST /api/passkey/status` | 当前域名 Passkey 是否可用与是否已绑定（仅布尔值） |
+| `POST /api/passkey/login/options` | 获取 Passkey 登录挑战（`challengeId` + `publicKey`） |
+| `POST /api/passkey/login/verify` | 校验 Passkey 断言并返回 JWT 令牌 |
 
 ## 接口清单
 
@@ -95,6 +98,18 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | `/api/about` | POST | 关于信息与可用更新 |
 | `/api/update` | POST | 下载并应用更新 |
 | `/api/stop` | POST | 重启（`status=0`）或关闭（`status=1`）服务 |
+
+### Passkey 通行密钥
+
+除登录相关的三个公开接口外，管理接口都要求登录。挑战有效期 5 分钟，一次性消费；凭证保存在 `data/passkeys.json`。
+
+| 接口 | 方法 | 说明 |
+| --- | --- | --- |
+| `/api/passkey/list` | POST | 已绑定的通行密钥列表（不含公钥） |
+| `/api/passkey/register/options` | POST | 获取注册挑战与选项（当前域名需为 HTTPS 或 localhost） |
+| `/api/passkey/register/verify` | POST | 校验并保存新的通行密钥 |
+| `/api/passkey/rename` | POST | 重命名，请求体 `{"id":"...","name":"..."}` |
+| `/api/passkey/delete` | POST | 删除，请求体 `{"id":"..."}` |
 
 ### 配置
 
@@ -185,7 +200,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 
 | 接口 | 方法 | 说明 |
 | --- | --- | --- |
-| `/api/file` | GET | 读取文件，`filename` 为 Base64 编码路径，仅允许图片 |
+| `/api/file` | GET | 读取封面文件，`filename` 为 Base64 编码的相对路径，限定在 `data/images/covers` 且仅允许图片 |
 | `/api/uiAsset` | GET | 读取外观图片，路径限定在 `data/images/assets` |
 | `/api/uiAsset/upload` | POST | 上传外观图片，白名单扩展名并校验文件头 |
 | `/api/font/upload` | POST | 上传字体（`multipart/form-data`），白名单扩展名、文件头与 64MB 体积校验 |

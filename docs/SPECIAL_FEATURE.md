@@ -60,6 +60,7 @@
 ### 订阅进度写入
 
 - 刷新期间 `AniUtil.beginDeferredSync` 只记录待保存，整轮结束写一次 `data/subscriptions.json`；请求线程的即时保存行为不变。
+- `RssTask.RSS_STATUS` 记录本轮运行状态、总数、已完成数与当前标题，`GET /api/rssStatus` 返回实时快照（不缓存），侧栏与订阅页据此显示刷新进度。
 - 备用 RSS 复制订阅为属性拷贝。
 - 缺集检测使用集数集合，条件请求与退避记录有上限。
 
@@ -129,6 +130,7 @@
 ### 渠道
 
 通知类型为 `TELEGRAM`、`CUSTOM_REQUEST`、`EMBY_REFRESH` 与插件提供的 `PLUGIN`。
+- `EMBY_REFRESH` 通过 `/System/Info/Public` 的 `ProductName` 自动识别 Jellyfin 与 Emby：Jellyfin 使用 `/Items/{id}/Refresh`，Emby 使用 `/emby/Items/{id}/Refresh`，请求头为 MediaBrowser `Authorization`。
 
 ### 状态文案
 
@@ -176,6 +178,14 @@ Body 有两种来源：
 - 用户名或密码变更后轮换 `tokenId`，使所有已登录会话失效。
 - `/api/setup` 与登录页所需的外观设置（`/api/publicSettings`）等公开接口不包含敏感信息。
 
+### Passkey 通行密钥
+
+- `PasskeyUtil` 负责 `data/passkeys.json` 的读写，随设置备份导出与导入（备份条目 `data/passkeys.json`），启动与导入后重新加载。
+- `PasskeyService` 通过 `rpId` 按访问域名隔离凭证，支持 Windows Hello、Android 密码管理器与安全密钥；默认设备名按 User-Agent 识别系统与浏览器，无法识别时使用「通行密钥」。
+- 注册与登录挑战保存在 `CacheUtils`（5 分钟过期，一次性消费）；Origin 只信任 HTTPS 域名或 `localhost`，反向代理场景仅在命中 `reverseProxyTrustIpList` 时采信 `X-Forwarded-Proto` / `X-Forwarded-Host`。
+- 登录成功后更新签名计数器与最近使用时间，清除当前 IP 的失败计数并签发与密码登录相同的 JWT（受 `multiLoginForbidden`、`verifyLoginIp`、`loginEffectiveHours` 约束）。
+- 管理接口使用 `@Auth`；登录页通过 `/api/passkey/status`、`/api/passkey/login/options`、`/api/passkey/login/verify` 完成免密登录，仅在不支持 IP 访问、非安全上下文或未绑定凭证时隐藏入口。
+
 ### 实验性功能
 
 - 是独立设置页，`developerOptionsEnabled` 默认开启，不需要账号密码验证。
@@ -187,7 +197,7 @@ Body 有两种来源：
 
 - `allowCors=false`、`MCP_ENABLED=false`、`SWAGGER_ENABLED=false` 默认关闭；`innerIP` 与 `limitLoginAttempts` 生效。
 - `data/images/assets` 与 `/api/uiAsset`：文件名为相对路径，拒绝绝对路径与 `..`，只允许 png/jpg/webp/gif，并校验文件头魔数。
-- 外观图片上传（`/api/uiAsset/upload`）同样按白名单与文件头校验；`/api/file` 只允许图片。
+- 外观图片上传（`/api/uiAsset/upload`）同样按白名单与文件头校验；`/api/file` 只允许读取 `data/images/covers` 内的图片。
 - `/api/custom.js` 与 `/api/custom.css` 视为管理员可信输入。
 - 更新包做 `size` + `sha256` 双重校验，WebUI 在线更新同样校验。
 
@@ -223,14 +233,15 @@ Body 有两种来源：
 - 下载事件：`DownloadListener` 在任务提交成功、下载完成与提交失败时回调，只读快照不可修改任务；权限 `DOWNLOAD_EVENT`（低风险）。
 - 条目改写：`ItemTransformer` 在过滤之后、重命名之前调整标题或字幕组；权限 `ITEM_TRANSFORM`（中风险）。
 - 界面页面：`PluginPage` 用白名单区块（文本、表单、表格、操作、指标卡片、分隔线）注册只读页面，页面调用插件接口取数；权限 `CUSTOM_PAGE`（低风险）。插件内容不按 HTML 渲染，也不执行脚本。
-- 插件接口版本为 `5`，包名与 Maven 坐标为 `mint.soda`；较早版本新增的注册方法都有默认实现。
+- 插件接口版本为 `6`，包名与 Maven 坐标为 `mint.soda`；较早版本新增的注册方法都有默认实现。
 - 插件自定义接口挂在 `/api/plugin/api/{pluginId}/{path}`，由 `PluginEndpointController` 统一鉴权与分发，请求体上限 256KB。
 - 插件渠道的字段与值保存在 `NotificationConfig` 的 `pluginChannelId` 与 `pluginOptions`。
 - `/api/plugin/*` 提供列表、运行概览、详情、启用/停用/重载/卸载、配置读写、上传与链接安装、市场获取、市场安装、单条与全部更新检查、更新与市场地址管理。全部接口都要求登录；请求体使用 `entity/dto` 下带类型的 DTO。
 - 插件运行概览（`/api/plugin/stats`）汇总插件数量、启用/错误数量与各类扩展点数量。
 - 插件状态保存在配置目录的 `plugins/installed.json`；插件目录为 `plugins/{id}`，内含 `plugin.jar`、`plugin.json` 与 `data/`。
-- 安装与更新同时校验 `size` 与 `sha256`，下载地址经 `URLUtils#verify` 校验；先写临时目录校验通过后再替换。
+- 安装与更新同时校验 `size` 与 `sha256`（远程地址必须提供 `sha256`），下载地址经 `URLUtils#verify` 校验；先写临时目录校验通过后再替换。
 - `pluginMarketUrl` 默认为空。市场为 JSON 索引，插件也可通过 `updateUrl` 提供自身更新条目。
+- 远程安装与更新必须提供 `sha256`；上传安装由本地管理员确认，可不填。
 - 侧栏“插件”页管理插件与权限；通知编辑中可选择“插件渠道”。
 
 ## 多语言
@@ -250,6 +261,7 @@ Body 有两种来源：
 ## 性能与前端
 
 - 标题拼音按上限缓存；首字母判断只取单个字符。
+- 启动时封面只读取本地缓存，缺失部分由后台虚拟线程补齐；本机监听地址探测同样异步执行。
 - 路由页面按需加载；`icons.js` 只登记模板中以名称使用的图标，其余图标显式导入。
 - 设置页采用“编辑副本 + 逐键比较”：显示保存状态、逐页改动标记，支持 `Ctrl + S` 保存、撤销修改与离开确认；保存前校验间隔、并发与 JSON 模板。
 - 日志等级统计为单次遍历。

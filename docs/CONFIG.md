@@ -18,6 +18,7 @@
 | --- | --- |
 | `config/config.json` | 设置（本文的 `Config`） |
 | `data/subscriptions.json` | 订阅列表 |
+| `data/passkeys.json` | Passkey 通行密钥凭证（公钥、传输方式与计数器） |
 | `data/backups/YYYY-MM-DD.zip` | 开启“设置备份”后每日生成的压缩包，保留 `configBackupDay` 天 |
 | `data/plugins/installed.json` | 插件安装记录，不进入备份 |
 | `data/fonts/` | 用户上传的字体文件 |
@@ -26,7 +27,7 @@
 
 加载顺序：先由 `DefaultConfigFactory` 生成完整默认值，再把磁盘上的 JSON 覆盖上去（`null` 不覆盖），最后由 `ConfigUtil#format` 补齐缺失字段并做范围校正。
 
-自动备份的内容是 `data/images/covers/`、`data/torrents/`、`data/images/assets/`、`data/fonts/`、`data/subscriptions.json`、`config/config.json` 与整个插件目录（含私有 `data/`，不含 `installed.json`），可用 `/api/importBackup` 或设置页导入恢复；导入只接受 `data/` 与 `config.json`、`subscriptions.json` 条目。
+自动备份的内容是 `data/images/covers/`、`data/torrents/`、`data/images/assets/`、`data/fonts/`、`data/subscriptions.json`、`data/passkeys.json`、`config/config.json` 与整个插件目录（含私有 `data/`，不含 `installed.json`），可用 `/api/importBackup` 或设置页导入恢复；导入只接受 `data/` 与 `config.json`、`subscriptions.json` 条目。
 
 ## 字段清单
 
@@ -111,7 +112,7 @@
 | `renameDelYear` | `Boolean` | `true` | 重命名剔除年份 |
 | `renameDelTmdbId` | `Boolean` | `true` | 重命名剔除 TMDB ID |
 | `titleYear` | `Boolean` | `true` | 获取标题时带上年份 |
-| `maxFileNameLength` | `Integer` | `0` | 最大文件名长度(不含后缀) |
+| `maxFileNameBytes` | `Integer` | `240` | 主文件名 UTF-8 字节上限（不含扩展名），`0` 表示不限 |
 | `customEpisode` | `Boolean` | `false` | 自定义集数获取规则 |
 | `customEpisodeStr` | `String` | 内置集数正则 | 自定义集数获取规则表达式 |
 | `customEpisodeGroupIndex` | `Integer` | `2` | 自定义集数获取规则 groupIndex |
@@ -183,6 +184,7 @@
 | `proxy` | `Boolean` | `false` | 代理是否开启 |
 | `proxyHost` | `String` | 空 | 代理 host |
 | `proxyPort` | `Integer` | `8080` | 代理端口 |
+| `proxyType` | `Proxy.Type` | `HTTP` | 代理类型：`HTTP` 或 `SOCKS` |
 | `proxyUsername` | `String` | 空 | 代理用户名 |
 | `proxyPassword` | `String` | 空 | 代理密码 |
 | `proxyList` | `String` | 内置常用站点列表 | 代理列表 |
@@ -246,7 +248,7 @@
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `sortType` | `AniSortTypeEnum` | `PINYIN` | 订阅默认排序 |
+| `sortType` | `AniSortTypeEnum` | `UPDATE_WEEK` | 订阅默认排序，`SCORE` 已移除，未知值回落到按更新星期 |
 | `autoStart` | `Boolean` | `false` | 开机自启动 |
 | `gitInfo` | `GitInfo` | 不落盘 | 读取时由构建信息填充，仅出现在接口响应中 |
 ## 取值约束
@@ -260,6 +262,7 @@
 | `backgroundBlur` | 0–40 |
 | `backgroundOpacity` | 0–100 |
 | `cacheAutoClearHours` | 1–720 |
+| `maxFileNameBytes` | 不小于 0 |
 | `customUserAgent` | 去除换行与控制字符，最长 256 |
 
 `downloadToolType` 会被强制归一化为 `qBittorrent`；`downloadToolPassword` 以 `qbt_` 开头时 `qbAuthType` 视为 `API_KEY`，否则为 `USER_PASSWORD`。

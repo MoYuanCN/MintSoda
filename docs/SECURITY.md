@@ -49,6 +49,7 @@ MintSoda 是自托管的番剧订阅与下载服务，通常部署在家庭网�
 - 除登录与少量公开接口外，所有 `/api` 接口都通过 `@Auth` 鉴权，支持四种方式：JWT 请求头、表单/查询参数 `s`、API Key、IP 白名单。
 - JWT 使用 HS256，签名密钥为随机 32 字节并保存在配置中；有效期由 `loginEffectiveHours` 控制，`0` 表示不过期，默认 3 小时。
 - 修改用户名或密码会轮换 `tokenId`，使既有令牌失效；`multiLoginForbidden` 默认开启，新登录会顶掉旧会话。
+- Passkey（WebAuthn）只接受 HTTPS 域名或 `localhost`，拒绝纯 IP 来源；挑战一次性消费、5 分钟过期，校验 Origin、RP ID、签名与 UP 标志，并在登录成功后更新签名计数器。凭证公钥保存在 `data/passkeys.json`，不包含任何可导出私钥。
 - `verifyLoginIp` 可选地将会话绑定到登录 IP；`limitLoginAttempts` 默认开启，同一 IP 累计失败 30 次后当日拒绝登录。
 - `innerIP` 开启后仅允许内网 IPv4 访问；`reverseProxyTrustIpListEnabled` 开启后只信任名单内代理转发的 `X-Forwarded-For`。
 - API Key 可经 `api-key`、`x-api-key` 或 `s` 请求头传递，也可经查询参数 `s` 传递。
@@ -58,6 +59,7 @@ MintSoda 是自托管的番剧订阅与下载服务，通常部署在家庭网�
 以下接口不需要登录，修改时需评估信息暴露：
 
 - `POST /api/login`、`POST /api/publicSettings`（登录页所需的外观资源名与数值）。
+- `POST /api/passkey/status`（仅返回当前域名是否可用与是否已绑定）、`POST /api/passkey/login/options`（返回挑战与允许的凭证描述符）、`POST /api/passkey/login/verify`（校验断言并签发令牌）。三个接口在首次初始化完成前拒绝登录流程，且受登录失败次数限制约束。
 - `GET /api/custom.js`、`GET /api/custom.css`（管理员配置的自定义资源，会注入页面）。
 - `GET /api/uiAsset`（仅 `data/images/assets` 下的图片，路径经过规范化）。
 - `POST /api/testIpWhitelist`（返回当前来源 IP 是否命中白名单）。
@@ -121,6 +123,7 @@ MintSoda 是自托管的番剧订阅与下载服务，通常部署在家庭网�
 ## 前端
 
 - API 响应统一为 `Result`，前端在 403 时清空令牌并跳回登录。
+- Passkey 日志只记录设备名、RP ID 与来源 IP，不输出签名、认证器数据或令牌。
 - `AboutView` 使用 `v-html` 渲染 GitHub Release 说明，Markdown 渲染开启了原始 HTML。该内容来自仓库 Release，属于受控外部内容；若更换来源或允许用户输入，必须先做净化。
 - `/api/custom.js` 与 `/api/custom.css` 由管理员写入并注入页面，等同管理员拥有脚本执行能力；不要允许非管理员修改这两个配置项。
 
@@ -129,8 +132,8 @@ MintSoda 是自托管的番剧订阅与下载服务，通常部署在家庭网�
 以下是当前实现的风险点，改动相关代码时应优先修复，至少不得扩大：
 
 1. 摘要传输：登录在客户端计算摘要，等价于口令本身可重放；首次初始化的 `/api/setup` 只允许本机或内网调用并接收明文以校验强度。必须配合 HTTPS 反向代理使用。
-2. 文件接口路径：`/api/file` 在登录后按给定的 Base64 路径读取本地文件，仅以图片扩展名作为限制，绝对路径也不受限。应改为限定在配置目录范围内。
-3. SSRF 覆盖不完整：`URLUtils#verify` 不解析域名、不阻止 IPv6 回环与内网地址，且 HTTP 客户端会自动跟随重定向，存在 DNS 重绑定与重定向绕过空间。图片代理与自定义地址应增加解析后地址校验与重定向限制。
+2. 文件接口路径：`/api/file` 在登录后按 Base64 的相对路径读取封面缓存，限定在 `data/images/covers` 内并只允许图片扩展名；绝对路径与越界路径会被拒绝。
+3. SSRF 覆盖不完整：`URLUtils#verify` 会拒绝 `localhost`、回环、内网、链路本地与通配地址的 IPv4/IPv6 字面量（含纯数字主机名），但不解析普通域名，且 HTTP 客户端会自动跟随重定向，仍存在 DNS 重绑定与重定向绕过空间。图片代理与自定义地址应增加解析后地址校验与重定向限制。
 4. 明文 HTTP：默认以 HTTP 提供 WebUI，凭据与令牌在链路上未加密。
 5. 更新流程不再引入外部更新器二进制；Windows 更新只使用系统自带 PowerShell，替换脚本由程序生成，更新包仍校验 `size` 与 `sha256`。
 6. 公开自定义资源：`custom.js` / `custom.css` 无需登录即可读取，未限制响应头与内容类型之外的防护，配置内容会直接影响所有访问者。
