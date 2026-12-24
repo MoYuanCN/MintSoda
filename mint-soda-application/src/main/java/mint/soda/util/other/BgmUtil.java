@@ -215,13 +215,18 @@ public class BgmUtil {
      * @return 视频列表
      */
     public static List<BgmEpisodes.BgmEpisode> getEpisodes(String subjectId, Integer type) {
-        ThreadUtil.sleep(500);
         Objects.requireNonNull(subjectId);
+        String key = "BGM_getEpisodes:" + subjectId + ":" + type;
+        List<BgmEpisodes.BgmEpisode> cached = CacheUtils.get(key);
+        if (Objects.nonNull(cached)) {
+            return cached;
+        }
+        ThreadUtil.sleep(500);
         String bgmApi = CONFIG.getBgmApi();
         HttpRequest httpRequest = HttpReq.get(bgmApi + "/v0/episodes");
         setToken(httpRequest);
 
-        return httpRequest
+        List<BgmEpisodes.BgmEpisode> episodes = httpRequest
                 .form("subject_id", subjectId)
                 .form("type", 0)
                 .form("limit", 1000)
@@ -247,6 +252,11 @@ public class BgmUtil {
                             })
                             .toList();
                 });
+        // 剧集列表基本不变，缓存后同一轮刷新中的偏移计算与总集数更新不会重复请求并等待限流。
+        CacheUtils.put(key, episodes, episodes.isEmpty()
+                ? TimeUnit.SECONDS.toMillis(30)
+                : TimeUnit.MINUTES.toMillis(30));
+        return episodes;
     }
 
     /**
@@ -339,41 +349,45 @@ public class BgmUtil {
             return setToken(httpRequest).thenFunction(fun);
         }
 
-        AtomicReference<BgmInfo> bgmInfoAR = new AtomicReference<>();
-        AtomicReference<BgmInfo> bgmInfoCacheAR = new AtomicReference<>();
+        // 作品基本信息短时间内不会变化，重命名、总集数与通知会反复读取，命中缓存避免重复请求。
+        String cacheKey = "BGM_getBgmInfo:" + bgmApi + ":" + subjectId;
+        return CacheUtils.computeIfAbsent(cacheKey, TimeUnit.MINUTES.toMillis(10), () -> {
+            AtomicReference<BgmInfo> bgmInfoAR = new AtomicReference<>();
+            AtomicReference<BgmInfo> bgmInfoCacheAR = new AtomicReference<>();
 
-        // 并行获取bgm信息
-        CompletableFuture.allOf(
-                CompletableFuture.runAsync(() -> {
-                    // 不使用缓存
-                    HttpRequest httpRequest = HttpReq.get(bgmApi + "/v0/subjects/" + subjectId);
-                    try {
-                        BgmInfo bgmInfo = setToken(httpRequest)
-                                .thenFunction(fun);
-                        bgmInfoAR.set(bgmInfo);
-                    } catch (Exception e) {
-                        log.error(e.getMessage(), e);
-                    }
-                }),
-                CompletableFuture.runAsync(() -> {
-                    HttpRequest httpRequest = HttpReq
-                            .get("https://cache.wushuo.top/bgm/subjects/" + subjectId);
-                    try {
-                        BgmInfo bgmInfo = httpRequest
-                                .thenFunction(fun);
-                        bgmInfoCacheAR.set(bgmInfo);
-                    } catch (Exception ignored) {
-                    }
-                })
-        ).join();
+            // 并行获取bgm信息
+            CompletableFuture.allOf(
+                    CompletableFuture.runAsync(() -> {
+                        // 不使用缓存
+                        HttpRequest httpRequest = HttpReq.get(bgmApi + "/v0/subjects/" + subjectId);
+                        try {
+                            BgmInfo bgmInfo = setToken(httpRequest)
+                                    .thenFunction(fun);
+                            bgmInfoAR.set(bgmInfo);
+                        } catch (Exception e) {
+                            log.error(e.getMessage(), e);
+                        }
+                    }),
+                    CompletableFuture.runAsync(() -> {
+                        HttpRequest httpRequest = HttpReq
+                                .get("https://cache.wushuo.top/bgm/subjects/" + subjectId);
+                        try {
+                            BgmInfo bgmInfo = httpRequest
+                                    .thenFunction(fun);
+                            bgmInfoCacheAR.set(bgmInfo);
+                        } catch (Exception ignored) {
+                        }
+                    })
+            ).join();
 
-        BgmInfo bgmInfo = bgmInfoAR.get();
+            BgmInfo bgmInfo = bgmInfoAR.get();
 
-        bgmInfo = ObjectUtil.defaultIfNull(bgmInfo, bgmInfoCacheAR.get());
+            bgmInfo = ObjectUtil.defaultIfNull(bgmInfo, bgmInfoCacheAR.get());
 
-        Assert.notNull(bgmInfo, "获取 bgmInfo 失败!");
+            Assert.notNull(bgmInfo, "获取 bgmInfo 失败!");
 
-        return bgmInfo;
+            return bgmInfo;
+        });
     }
 
     public static Integer getSeasonByBgmInfo(BgmInfo bgmInfo) {
@@ -520,6 +534,7 @@ public class BgmUtil {
             return cacheMap;
         }
 
+        Map<Integer, BgmEpisodes.BgmEpisode> loaded = new HashMap<>();
         try {
             List<BgmEpisodes.BgmEpisode> data = getEpisodes(subjectId, 0);
             for (BgmEpisodes.BgmEpisode bgmEpisode : data) {
@@ -543,13 +558,16 @@ public class BgmUtil {
                 bgmEpisode.setName(name)
                         .setNameCn(nameCn);
 
-                episodeTitleMap.put(ep, bgmEpisode);
+                loaded.put(ep, bgmEpisode);
             }
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
-        CacheUtils.put(key, episodeTitleMap, TimeUnit.MINUTES.toMillis(5));
-        return episodeTitleMap;
+        // 获取失败或结果为空时只短暂缓存，避免故障期间每次重命名都反复请求。
+        CacheUtils.put(key, loaded, loaded.isEmpty()
+                ? TimeUnit.SECONDS.toMillis(30)
+                : TimeUnit.MINUTES.toMillis(30));
+        return loaded;
     }
 
     /**

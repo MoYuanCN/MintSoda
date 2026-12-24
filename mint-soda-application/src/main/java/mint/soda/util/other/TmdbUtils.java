@@ -242,13 +242,15 @@ public class TmdbUtils {
             return cacheMap;
         }
 
-        episodeTitleMap = getEpisodeTitleMap(tmdb, season);
-        if (episodeTitleMap.isEmpty()) {
-            CacheUtils.put(key, episodeTitleMap, 1000 * 10);
-        } else {
-            CacheUtils.put(key, episodeTitleMap, TimeUnit.MINUTES.toMillis(5));
+        Map<Integer, TmdbEpisode> loaded = getEpisodeTitleMap(tmdb, season);
+        if (loaded == null) {
+            loaded = new HashMap<>();
         }
-        return episodeTitleMap;
+        // 获取失败或结果为空时只短暂缓存，避免故障期间每条资源都反复请求。
+        CacheUtils.put(key, loaded, loaded.isEmpty()
+                ? TimeUnit.SECONDS.toMillis(30)
+                : TimeUnit.MINUTES.toMillis(30));
+        return loaded;
     }
 
     /**

@@ -1,5 +1,6 @@
 package mint.soda.service;
 
+import mint.soda.cache.CacheUtils;
 import mint.soda.commons.FileUtils;
 import mint.soda.commons.StoragePaths;
 import mint.soda.entity.Ani;
@@ -111,6 +112,7 @@ public class ClearService {
      * @return 释放的大小
      */
     public Long clearUnusedCache() {
+        CacheUtils.cleanup();
         Long size = clearCover();
         ConfigUtil.CONFIG.setCacheLastClearTime(System.currentTimeMillis());
         ConfigUtil.sync();

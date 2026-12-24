@@ -1,5 +1,6 @@
 package mint.soda.task;
 
+import mint.soda.cache.CacheUtils;
 import mint.soda.commons.FileUtils;
 import mint.soda.entity.Config;
 import mint.soda.service.ClearService;
@@ -42,6 +43,7 @@ public class CacheClearTask implements BaseTask {
         }
 
         try {
+            CacheUtils.cleanup();
             long size = clearService.clearCover();
             config.setCacheLastClearTime(now);
             ConfigUtil.sync();
