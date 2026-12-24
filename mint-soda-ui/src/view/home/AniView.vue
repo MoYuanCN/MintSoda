@@ -8,25 +8,53 @@
       <el-tab-pane :label="$t('basic')" name="base" :lazy="true">
         <el-scrollbar height="500" ref="scrollbarRef">
           <el-form @submit.prevent label-width="auto">
-            <el-form-item :label="$t('title')">
-              <div class="full-width">
-                <div>
-                  <el-input v-model.trim="props.ani.title" class="full-width"/>
+            <div class="ani-summary">
+              <div class="ani-cover" :class="{'is-loading': coverLoading}" @click="refreshCoverIfPossible">
+                <img v-if="coverSrc && !coverError" :key="coverKey" :src="coverSrc" :alt="props.ani.title"
+                     @error="coverError = true"/>
+                <div v-else class="ani-cover-empty">
+                  <el-icon>
+                    <Picture/>
+                  </el-icon>
                 </div>
-                <div class="change-title-button">
-                  <el-button :loading="getBgmNameLoading"
-                             bg
-                             icon="DocumentAdd" text @click="getBgmName">
-                    {{ $t('usebangumi') }}
-                  </el-button>
-                  <el-button @click="props.ani.title = ani.themoviedbName"
-                             icon="DocumentAdd"
-                             :disabled="props.ani.title === ani.themoviedbName || !ani.themoviedbName.length" bg text>
-                    {{ $t('usetmdb') }}
-                  </el-button>
+                <el-button v-if="props.ani.image" class="ani-cover-refresh" circle size="small" bg
+                           :loading="coverLoading" :aria-label="$t('fetchcover')" :title="$t('fetchcover')"
+                           @click.stop="refreshCover">
+                  <el-icon>
+                    <Refresh/>
+                  </el-icon>
+                </el-button>
+              </div>
+              <div class="ani-summary-main">
+                <el-form-item :label="$t('title')" class="ani-title-item">
+                  <div class="full-width">
+                    <div>
+                      <el-input v-model.trim="props.ani.title" class="full-width"/>
+                    </div>
+                    <div class="change-title-button">
+                      <el-button :loading="getBgmNameLoading"
+                                 bg
+                                 icon="DocumentAdd" text @click="getBgmName">
+                        {{ $t('usebangumi') }}
+                      </el-button>
+                      <el-button @click="props.ani.title = ani.themoviedbName"
+                                 icon="DocumentAdd"
+                                 :disabled="props.ani.title === ani.themoviedbName || !ani.themoviedbName.length" bg text>
+                        {{ $t('usetmdb') }}
+                      </el-button>
+                    </div>
+                  </div>
+                </el-form-item>
+                <div v-if="hasSummaryMeta" class="ani-summary-meta">
+                  <el-tag v-if="props.ani.ova" size="small" type="info">OVA</el-tag>
+                  <el-tag v-else size="small" type="info">{{ $t('seasonn', {n: props.ani.season || 1}) }}</el-tag>
+                  <el-tag v-if="props.ani.subgroup" size="small" effect="plain">{{ props.ani.subgroup }}</el-tag>
+                  <el-tag v-if="props.ani.releaseDate" size="small" type="info" effect="plain">
+                    {{ formatDate(props.ani.releaseDate) }}
+                  </el-tag>
                 </div>
               </div>
-            </el-form-item>
+            </div>
             <el-form-item label="TMDB">
               <div class="flex full-width" style="justify-content: space-between;">
                 <div class="el-input is-disabled" style="margin-right: 8px">
@@ -286,13 +314,15 @@ import ExcludeView from "@/view/config/ExcludeView.vue";
 import ReverseMatchView from "@/view/config/ReverseMatchView.vue";
 import PrioKeysView from "@/view/config/PrioKeysView.vue";
 import PreviewView from "./PreviewView.vue";
-import {computed, onMounted, ref} from "vue";
+import {computed, onMounted, ref, watch} from "vue";
 import {ElMessage, ElMessageBox, ElText} from "element-plus";
 import StandbyRssView from "./StandbyRssView.vue";
 import MikanView from "./MikanView.vue";
 import TmdbGroupView from "./TmdbGroupView.vue";
 import CustomTagsView from "@/view/config/CustomTagsView.vue";
-import {Link, Refresh, RefreshRight} from "@element-plus/icons-vue";
+import {Link, Picture, Refresh, RefreshRight} from "@element-plus/icons-vue";
+import {proxyImage, toApiFile} from "@/js/global.js";
+import {formatDate} from "@/js/format.js";
 import * as http from "@/js/http.js";
 import {getBgmTitle} from "@/js/http.js";
 import AniBTView from "@/view/home/AniBTView.vue";
@@ -316,6 +346,42 @@ const standbyRssRef = ref()
 
 let previewRef = ref()
 let okLoading = ref(false)
+const coverLoading = ref(false)
+const coverError = ref(false)
+const coverKey = ref(0)
+
+const coverSrc = computed(() => {
+  if (props.ani.cover) {
+    return `${toApiFile(props.ani.cover)}&t=${coverKey.value}`
+  }
+  return props.ani.image ? proxyImage(props.ani.image) : ''
+})
+
+const hasSummaryMeta = computed(() => Boolean(
+    props.ani.ova || props.ani.subgroup || props.ani.releaseDate || props.ani.season))
+
+watch(() => [props.ani.cover, props.ani.image], () => {
+  coverError.value = false
+  coverKey.value++
+})
+
+const refreshCover = () => {
+  if (!props.ani.image || coverLoading.value) return
+  coverLoading.value = true
+  coverError.value = false
+  http.refreshCover(props.ani)
+      .then(res => {
+        props.ani.cover = res.data
+        coverKey.value++
+      })
+      .finally(() => {
+        coverLoading.value = false
+      })
+}
+
+const refreshCoverIfPossible = () => {
+  if (props.ani.image) refreshCover()
+}
 
 let getThemoviedbNameLoading = ref(false)
 
@@ -437,6 +503,79 @@ const emit = defineEmits(['callback'])
   justify-content: end;
   display: flex;
   margin-top: 12px;
+}
+
+.ani-summary {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 4px;
+}
+
+.ani-cover {
+  position: relative;
+  width: 92px;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: calc(var(--app-corner-radius) * .8);
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-light);
+  box-shadow: 0 6px 16px -10px rgba(15, 23, 42, .45);
+}
+
+.ani-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ani-cover-empty {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--el-text-color-placeholder);
+  font-size: 26px;
+}
+
+.ani-cover-refresh {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  opacity: .92;
+}
+
+.ani-cover.is-loading img {
+  opacity: .6;
+}
+
+.ani-summary-main {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.ani-title-item {
+  margin-bottom: 8px !important;
+}
+
+.ani-summary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 600px) {
+  .ani-summary {
+    grid-template-columns: 70px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .ani-cover {
+    width: 70px;
+  }
 }
 
 .tmdb-group {

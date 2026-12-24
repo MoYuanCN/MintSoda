@@ -5,6 +5,7 @@
   <MikanView ref="mikanRef"/>
   <BgmView ref="bgmRef" @callback="bgmCallback"/>
   <el-dialog append-to-body v-model="dialogVisible" class="add-subscription-dialog" center :title="$t('addsubscription')"
+             width="min(560px, calc(100vw - 24px))"
              :close-on-click-modal="!rssButtonLoading"
              :close-on-press-escape="!rssButtonLoading"
              :show-close="!rssButtonLoading"
@@ -14,8 +15,13 @@
         <el-tab-pane
             v-for="source in rssSources"
             :key="source.name"
-            :label="source.label"
             :name="source.name">
+          <template #label>
+            <span class="source-tab-label">
+              <img :src="source.icon" :alt="source.label" class="source-tab-icon"/>
+              {{ source.label }}
+            </span>
+          </template>
           <div class="source-panel">
             <div class="source-heading">
               <div class="source-identity">
@@ -54,35 +60,56 @@
                 type="info"/>
           </div>
         </el-tab-pane>
-        <el-tab-pane :label="$t('other')" name="other">
+        <el-tab-pane name="other">
+          <template #label>
+            <span class="source-tab-label">
+              <el-icon>
+                <DocumentAdd/>
+              </el-icon>
+              {{ $t('other') }}
+            </span>
+          </template>
           <div class="source-panel other-source-panel">
-            <el-form class="source-form" label-position="top" @submit.prevent>
-              <el-form-item :label="$t('animetitle')">
-                <div class="title-search-row">
-                  <el-input
-                      v-model="ani.title"
-                      :disabled="rssButtonLoading"
-                      :placeholder="$t('required')"/>
-                  <el-button
-                      :aria-label="$t('searchbangumi')"
-                      bg
-                      text
-                      type="primary"
-                      :disabled="rssButtonLoading"
-                      :title="$t('searchbangumi')"
-                      @click="bgmRef?.show(ani.title)">
-                    <el-icon class="el-icon--left">
-                      <Search/>
-                    </el-icon>
-                  </el-button>
+            <div class="other-source-layout">
+              <div class="other-cover" :class="{'is-empty': !otherCover}">
+                <img v-if="otherCover && !otherCoverError" :src="otherCover" :alt="ani.title"
+                     decoding="async" @error="otherCoverError = true"/>
+                <div v-else class="other-cover-placeholder">
+                  <el-icon>
+                    <Picture/>
+                  </el-icon>
                 </div>
-              </el-form-item>
-              <el-form-item :label="$t('bangumiurl')">
-                <el-input
-                    v-model="ani.bgmUrl"
-                    :disabled="rssButtonLoading"
-                    placeholder="https://bgm.tv/subject/123456"/>
-              </el-form-item>
+              </div>
+              <el-form class="source-form" label-position="top" @submit.prevent>
+                <el-form-item :label="$t('animetitle')">
+                  <div class="title-search-row">
+                    <el-input
+                        v-model="ani.title"
+                        :disabled="rssButtonLoading"
+                        :placeholder="$t('required')"/>
+                    <el-button
+                        :aria-label="$t('searchbangumi')"
+                        bg
+                        text
+                        type="primary"
+                        :disabled="rssButtonLoading"
+                        :title="$t('searchbangumi')"
+                        @click="openBgmSearch">
+                      <el-icon class="el-icon--left">
+                        <Search/>
+                      </el-icon>
+                    </el-button>
+                  </div>
+                </el-form-item>
+                <el-form-item :label="$t('bangumiurl')">
+                  <el-input
+                      v-model="ani.bgmUrl"
+                      :disabled="rssButtonLoading"
+                      placeholder="https://bgm.tv/subject/123456"/>
+                </el-form-item>
+              </el-form>
+            </div>
+            <el-form class="source-form" label-position="top" @submit.prevent>
               <el-form-item :label="$t('rssurl')">
                 <el-input
                     v-model="ani.url"
@@ -95,7 +122,7 @@
             <el-alert
                 :closable="false"
                 show-icon
-            :title="$t('qbittorrentwillreceiverssdownloadtasks')"
+                :title="$t('qbittorrentwillreceiverssdownloadtasks')"
                 type="warning"/>
           </div>
         </el-tab-pane>
@@ -114,9 +141,10 @@
 
 <script setup>
 import {useI18n} from "vue-i18n"
-import {ref} from "vue";
+import {computed, ref} from "vue";
 import {ElMessage} from "element-plus";
-import {ArrowRight, Search} from "@element-plus/icons-vue";
+import {ArrowRight, DocumentAdd, Picture, Search} from "@element-plus/icons-vue";
+import {proxyImage} from "@/js/global.js";
 import MikanView from "./MikanView.vue";
 import BgmView from "./BgmView.vue";
 import BatchAdditionView from './BatchAdditionView.vue'
@@ -151,9 +179,21 @@ const rssSources = [
 
 const dialogVisible = ref(false)
 
-const ani = ref(aniData)
+const ani = ref(JSON.parse(JSON.stringify(aniData)))
 
 const rssButtonLoading = ref(false)
+const otherCoverError = ref(false)
+
+const otherCover = computed(() => {
+  if (otherCoverError.value || !ani.value.image) {
+    return ''
+  }
+  return proxyImage(ani.value.image)
+})
+
+const openBgmSearch = () => {
+  bgmRef.value?.show(ani.value.title)
+}
 
 // 手动 RSS 也交给统一弹窗串行加载并确认，不再进入 AddView 内部的第二步。
 const getRss = async () => {
@@ -172,6 +212,7 @@ const activeName = useLocalStorage('add-active-name', 'mikan')
 
 const show = () => {
   ani.value = JSON.parse(JSON.stringify(aniData))
+  otherCoverError.value = false
   if (!['mikan', 'ani-bt', 'other'].includes(activeName.value)) activeName.value = 'mikan'
   dialogVisible.value = true
   rssButtonLoading.value = false
@@ -180,6 +221,9 @@ const show = () => {
 let bgmCallback = it => {
   ani.value.title = it['name_cn'] ? it['name_cn'] : it['name']
   ani.value.bgmUrl = it.url
+  const images = it.images || {}
+  ani.value.image = images.large || images.medium || images.common || images.grid || images.small || ''
+  otherCoverError.value = false
 }
 
 let batchDone = () => {
@@ -192,6 +236,19 @@ defineExpose({show})
 <style scoped>
 .add-source-tabs {
   min-width: 0;
+}
+
+.source-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.source-tab-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  object-fit: cover;
 }
 
 .source-panel {
@@ -254,6 +311,44 @@ defineExpose({show})
 
 .other-source-panel {
   min-height: 366px;
+}
+
+.other-source-layout {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.other-cover {
+  width: 76px;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: calc(var(--app-corner-radius) * .8);
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-light);
+  box-shadow: 0 6px 16px -10px rgba(15, 23, 42, .45);
+}
+
+.other-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.other-cover-placeholder {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--el-text-color-placeholder);
+  font-size: 24px;
+  background: linear-gradient(145deg, var(--el-fill-color), var(--el-fill-color-light));
+}
+
+.other-cover.is-empty {
+  box-shadow: none;
 }
 
 .action {

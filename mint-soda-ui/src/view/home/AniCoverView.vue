@@ -3,10 +3,13 @@
     <div class="cover-image-container"
          :class="{'is-disabled': !item.enable}"
          @click="handleCoverClick">
-      <img v-if="item.cover"
+      <img v-if="item.cover && !coverError"
            :src="toApiFile(item.cover)"
            :alt="item.title"
-           class="cover-image">
+           class="cover-image"
+           loading="lazy"
+           decoding="async"
+           @error="coverError = true">
       <div v-else class="cover-image cover-empty">
         <el-icon>
           <Picture/>
@@ -95,7 +98,7 @@
 
 <script setup>
 import {useI18n} from "vue-i18n"
-import {computed, ref} from "vue";
+import {computed, ref, watch} from "vue";
 import {Delete, Edit as EditIcon, Fold, Picture, RefreshRight} from "@element-plus/icons-vue";
 import {ElMessage, ElText} from "element-plus";
 import {coverClickAction, showLastDownloadTime, toApiFile} from "@/js/global.js";
@@ -103,7 +106,12 @@ import {fromNow} from "@/js/format.js";
 import * as http from "@/js/http.js";
 const {t} = useI18n()
 const actionsVisible = ref(false)
+const coverError = ref(false)
 const props = defineProps(["item"])
+
+watch(() => props.item.cover, () => {
+  coverError.value = false
+})
 
 const hasStandbyRss = computed(() => (props.item.standbyRssList || []).length > 0)
 const subgroupText = computed(() => props.item.subgroup || t('unknownsubgroup'))

@@ -4,7 +4,10 @@
     <el-tabs v-model="activeName" type="card" @tab-remove="closeItemById">
       <el-tab-pane v-for="item in entries" :key="item.id" :name="item.id" closable>
         <template #label>
-          <span>{{ item.label }}</span>
+          <span class="batch-tab-label" :title="tabTitle(item)">
+            <img v-if="tabCover(item)" class="batch-tab-cover" :src="tabCover(item)" alt="" @error="onTabCoverError($event)"/>
+            <span class="batch-tab-text">{{ tabTitle(item) }}</span>
+          </span>
           <el-tag v-if="item.status === 'loading'" size="small" type="info">{{ $t('loading') }}</el-tag>
           <el-tag v-else-if="item.status === 'success'" size="small" type="success">{{ $t('loaded') }}</el-tag>
           <el-tag v-else-if="item.status === 'added'" size="small" type="success">{{ $t('added') }}</el-tag>
@@ -30,6 +33,7 @@ import {ElMessage, ElMessageBox} from 'element-plus'
 import * as http from '@/js/http.js'
 import AniView from './AniView.vue'
 import {aniData} from '@/js/ani.js'
+import {proxyImage} from '@/js/global.js'
 const {t} = useI18n()
 const props = defineProps({
   modelValue: Boolean,
@@ -66,7 +70,16 @@ const appendMatchRules = (ani, item) => {
   return ani
 }
 
-// 单条串行解析，失败只影响当前 tab，后续任务继续执行。
+const tabTitle = item => item.ani?.title || item.label
+const tabCover = item => {
+  if (item.status === 'loading' || item.status === 'error' || !item.ani?.image) return ''
+  return proxyImage(item.ani.image)
+}
+const onTabCoverError = event => {
+  event.target.style.display = 'none'
+}
+
+// 所有条目并发解析，失败只影响当前 tab，其余任务继续执行。
 const load = async item => {
   item.status = 'loading'
   item.error = ''
@@ -106,7 +119,7 @@ const open = async (items = props.items) => {
     error: ''
   }))
   activeName.value = entries.value[0]?.id || ''
-  for (const item of entries.value) await load(item)
+  await Promise.allSettled(entries.value.map(load))
 }
 
 // 手动或单条添加直接传入 RssToAniDTO，并复用相同的加载与确认流程。
@@ -121,7 +134,7 @@ const openRequests = async requests => {
     error: ''
   }))
   activeName.value = entries.value[0]?.id || ''
-  for (const item of entries.value) await load(item)
+  await Promise.allSettled(entries.value.map(load))
 }
 
 const retry = item => load(item)
@@ -179,6 +192,28 @@ defineExpose({open, openRequests})
 </script>
 
 <style scoped>
+.batch-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 220px;
+}
+
+.batch-tab-cover {
+  width: 18px;
+  height: 26px;
+  border-radius: 3px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.batch-tab-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .batch-loading {
   min-height: 180px;
   display: grid;
