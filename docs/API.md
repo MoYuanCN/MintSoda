@@ -117,6 +117,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | --- | --- | --- |
 | `/api/config` | POST | 获取设置；返回前清空登录密码、下载器密码与 `jwtKey` |
 | `/api/setConfig` | POST | 保存设置；密码类字段留空表示不修改 |
+| `/api/syncGlobalRules` | POST | 把全局排除/匹配/反匹配同步到所有订阅；请求体 `{"exclude":true,"match":false,"reverseMatch":false,"mode":"REFERENCE"}`，`mode` 为 `REFERENCE`（启用订阅的全局规则开关）或 `IMPORT`（复制进订阅本地规则），返回 `updated`/`total`/`mode` |
 | `/api/clearCache` | POST | 清理未被引用的封面与预览缓存 |
 | `/api/testProxy` | POST | 代理连通性测试（`?url=` + 设置对象） |
 | `/api/downloadLoginTest` | POST | 用给定设置测试 qBittorrent 登录 |

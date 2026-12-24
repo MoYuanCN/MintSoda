@@ -45,7 +45,7 @@
 | `DownloadNotifier` | `service/support/` | 下载完成通知、字幕组反查与完结迁移 |
 | `DownloadPass` | `service/support/` | 单轮刷新内的目录与路径缓存，降低机械硬盘唤醒 |
 | `ItemsUtil` | `util/other/` | RSS 条目解析、过滤与订阅判断 |
-| `RssFetcher` | `util/other/` | RSS 请求、条件缓存、失败退避与旧内容兜底 |
+| `RssFetcher` | `util/other/` | RSS 请求、条件缓存、失败退避、旧内容兜底与同地址单飞合并 |
 | `BgmUtil` | `util/other/` | Bangumi 作品与剧集查询 |
 | `BgmAuth` | `util/other/` | Bangumi 账号、Token 注入、有效期与自动刷新 |
 | `PluginManager` | `plugin/` | 插件生命周期、调度与扩展点分发 |
@@ -55,7 +55,7 @@
 
 - 大服务只做编排，具体规则放到 `support` 或独立工具类；旧入口保留为委托方法，避免一次性改动所有调用方。
 - 拆分类时不要改变公开方法签名与静态入口，先委托再逐步迁移。
-- 新增缓存要说明生命周期（单轮、进程内、跨轮次），跨线程共享必须使用并发结构。
+- 新增缓存要说明生命周期（单轮、进程内、跨轮次），跨线程共享必须使用并发结构。进程内缓存统一用 `CacheUtils`，需要合并并发加载时用 `CacheUtils.computeIfAbsent`；新增长时间缓存需确认清理入口（手动/自动清理会调用 `CacheUtils.cleanup()`）。
 
 ## 环境与构建
 

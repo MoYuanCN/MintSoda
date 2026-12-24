@@ -61,6 +61,7 @@
 
 - 刷新期间 `AniUtil.beginDeferredSync` 只记录待保存，整轮结束写一次 `data/subscriptions.json`；请求线程的即时保存行为不变。
 - `RssTask.RSS_STATUS` 记录本轮运行状态、总数、已完成数与当前标题，`GET /api/rssStatus` 返回实时快照（不缓存），侧栏与订阅页据此显示刷新进度。
+- 预取只为启用的订阅收集主 RSS 与备用 RSS，按 `rssConcurrency` 维护在途任务数（滑动窗口），单个慢站点不会堵住其余地址；`RssFetcher` 对同一地址做单飞合并，并按批次编号隔离：批次结束后的迟到响应不会污染下一轮缓存。
 - 备用 RSS 复制订阅为属性拷贝。
 - 缺集检测使用集数集合，条件请求与退避记录有上限。
 
@@ -117,6 +118,7 @@
 ### 新订阅默认值
 
 - `enabledGlobalMatch` / `importGlobalMatch` 与 `enabledGlobalReverseMatch` / `importGlobalReverseMatch`：新订阅可选择默认启用全局规则，或把当前规则复制为本地规则，二者互斥。
+- `POST /api/syncGlobalRules`（`AniService#syncGlobalRules`）：对已有订阅批量应用全局规则。`REFERENCE` 只打开 `globalExclude`/`globalMatch`/`globalReverseMatch` 开关；`IMPORT` 把全局排除、全局匹配、全局反匹配规则去重后补齐到订阅本地列表（保持原有顺序，不删除用户已有规则）。两种方式都只更新有变化的订阅，并触发订阅更新事件。
 
 ### 字幕组标记与路由记录
 
@@ -254,7 +256,7 @@ Body 有两种来源：
 ## 缓存与运行维护
 
 - `cacheAutoClear`（默认关闭）、`cacheAutoClearHours`（默认 72，范围 1-720）、`cacheLastClearTime`。
-- `CacheClearTask` 每 10 分钟检查一次，到达间隔才清理未被引用的封面与预览缓存。
+- `CacheClearTask` 每 10 分钟检查一次，到达间隔才清理未被引用的封面与预览缓存，并清理 `CacheUtils` 中已过期的条目。
 - 手动清理同样记录时间戳。
 - `/api/system/status` 返回版本、运行时长、订阅数量、堆内存与线程数等聚合数据，要求登录，不包含路径与凭据。
 
@@ -265,9 +267,9 @@ Body 有两种来源：
 - 路由页面按需加载；`icons.js` 只登记模板中以名称使用的图标，其余图标显式导入。
 - 设置页采用“编辑副本 + 逐键比较”：显示保存状态、逐页改动标记，支持 `Ctrl + S` 保存、撤销修改与离开确认；保存前校验间隔、并发与 JSON 模板。
 - 日志等级统计为单次遍历。
-- 进程内缓存 `CacheUtils` 为无锁并发实现：命中路径不加全表锁，按写入顺序淘汰，读取时清理过期项。
+- 进程内缓存 `CacheUtils` 为无锁并发实现：命中路径不加全表锁，按写入顺序淘汰，读取时清理过期项；写入时若距上次清理超过 60 秒会顺带清理过期条目，提供按 key 合并的 `computeIfAbsent` 防止过期瞬间的并发穿透。Bangumi 作品信息缓存 10 分钟，Bangumi/TMDB 集标题与 Bangumi 剧集列表缓存 30 分钟（失败或为空时只缓存 30 秒），手动或自动清理缓存时一并清理过期条目。
 - 插件扩展点使用索引快照：启用状态变化时一次性重建各类索引，分发路径只做一次 volatile 读取；`plugin.json` 按修改时间与大小缓存解析结果。
-- RSS 预取复用固定大小的共享线程池，单轮并发由信号量限制。
+- RSS 预取复用固定大小的共享线程池，单轮并发由滑动窗口限制；同一地址的并发请求合并为一次。
 - 插件模板变量缓存按提供方集合变化失效，容量超限时先清理过期项。
 - 前端资源开启内容哈希长缓存与 gzip 压缩：入口页按 `no-cache` 返回，静态资源命中浏览器缓存。
 - 首屏占位、登录/初始化/主界面切换与路由切换使用轻量过渡；设置页加载时显示骨架屏，切页带轻微淡入；`prefers-reduced-motion` 下全部关闭。
