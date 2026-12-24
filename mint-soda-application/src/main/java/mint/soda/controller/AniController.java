@@ -5,6 +5,7 @@ import mint.soda.commons.ExceptionUtils;
 import mint.soda.entity.Ani;
 import mint.soda.entity.ListAni;
 import mint.soda.entity.RssStatus;
+import mint.soda.entity.dto.GlobalRuleSyncDTO;
 import mint.soda.entity.dto.IdDTO;
 import mint.soda.entity.dto.ImportAniDataDTO;
 import mint.soda.entity.dto.RssToAniDTO;
@@ -54,6 +55,18 @@ public class AniController extends BaseController {
     public Result<Void> deleteAni(@RequestBody List<String> ids, @RequestParam("deleteFiles") Boolean deleteFiles) {
         aniService.deleteAni(ids, deleteFiles);
         return Result.success("删除订阅成功");
+    }
+
+    @Auth
+    @Operation(summary = "同步全局规则到所有订阅")
+    @PostMapping("/syncGlobalRules")
+    public Result<Map<String, Object>> syncGlobalRules(@RequestBody GlobalRuleSyncDTO dto) {
+        Map<String, Object> result = aniService.syncGlobalRules(dto);
+        int updated = ((Number) result.getOrDefault("updated", 0)).intValue();
+        return Result.success(r -> {
+            r.setMessage("已同步 " + updated + " 条订阅");
+            r.setData(result);
+        });
     }
 
     @Auth

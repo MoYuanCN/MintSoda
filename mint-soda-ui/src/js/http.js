@@ -17,6 +17,13 @@ export let publicSettings = () => api.post('api/publicSettings')
 export let setConfig = (config) => api.post('api/setConfig', config);
 
 /**
+ * 同步全局规则到所有订阅
+ * @param payload {exclude, match, reverseMatch, mode}
+ * @returns {Promise<unknown>}
+ */
+export let syncGlobalRules = (payload) => api.post('api/syncGlobalRules', payload)
+
+/**
  * 订阅列表
  * @returns {Promise<unknown>}
  */

@@ -9,6 +9,7 @@ import mint.soda.config.DefaultAniFactory;
 import mint.soda.entity.*;
 import mint.soda.entity.dto.IdDTO;
 import mint.soda.entity.dto.ImportAniDataDTO;
+import mint.soda.entity.dto.GlobalRuleSyncDTO;
 import mint.soda.entity.torrent.TorrentsInfo;
 import mint.soda.enums.AniSortTypeEnum;
 import mint.soda.plugin.PluginManager;
@@ -23,6 +24,7 @@ import cn.hutool.core.lang.Assert;
 import cn.hutool.core.lang.UUID;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -214,6 +216,134 @@ public class AniService {
                 }
             }
         });
+    }
+
+    /**
+     * 把全局匹配规则应用到所有订阅。
+     * <p>
+     * 引用方式只打开订阅的全局规则开关，规则本身仍由设置统一维护，后续修改自动生效；
+     * 导入方式把当前全局规则复制进每条订阅的本地规则列表，适合需要逐条调整的订阅。
+     *
+     * @param dto 同步范围与方式
+     * @return 同步结果：修改的订阅数与总数
+     */
+    public Map<String, Object> syncGlobalRules(GlobalRuleSyncDTO dto) {
+        if (dto == null || (!Boolean.TRUE.equals(dto.getExclude())
+                && !Boolean.TRUE.equals(dto.getMatch())
+                && !Boolean.TRUE.equals(dto.getReverseMatch()))) {
+            throw new IllegalArgumentException("未选择要同步的规则");
+        }
+        boolean exclude = Boolean.TRUE.equals(dto.getExclude());
+        boolean match = Boolean.TRUE.equals(dto.getMatch());
+        boolean reverseMatch = Boolean.TRUE.equals(dto.getReverseMatch());
+        String mode = StrUtil.blankToDefault(dto.getMode(), "REFERENCE").trim().toUpperCase();
+        if (!Set.of("REFERENCE", "IMPORT").contains(mode)) {
+            throw new IllegalArgumentException("不支持的同步方式");
+        }
+        boolean reference = "REFERENCE".equals(mode);
+        Config config = ConfigUtil.CONFIG;
+        List<String> globalExclude = Optional.ofNullable(config.getExclude()).orElseGet(List::of);
+        List<String> globalMatch = Optional.ofNullable(config.getGlobalMatch()).orElseGet(List::of);
+        List<ReverseMatchRule> globalReverse = Optional.ofNullable(config.getGlobalReverseMatchRules())
+                .orElseGet(List::of);
+
+        int updated = 0;
+        for (Ani ani : AniUtil.ANI_LIST) {
+            boolean changed = false;
+            if (exclude) {
+                if (reference) {
+                    if (!Boolean.TRUE.equals(ani.getGlobalExclude())) {
+                        ani.setGlobalExclude(true);
+                        changed = true;
+                    }
+                } else {
+                    List<String> merged = mergeRules(ani.getExclude(), globalExclude);
+                    if (merged != ani.getExclude()) {
+                        ani.setExclude(merged);
+                        changed = true;
+                    }
+                }
+            }
+            if (match) {
+                if (reference) {
+                    if (!Boolean.TRUE.equals(ani.getGlobalMatch())) {
+                        ani.setGlobalMatch(true);
+                        changed = true;
+                    }
+                } else {
+                    List<String> merged = mergeRules(ani.getMatch(), globalMatch);
+                    if (merged != ani.getMatch()) {
+                        ani.setMatch(merged);
+                        changed = true;
+                    }
+                }
+            }
+            if (reverseMatch) {
+                if (reference) {
+                    if (!Boolean.TRUE.equals(ani.getGlobalReverseMatch())) {
+                        ani.setGlobalReverseMatch(true);
+                        changed = true;
+                    }
+                } else {
+                    List<ReverseMatchRule> local = Optional.ofNullable(ani.getReverseMatchRules())
+                            .orElseGet(List::of);
+                    Set<String> existing = local.stream()
+                            .map(it -> StrUtil.nullToEmpty(it.getPattern()) + "||SUBG||" + StrUtil.nullToEmpty(it.getSubgroup()))
+                            .collect(java.util.stream.Collectors.toSet());
+                    List<ReverseMatchRule> merged = new ArrayList<>();
+                    boolean added = false;
+                    for (ReverseMatchRule rule : globalReverse) {
+                        if (StrUtil.isBlank(rule.getPattern()) || StrUtil.isBlank(rule.getSubgroup())) {
+                            continue;
+                        }
+                        String key = StrUtil.nullToEmpty(rule.getPattern()) + "||SUBG||" + StrUtil.nullToEmpty(rule.getSubgroup());
+                        if (!existing.add(key)) {
+                            continue;
+                        }
+                        merged.add(new ReverseMatchRule()
+                                .setPattern(rule.getPattern())
+                                .setSubgroup(rule.getSubgroup()));
+                        added = true;
+                    }
+                    if (added) {
+                        merged.addAll(local);
+                        ani.setReverseMatchRules(merged)
+                                .setReverseMatchEnabled(true);
+                        changed = true;
+                    }
+                }
+            }
+            if (changed) {
+                updated++;
+                pluginHook.fire(PluginManager.SubscriptionEvent.UPDATED, ani);
+            }
+        }
+        if (updated > 0) {
+            AniUtil.sync();
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("updated", updated);
+        result.put("total", AniUtil.ANI_LIST.size());
+        result.put("mode", mode);
+        return result;
+    }
+
+    /**
+     * 合并规则列表，保持原列表顺序，仅在缺少全局规则时生成新列表。
+     */
+    private static List<String> mergeRules(List<String> local, List<String> global) {
+        List<String> current = Optional.ofNullable(local).orElseGet(List::of);
+        List<String> source = Optional.ofNullable(global).orElseGet(List::of);
+        if (current.containsAll(source)) {
+            return current;
+        }
+        List<String> merged = new ArrayList<>(current);
+        for (String rule : source) {
+            if (StrUtil.isNotBlank(rule) && !merged.contains(rule)) {
+                merged.add(rule);
+            }
+        }
+        return merged;
     }
 
     public ListAni listAni() {

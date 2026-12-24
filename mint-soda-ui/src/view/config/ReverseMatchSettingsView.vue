@@ -14,6 +14,15 @@
     </SettingsCard>
     <SettingsCard :title="$t('globalreversematchrules')"
                   :description="$t('subscriptionsthatenableuseglobalreversematch')">
+      <template #actions>
+        <el-tooltip :content="$t('globalsyncrulestooltip')" placement="top">
+          <el-button bg text size="small" icon="Refresh"
+                     :disabled="!hasReverseRules(props.config.globalReverseMatchRules)"
+                     @click="emit('sync-rules')">
+            {{ $t('syncallsubscriptions') }}
+          </el-button>
+        </el-tooltip>
+      </template>
       <GlobalReverseMatchView :config="props.config"/>
     </SettingsCard>
     <div class="reverse-match-settings-toolbar">
@@ -39,6 +48,8 @@ import GlobalReverseMatchView from '@/view/config/GlobalReverseMatchView.vue'
 import SettingsCard from '@/view/custom/SettingsCard.vue'
 const {t} = useI18n()
 const props = defineProps({config: {type: Object, required: true}})
+const emit = defineEmits(['sync-rules'])
+const hasReverseRules = rules => Array.isArray(rules) && rules.some(rule => rule?.pattern?.trim() && rule?.subgroup?.trim())
 
 const subscriptions = ref([])
 const selectedId = ref('')

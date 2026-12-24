@@ -55,6 +55,8 @@
       </div>
     </div>
 
+    <GlobalRuleSyncDialog ref="ruleSyncDialogRef"/>
+
     <div class="config-savebar" :class="{'is-dirty': dirty}">
       <el-text class="config-savebar-text" size="small">
         {{ dirty ? $t('nunsavedchanges', {n: changedKeys.length}) : $t('allchangessaved') }}
@@ -89,6 +91,7 @@ import SecuritySettingsView from "@/view/config/SecuritySettingsView.vue"
 import SystemSettingsView from "@/view/config/SystemSettingsView.vue"
 import DeveloperView from "@/view/config/DeveloperView.vue"
 import AboutView from "@/view/config/AboutView.vue"
+import GlobalRuleSyncDialog from "@/view/config/GlobalRuleSyncDialog.vue"
 import PageHeaderView from "@/view/custom/PageHeaderView.vue"
 import {configData} from "@/js/config.js"
 import {applyUiCustomization} from "@/js/global.js"
@@ -102,6 +105,7 @@ const activeName = ref('appearance')
 
 const config = ref(configData)
 const baseline = ref('')
+const ruleSyncDialogRef = ref()
 
 const groups = [
   {
@@ -254,6 +258,8 @@ const changedKeys = computed(() => {
 })
 
 const dirty = computed(() => changedKeys.value.length > 0)
+
+const RULE_SYNC_KEYS = new Set(['exclude', 'globalMatch', 'globalReverseMatchRules'])
 
 const tabKeyMap = {
   appearance: new Set([
@@ -412,12 +418,18 @@ const saveConfig = () => {
     return
   }
   saving.value = true
+  // 保存前记录全局规则的变化，保存成功后询问是否同步到所有订阅。
+  const changedRuleKeys = changedKeys.value.filter(key => RULE_SYNC_KEYS.has(key))
   http.setConfig(buildPayload())
       .then(res => {
         ElMessage.success(res.message)
         window.$reLoadList?.()
         // 以服务端归一化后的结果作为新的基线，密码输入框保持为空。
-        return loadConfig(true)
+        return loadConfig(true).then(() => {
+          if (changedRuleKeys.length) {
+            ruleSyncDialogRef.value?.open(changedRuleKeys)
+          }
+        })
       })
       .finally(() => {
         saving.value = false
