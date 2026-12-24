@@ -30,7 +30,7 @@ public class ItemsUtil {
     private static final Config CONFIG = ConfigUtil.CONFIG;
     /**
      * RSS 预取线程池。固定线程数、空闲线程回收后复用，避免每轮刷新都新建线程池；
-     * 单轮并发上限仍由 {@link Semaphore} 控制，与原有语义一致。
+     * 单轮并发上限由滑动窗口控制，在途任务数始终不超过配置的并发数。
      */
     private static final ThreadPoolExecutor PREFETCH_EXECUTOR = new ThreadPoolExecutor(
             16, 16, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), r -> {
@@ -87,43 +87,62 @@ public class ItemsUtil {
         }
 
         int threads = Math.max(1, Math.min(Math.max(1, concurrency), urls.size()));
-        Semaphore permits = new Semaphore(threads);
-        List<Future<?>> futures = new ArrayList<>();
-        for (String url : urls) {
-            futures.add(PREFETCH_EXECUTOR.submit(() -> {
+        long batch = RssFetcher.currentBatchId();
+        List<String> urlList = new ArrayList<>(urls);
+        ExecutorCompletionService<Void> completion = new ExecutorCompletionService<>(PREFETCH_EXECUTOR);
+        // 始终只有并发数上限以内的任务在途：某个站点迟迟不返回时，其余地址完成后立即补位。
+        int next = 0;
+        int finished = 0;
+        int rssTimeout = Math.max(1, ObjectUtil.defaultIfNull(CONFIG.getRssTimeout(), 20));
+        long budgetSeconds = (long) Math.ceil((double) urlList.size() / threads) * rssTimeout;
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(Math.max(10, Math.min(budgetSeconds, rssTimeout * 2L)));
+        int inFlight = 0;
+        try {
+            while (next < urlList.size() || inFlight > 0) {
+                while (next < urlList.size() && inFlight < threads) {
+                    String url = urlList.get(next++);
+                    completion.submit(() -> {
+                        try {
+                            RssFetcher.getForBatch(url, batch);
+                        } catch (Exception e) {
+                            log.debug("预取 RSS 失败 {} {}", url, e.getMessage());
+                        }
+                        return null;
+                    });
+                    inFlight++;
+                }
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
+                    // 到达整体预算后不再等待；未完成任务若仍属于同一批次，会在后台写入本轮缓存。
+                    log.debug("预取 RSS 超时，已完成 {}/{}", finished, urlList.size());
+                    break;
+                }
+                Long waitNanos = Math.min(remaining, TimeUnit.SECONDS.toNanos(rssTimeout));
+                // 至少等一个任务完成；已完成的其余任务一并回收，失败只记录日志。
+                Future<Void> done = null;
                 try {
-                    permits.acquire();
+                    done = completion.poll(waitNanos, TimeUnit.NANOSECONDS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
+                    log.warn("预取 RSS 被中断");
                     return;
                 }
-                try {
-                    getRss(url);
-                } catch (Exception e) {
-                    log.debug("预取 RSS 失败 {} {}", url, e.getMessage());
-                } finally {
-                    permits.release();
+                while (done != null) {
+                    inFlight--;
+                    finished++;
+                    try {
+                        done.get();
+                    } catch (ExecutionException e) {
+                        log.debug("预取 RSS 失败 {}", e.getMessage());
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                    done = completion.poll();
                 }
-            }));
-        }
-        // 为整体预取设定上限，间隔很短时不会因为个别站点缓慢拖住整轮刷新。
-        int rssTimeout = Math.max(1, ObjectUtil.defaultIfNull(CONFIG.getRssTimeout(), 20));
-        long budgetSeconds = (long) Math.ceil((double) urls.size() / threads) * rssTimeout;
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(Math.max(10, Math.min(budgetSeconds, rssTimeout * 2L)));
-        for (Future<?> future : futures) {
-            try {
-                future.get(Math.max(1L, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                log.warn("预取 RSS 被中断");
-                return;
-            } catch (TimeoutException e) {
-                // 单个地址超时不再等待，其余任务继续在后台完成后写入本轮缓存。
-                log.debug("预取 RSS 超时");
-                return;
-            } catch (ExecutionException e) {
-                log.debug("预取 RSS 失败 {}", e.getMessage());
             }
+        } finally {
+            log.debug("预取 RSS 结束 {}/{}", finished, urlList.size());
         }
     }
 

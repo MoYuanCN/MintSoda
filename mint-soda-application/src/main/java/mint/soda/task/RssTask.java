@@ -84,14 +84,14 @@ public class RssTask implements BaseTask {
         DownloadService.beginPass();
         AniUtil.beginDeferredSync();
         try {
-            // 先并发拉取 RSS，后续逐个订阅只做本地解析，避免串行等待。
-            Integer concurrency = ConfigUtil.CONFIG.getRssConcurrency();
-            ItemsUtil.prefetchRss(aniList,
-                    concurrency == null ? DEFAULT_RSS_PREFETCH_CONCURRENCY : concurrency);
             List<Ani> list = aniList.stream()
                     .filter(ani -> Boolean.TRUE.equals(ani.getEnable()))
                     .toList();
             RSS_STATUS.setTotal(list.size());
+            // 只为启用的订阅并发预取 RSS，后续逐个订阅只做本地解析，避免串行等待。
+            Integer concurrency = ConfigUtil.CONFIG.getRssConcurrency();
+            ItemsUtil.prefetchRss(list,
+                    concurrency == null ? DEFAULT_RSS_PREFETCH_CONCURRENCY : concurrency);
             int count = 0;
 
             for (Ani ani : list) {

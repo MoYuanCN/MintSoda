@@ -16,15 +16,19 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * RSS 响应获取与缓存。
  * <p>
- * 只负责“拿到 XML”这件事：本轮缓存、条件请求、失败退避与上轮内容兜底。
+ * 只负责“拿到 XML”这件事：本轮缓存、条件请求、失败退避、上轮内容兜底与同一地址的并发合并。
  * 解析、过滤与订阅判断留在 {@link ItemsUtil}，两者改动原因不同，拆开后可以独立调整。
  * <p>
- * 状态是静态的，因为整轮刷新是单线程驱动的批处理；并发预览通过并发容器安全读写。
+ * 状态是静态的，因为整轮刷新是单线程驱动的批处理；并发预取与预览可能同时命中同一地址，
+ * 通过单飞（single-flight）合并成一次请求，避免重复拉取同一 RSS。
  */
 @Slf4j
 public final class RssFetcher {
@@ -37,9 +41,20 @@ public final class RssFetcher {
     private static final Map<String, Fetch> CACHE = new ConcurrentHashMap<>();
 
     /**
+     * 同一地址正在进行的请求，并发调用方等待同一个结果，避免重复 HTTP 请求。
+     */
+    private static final Map<String, CompletableFuture<String>> IN_FLIGHT = new ConcurrentHashMap<>();
+
+    /**
      * 同一轮任务内复用响应；任务结束后缓存仅作为极短时间的去重，避免预览反复拉取。
      */
     private static volatile boolean batchActive = false;
+
+    /**
+     * 当前批次编号。批次结束后延迟完成的预取任务不会再写入新一轮的缓存。
+     */
+    private static final AtomicLong BATCH_SEQUENCE = new AtomicLong();
+    private static volatile long currentBatch = 0L;
 
     /**
      * 非任务状态下的缓存有效期，避免预览界面展示过期内容。
@@ -98,7 +113,17 @@ public final class RssFetcher {
             BACKOFF_UNTIL.clear();
             BACKOFF_LOGGED.clear();
         }
+        currentBatch = BATCH_SEQUENCE.incrementAndGet();
         batchActive = true;
+    }
+
+    /**
+     * 当前批次编号，预取任务凭此判断是否仍属于同一轮刷新。
+     *
+     * @return 批次编号
+     */
+    public static long currentBatchId() {
+        return currentBatch;
     }
 
     /**
@@ -135,7 +160,7 @@ public final class RssFetcher {
      * @return 是否已缓存
      */
     public static boolean cached(String url) {
-        return CACHE.containsKey(url);
+        return validCached(url) != null;
     }
 
     /**
@@ -145,14 +170,88 @@ public final class RssFetcher {
      * @return XML
      */
     public static String get(String url) {
+        long batch = batchActive ? currentBatch : 0L;
+        return fetchShared(url, batch);
+    }
+
+    /**
+     * 预取任务按启动时的批次获取 RSS，批次结束后不再写入缓存。
+     *
+     * @param url   RSS 链接
+     * @param batch 批次编号，0 表示非批次请求
+     * @return XML
+     */
+    public static String getForBatch(String url, long batch) {
+        return fetchShared(url, batch);
+    }
+
+    private static Fetch validCached(String url) {
         Fetch cached = CACHE.get(url);
-        if (cached != null && (batchActive
-                || System.currentTimeMillis() - cached.fetchedAt() < PASSIVE_CACHE_TTL)) {
+        if (cached == null) {
+            return null;
+        }
+        if (batchActive || System.currentTimeMillis() - cached.fetchedAt() < PASSIVE_CACHE_TTL) {
+            return cached;
+        }
+        return null;
+    }
+
+    /**
+     * 同一地址的并发请求合并成一次：首个线程发起请求，其余线程等待结果。
+     * <p>
+     * 预取线程与主流程同时访问同一地址时不会重复下载；等待方与发起方拿到同样的异常。
+     */
+    private static String fetchShared(String url, long batch) {
+        Fetch cached = validCached(url);
+        if (cached != null) {
             return cached.xml();
         }
-        String xml = fetch(url);
-        CACHE.put(url, new Fetch(xml, null, System.currentTimeMillis()));
-        return xml;
+        CompletableFuture<String> mine = new CompletableFuture<>();
+        CompletableFuture<String> existing = IN_FLIGHT.putIfAbsent(url, mine);
+        if (existing != null) {
+            return await(url, existing);
+        }
+        try {
+            // 取得请求槽位后再次检查缓存，可能刚有另一方写入。
+            cached = validCached(url);
+            if (cached != null) {
+                mine.complete(cached.xml());
+                return cached.xml();
+            }
+            String xml = fetch(url, batch);
+            boolean duringBatch = batchActive && (batch == 0L ? currentBatch : batch) == currentBatch;
+            if (duringBatch || (!batchActive && batch == 0L)) {
+                CACHE.put(url, new Fetch(xml, null, System.currentTimeMillis()));
+            }
+            mine.complete(xml);
+            return xml;
+        } catch (Throwable e) {
+            mine.completeExceptionally(e);
+            throw propagate(e);
+        } finally {
+            IN_FLIGHT.remove(url, mine);
+        }
+    }
+
+    private static String await(String url, CompletableFuture<String> future) {
+        try {
+            return future.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(StrFormatter.format("RSS 请求被中断 {}", url));
+        } catch (ExecutionException e) {
+            throw propagate(e.getCause());
+        }
+    }
+
+    private static RuntimeException propagate(Throwable throwable) {
+        if (throwable instanceof RuntimeException runtime) {
+            return runtime;
+        }
+        if (throwable instanceof Error error) {
+            throw error;
+        }
+        return new IllegalStateException(StrFormatter.format("RSS 请求失败 {}", throwable.getMessage()), throwable);
     }
 
     /**
@@ -161,7 +260,7 @@ public final class RssFetcher {
      * 命中 ETag 时服务端返回 304，直接复用上次内容；请求异常时若存在上次成功的响应，
      * 会在退避期内继续使用旧内容，避免短间隔轮询反复失败并中断下载流程。
      */
-    private static String fetch(String url) {
+    private static String fetch(String url, long batch) {
         long now = System.currentTimeMillis();
         Long backoffUntil = BACKOFF_UNTIL.get(url);
         Fetch lastGood = LAST_GOOD.get(url);
@@ -172,7 +271,8 @@ public final class RssFetcher {
             throw new IllegalStateException(StrFormatter.format("RSS 请求处于退避期 {}", url));
         }
 
-        if (batchActive && FAILED_THIS_PASS.contains(url)) {
+        boolean duringBatch = batchActive && batch != 0L && batch == currentBatch;
+        if (duringBatch && FAILED_THIS_PASS.contains(url)) {
             throw new IllegalStateException(StrFormatter.format("RSS 本轮已失败，跳过 {}", url));
         }
 
@@ -211,7 +311,7 @@ public final class RssFetcher {
                 }
                 return lastGood.xml();
             }
-            if (batchActive) {
+            if (duringBatch) {
                 FAILED_THIS_PASS.add(url);
             }
             throw e;
