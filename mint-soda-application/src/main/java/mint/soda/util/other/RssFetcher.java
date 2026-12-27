@@ -86,6 +86,12 @@ public final class RssFetcher {
      */
     private static final int MAX_TRACKED_URLS = 4096;
 
+    /**
+     * 上次成功响应正文的堆内存预算。RSS 正文随订阅数累积，仅按条数限制仍可能占满堆。
+     */
+    private static final long MAX_LAST_GOOD_BYTES = 64L * 1024 * 1024;
+    private static final AtomicLong LAST_GOOD_BYTES = new AtomicLong();
+
     private RssFetcher() {
     }
 
@@ -106,8 +112,8 @@ public final class RssFetcher {
         BACKOFF_UNTIL.entrySet().removeIf(entry -> entry.getValue() == null || entry.getValue() <= now);
         BACKOFF_LOGGED.removeIf(url -> !BACKOFF_UNTIL.containsKey(url));
         // 订阅被删除后 ETag 与退避记录没有入口清理，超过阈值时按时间淘汰最旧的一部分。
-        if (LAST_GOOD.size() > MAX_TRACKED_URLS) {
-            evictOldest(LAST_GOOD);
+        if (LAST_GOOD.size() > MAX_TRACKED_URLS || LAST_GOOD_BYTES.get() > MAX_LAST_GOOD_BYTES) {
+            evictLastGood();
         }
         if (BACKOFF_UNTIL.size() > MAX_TRACKED_URLS) {
             BACKOFF_UNTIL.clear();
@@ -126,22 +132,39 @@ public final class RssFetcher {
         return currentBatch;
     }
 
-    /**
-     * 按获取时间淘汰最旧的条目，保留较新的条件请求记录，避免整体清空导致重复全量下载。
-     */
-    private static void evictOldest(Map<String, Fetch> map) {
-        int target = MAX_TRACKED_URLS * 3 / 4;
-        int removeCount = map.size() - target;
-        if (removeCount <= 0) {
-            return;
+    private static void putLastGood(String url, Fetch fetch) {
+        Fetch previous = LAST_GOOD.put(url, fetch);
+        LAST_GOOD_BYTES.addAndGet(sizeOf(fetch) - sizeOf(previous));
+        if (LAST_GOOD.size() > MAX_TRACKED_URLS || LAST_GOOD_BYTES.get() > MAX_LAST_GOOD_BYTES) {
+            evictLastGood();
         }
-        List<Map.Entry<String, Fetch>> entries = new ArrayList<>(map.entrySet());
+    }
+
+    private static long sizeOf(Fetch fetch) {
+        return fetch == null ? 0L : (long) fetch.xml().length() * 2L;
+    }
+
+    /**
+     * 按获取时间淘汰最旧的条目，直到条数与正文堆占用同时回落到预算内。
+     */
+    private static void evictLastGood() {
+        List<Map.Entry<String, Fetch>> entries = new ArrayList<>(LAST_GOOD.entrySet());
         entries.sort(Comparator.comparingLong(entry ->
                 entry.getValue() == null ? 0L : entry.getValue().fetchedAt()));
-        for (int i = 0; i < removeCount && i < entries.size(); i++) {
-            Map.Entry<String, Fetch> entry = entries.get(i);
-            map.remove(entry.getKey(), entry.getValue());
+        int size = LAST_GOOD.size();
+        long bytes = LAST_GOOD_BYTES.get();
+        int targetSize = MAX_TRACKED_URLS * 3 / 4;
+        long targetBytes = MAX_LAST_GOOD_BYTES * 3 / 4;
+        for (Map.Entry<String, Fetch> entry : entries) {
+            if (size <= targetSize && bytes <= targetBytes) {
+                break;
+            }
+            if (LAST_GOOD.remove(entry.getKey(), entry.getValue())) {
+                size--;
+                bytes = Math.max(0L, bytes - sizeOf(entry.getValue()));
+            }
         }
+        LAST_GOOD_BYTES.set(bytes);
     }
 
     /**
@@ -291,7 +314,7 @@ public final class RssFetcher {
                 String body = res.body();
                 Assert.notBlank(body, "xml is blank");
                 Assert.isTrue(StrUtil.startWith(StrUtil.trim(body), '<'), "xml error");
-                LAST_GOOD.put(url, new Fetch(body, res.header(Header.ETAG), System.currentTimeMillis()));
+                putLastGood(url, new Fetch(body, res.header(Header.ETAG), System.currentTimeMillis()));
                 return body;
             });
 
