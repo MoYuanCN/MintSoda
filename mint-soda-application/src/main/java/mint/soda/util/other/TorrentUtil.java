@@ -390,6 +390,19 @@ public class TorrentUtil {
         }
     }
 
+    /** 在处理完结目录的剩余文件之前，先迁移下载器管理的任务。 */
+    public static void moveCompletedTorrents(Ani ani, String oldPath, String newPath) {
+        if (DOWNLOAD instanceof qBittorrent qb) {
+            qb.moveCompletedTorrents(oldPath, newPath);
+            return;
+        }
+
+        List<TorrentsInfo> torrents = findTorrentsInfosByAni(ani);
+        for (TorrentsInfo torrent : torrents) {
+            setSavePath(torrent, newPath);
+        }
+    }
+
     /**
      * 初始化下载工具
      */

@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
+import com.google.gson.annotations.SerializedName;
 
 import java.io.Serializable;
 import java.util.List;
@@ -23,6 +24,10 @@ public class qBittorrentTorrentsInfo extends TorrentsInfo implements Serializabl
      */
     @Schema(description = "标签")
     private String tags;
+
+    /** qBittorrent 报告的实际内容路径，用于确认磁盘上的迁移结果。 */
+    @SerializedName("content_path")
+    private String contentPath;
 
     public TorrentsInfo toTorrentsInfo() {
         // 将标签转换为 List

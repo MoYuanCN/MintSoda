@@ -559,29 +559,19 @@ public class AniUtil {
         DownloadService downloadService = SpringUtil.getBean(DownloadService.class);
         String oldPath = downloadService.getDownloadPath(ani);
 
-        List<TorrentsInfo> torrentsInfos = TorrentUtil.findTorrentsInfosByAni(ani);
-
         // 新文件路径
         String completedPathTemplate = ani.getCustomCompleted() ? ani.getCustomCompletedPathTemplate() : config.getCompletedPathTemplate();
         String newPath = downloadService.getDownloadPath(ani, completedPathTemplate);
 
-        if (!FileUtil.exist(oldPath)) {
-            // 旧位置不存在
+        if (!FileUtil.exist(oldPath) || FileUtil.equals(new File(oldPath), new File(newPath))) {
+            // 源目录不存在，或完结目录与源目录相同。
             return;
         }
 
         FileUtil.mkdir(newPath);
 
-        // 修改任务位置
-        for (TorrentsInfo torrentsInfo : torrentsInfos) {
-            // 修改保存位置
-            TorrentUtil.setSavePath(torrentsInfo, newPath);
-        }
-
-        // 下载器修改保存位置后，短暂等待其处理，再迁移旧目录中剩余的文件。
-        if (!torrentsInfos.isEmpty()) {
-            ThreadUtil.sleep(3000);
-        }
+        // 下载器迁移失败时，保留源目录供后续处理。
+        TorrentUtil.moveCompletedTorrents(ani, oldPath, newPath);
 
         File[] files = FileUtils.listFiles(oldPath);
 
