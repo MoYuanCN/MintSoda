@@ -213,6 +213,7 @@ let start = () => {
   startLoading.value = true
   http.startCollection(data.value)
       .then((res) => {
+        clearTorrent()
         ElMessageBox.confirm(
             res.message,
             'success',
@@ -223,7 +224,10 @@ let start = () => {
               center: true,
               showCancelButton: false
             }
-        )
+        ).catch(() => {
+        })
+      })
+      .catch(() => {
       })
       .finally(() => {
         startLoading.value = false
@@ -234,6 +238,7 @@ let downloadPathLoading = ref(false)
 const useCollectionPath = ref(false)
 const pathEdited = ref(false)
 let refreshTimer
+let pathVersion = 0
 
 /**
  * 重新计算合集保存位置。服务端会优先使用设置中的合集保存位置，
@@ -245,9 +250,14 @@ const refreshCollectionPath = (notify = false) => {
   if (!data.value.show) {
     return Promise.resolve()
   }
+  const version = ++pathVersion
   downloadPathLoading.value = true
   return http.collectionDownloadPath(data.value.ani)
       .then(res => {
+        // 只采用最后一次请求的结果，避免慢响应覆盖新路径。
+        if (version !== pathVersion) {
+          return
+        }
         useCollectionPath.value = Boolean(res.data.useCollectionPath)
         // 始终展示实际会使用的路径；使用合集位置时输入框只读。
         data.value.ani.customDownloadPathTemplate = res.data.downloadPath
@@ -258,8 +268,12 @@ const refreshCollectionPath = (notify = false) => {
           ElMessage.success(t('savepathupdated'))
         }
       })
+      .catch(() => {
+      })
       .finally(() => {
-        downloadPathLoading.value = false
+        if (version === pathVersion) {
+          downloadPathLoading.value = false
+        }
       })
 }
 
@@ -295,6 +309,8 @@ let bgmAdd = (bgm) => {
         data.value.ani.exclude = ['^(SPs?|CDs|Scans|PV|menu)/', 'Fonts|NCED|NCOP|Mini anime']
         refreshCollectionPath()
       })
+      .catch(() => {
+      })
       .finally(() => {
         loading.value = false
       })
@@ -311,6 +327,8 @@ let uploadCallback = (res, file) => {
           ElMessage.success(t('subgroupupdatedto', {subgroup: res.data}))
         }
       })
+      .catch(() => {
+      })
 }
 
 let data = ref({
@@ -323,12 +341,18 @@ let data = ref({
 let dialogVisible = ref(false)
 
 let show = () => {
-  data.value.show = false
+  clearTimeout(refreshTimer)
+  pathVersion++
+  // 每次打开都使用独立的默认对象，避免上一次编辑残留。
+  data.value = {
+    filename: '',
+    torrent: '',
+    ani: JSON.parse(JSON.stringify(aniData)),
+    show: false,
+  }
   useCollectionPath.value = false
   pathEdited.value = false
-  data.value.ani.title = ''
-  data.value.torrent = ''
-  data.value.filename = ''
+  downloadPathLoading.value = false
   dialogVisible.value = true
 }
 

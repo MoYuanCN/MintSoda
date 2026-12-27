@@ -7,6 +7,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum TorrentsTagEnum {
     MINT_SODA("MintSoda"),
+    COLLECTION("MintSoda合集下载"),
     RENAME("RENAME"),
     STANDBY_RSS("备用RSS"),
     DOWNLOAD_COMPLETE("下载完成");

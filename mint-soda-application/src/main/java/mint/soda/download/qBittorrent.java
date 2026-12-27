@@ -588,6 +588,7 @@ public class qBittorrent implements BaseDownload {
                 continue;
             }
             if (TorrentsTagEnum.matches(tag)
+                    || TorrentsTagEnum.COLLECTION.getValue().equals(tag)
                     || TorrentsTagEnum.RENAME.getValue().equals(tag)
                     || TorrentsTagEnum.STANDBY_RSS.getValue().equals(tag)
                     || TorrentsTagEnum.DOWNLOAD_COMPLETE.getValue().equals(tag)) {

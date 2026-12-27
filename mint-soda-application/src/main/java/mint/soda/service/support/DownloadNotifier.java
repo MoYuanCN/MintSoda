@@ -52,6 +52,10 @@ public final class DownloadNotifier {
         if (!Boolean.TRUE.equals(TorrentUtil.addTags(torrentsInfo, TorrentsTagEnum.DOWNLOAD_COMPLETE.getValue()))) {
             return;
         }
+        // 合集任务没有对应的订阅，跳过反查订阅、通知与完结迁移。
+        if (tags.contains(TorrentsTagEnum.COLLECTION.getValue())) {
+            return;
+        }
 
         Optional<Ani> aniOpt = resolver.apply(torrentsInfo);
         if (aniOpt.isEmpty()) {

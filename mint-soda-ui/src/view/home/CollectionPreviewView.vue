@@ -44,23 +44,33 @@ let loading = ref(false)
 let list = ref([])
 
 let subgroup = ref('')
+let loadVersion = 0
 
 let show = () => {
   subgroup.value = ''
   dialogVisible.value = true
   loading.value = true
+  list.value = []
+  const version = ++loadVersion
   http.previewCollection(props.data)
       .then(res => {
-        list.value = res.data
+        if (version !== loadVersion) {
+          return
+        }
+        list.value = res.data ?? []
         subgroup.value = getSubgroup()
       })
+      .catch(() => {
+      })
       .finally(() => {
-        loading.value = false
+        if (version === loadVersion) {
+          loading.value = false
+        }
       })
 }
 
 let getSubgroup = () => {
-  if (!list.value) {
+  if (!Array.isArray(list.value)) {
     return ''
   }
 
@@ -70,11 +80,7 @@ let getSubgroup = () => {
       .filter(item => item)
       .map(item => item[1])
 
-  if (subgroups) {
-    return subgroups[0]
-  }
-
-  return ''
+  return subgroups[0] ?? ''
 }
 
 let closeAlert = () => {
