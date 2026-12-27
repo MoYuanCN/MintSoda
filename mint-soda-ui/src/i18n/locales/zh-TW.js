@@ -912,4 +912,8 @@ export default {
   "syncrulesnone": "所有訂閱都已包含這些規則，無需同步",
   "globalsyncrulestooltip": "把目前全域規則一次同步到所有訂閱",
   "syncallsubscriptions": "同步到全部訂閱",
+  "savecurrentsection": "儲存目前分塊",
+  "saveallsections": "儲存所有分塊",
+  "discardcurrentsection": "放棄目前分塊",
+  "unsavedsectioncount": "共 {n} 個分塊未儲存",
 }

@@ -912,4 +912,8 @@ export default {
   "syncrulesnone": "所有订阅都已包含这些规则，无需同步",
   "globalsyncrulestooltip": "把当前全局规则一键同步到所有订阅",
   "syncallsubscriptions": "同步到全部订阅",
+  "savecurrentsection": "保存当前分块",
+  "saveallsections": "保存全部分块",
+  "discardcurrentsection": "放弃当前分块",
+  "unsavedsectioncount": "共 {n} 个分块未保存",
 }

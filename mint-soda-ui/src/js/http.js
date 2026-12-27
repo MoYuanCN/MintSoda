@@ -17,6 +17,22 @@ export let publicSettings = () => api.post('api/publicSettings')
 export let setConfig = (config) => api.post('api/setConfig', config);
 
 /**
+ * 获取配置分块清单
+ */
+export let configSections = () => api.post('api/config/sections')
+
+/**
+ * 按分块读取设置
+ */
+export let configSection = (section) => api.post(`api/config/section?section=${encodeURIComponent(section)}`)
+
+/**
+ * 按分块保存设置
+ */
+export let setConfigSection = (section, config) =>
+    api.post(`api/setConfig/section?section=${encodeURIComponent(section)}`, config)
+
+/**
  * 同步全局规则到所有订阅
  * @param payload {exclude, match, reverseMatch, mode}
  * @returns {Promise<unknown>}

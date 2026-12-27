@@ -912,4 +912,8 @@ export default {
   "syncrulesnone": "All subscriptions already include these rules; nothing to sync",
   "globalsyncrulestooltip": "Sync the current global rules to all subscriptions in one click",
   "syncallsubscriptions": "Sync to all subscriptions",
+  "savecurrentsection": "Save current section",
+  "saveallsections": "Save all sections",
+  "discardcurrentsection": "Discard current section",
+  "unsavedsectioncount": "{n} unsaved sections in total",
 }

@@ -44,7 +44,11 @@
           </header>
           <el-scrollbar class="settings-scrollbar">
             <div class="settings-panel-content">
-              <component :is="activeComponent" :config="config" @request-save="saveConfig"/>
+              <div v-if="activeSectionLoading" class="config-skeleton">
+                <el-skeleton :rows="4" animated/>
+              </div>
+              <component v-else :is="activeComponent" :config="config"
+                         @request-save="saveConfig(activeName)"/>
             </div>
           </el-scrollbar>
         </section>
@@ -60,12 +64,22 @@
     <div class="config-savebar" :class="{'is-dirty': dirty}">
       <el-text class="config-savebar-text" size="small">
         {{ dirty ? $t('nunsavedchanges', {n: changedKeys.length}) : $t('allchangessaved') }}
-        <span class="config-savebar-tip">{{ $t('ctrlstosave') }}</span>
+        <span v-if="dirtySections.length > 1" class="config-savebar-tip">
+          {{ $t('unsavedsectioncount', {n: dirtySections.length}) }}
+        </span>
+        <span v-else class="config-savebar-tip">{{ $t('ctrlstosave') }}</span>
       </el-text>
       <div class="config-savebar-actions">
-        <el-button bg text :disabled="!dirty || saving" @click="discardChanges">{{ $t('discardchanges') }}</el-button>
-        <el-button type="primary" :disabled="!dirty" :loading="saving" @click="saveConfig">
-          {{ $t('savesettings') }}
+        <el-button bg text :disabled="!activeDirty || saving" @click="discardChanges">
+          {{ $t('discardcurrentsection') }}
+        </el-button>
+        <el-button v-if="dirtySections.length > 1" :disabled="saving" :loading="savingAll"
+                   @click="saveAllSections">
+          {{ $t('saveallsections') }}
+        </el-button>
+        <el-button type="primary" :disabled="!activeDirty || saving" :loading="saving"
+                   @click="saveConfig(activeName)">
+          {{ $t('savecurrentsection') }}
         </el-button>
       </div>
     </div>
@@ -103,8 +117,12 @@ const loading = ref(true)
 const searchText = ref('')
 const activeName = ref('appearance')
 
-const config = ref(configData)
-const baseline = ref('')
+const config = ref(JSON.parse(JSON.stringify(configData)))
+const sectionMeta = ref([])
+const sectionBaselines = ref({})
+const sectionLoaded = ref({})
+const sectionLoading = ref({})
+const savingAll = ref(false)
 const ruleSyncDialogRef = ref()
 
 const groups = [
@@ -248,92 +266,59 @@ const stableStringify = value => JSON.stringify(value, (key, item) => {
   return item
 })
 
-// 逐键比较即可得出是否有改动，避免每次渲染都重新序列化整份设置。
-const changedKeys = computed(() => {
-  if (!baseline.value) return []
-  const current = normalize(config.value)
-  const saved = JSON.parse(baseline.value)
-  const keys = new Set([...Object.keys(current), ...Object.keys(saved)])
-  return [...keys].filter(key => stableStringify(current[key]) !== stableStringify(saved[key]))
-})
+// 分块由服务端白名单定义，逐块比较与保存，避免整份配置一次性推送。
+const sectionKeys = section => sectionMeta.value.find(item => item.id === section)?.keys || []
+const sectionWritable = section => sectionMeta.value.find(item => item.id === section)?.writable !== false
 
+const dirtyKeys = section => {
+  const baseline = sectionBaselines.value[section]
+  if (!baseline || !sectionLoaded.value[section]) return []
+  const saved = JSON.parse(baseline)
+  return sectionKeys(section).filter(key =>
+      stableStringify(config.value[key]) !== stableStringify(saved[key]))
+}
+
+const changedKeys = computed(() => [...new Set(
+    Object.keys(sectionLoaded.value)
+        .filter(section => sectionLoaded.value[section])
+        .flatMap(dirtyKeys)
+)])
 const dirty = computed(() => changedKeys.value.length > 0)
+const activeDirty = computed(() => dirtyKeys(activeName.value).length > 0)
+const dirtySections = computed(() => Object.keys(sectionLoaded.value)
+    .filter(section => sectionLoaded.value[section] && dirtyKeys(section).length > 0))
+const isTabDirty = tabName => dirtyKeys(tabName).length > 0
+const activeSectionLoading = computed(() =>
+    !sectionLoaded.value[activeName.value] || !!sectionLoading.value[activeName.value])
 
 const RULE_SYNC_KEYS = new Set(['exclude', 'globalMatch', 'globalReverseMatchRules'])
 
-const tabKeyMap = {
-  appearance: new Set([
-    'accentColor', 'themeDynamicColor', 'cardOpacity', 'cardBlur', 'appCornerRadius',
-    'navOpacity', 'navBlur', 'dialogOpacity', 'dialogBlur',
-    'appBackgroundImage', 'appBackgroundImageDark', 'loginBackgroundImage', 'loginBackgroundImageDark',
-    'backgroundBlur', 'backgroundOpacity', 'loginLogoImage', 'appLogoImage',
-    'customCss', 'customJs', 'sortType',
-    'appFontFamily', 'appFontBuiltin', 'appFontFile', 'appFontSize', 'appTextColor', 'appFontBold'
-  ]),
-  subscription: new Set([
-    'rss', 'rssSleepSeconds', 'rssConcurrency', 'rssTimeout',
-    'fileExist', 'skip5', 'omit', 'updateTotalEpisodeNumber', 'forceUpdateTotalEpisodeNumber',
-    'autoDisabled', 'autoDisabledMode', 'completed', 'completedPathTemplate', 'standbyRss', 'coexist',
-    'downloadNew', 'titleYear', 'offset', 'offsetType', 'bgmJpName', 'bgmImageSize',
-    'customEpisode', 'customEpisodeStr', 'customEpisodeGroupIndex',
-    'enabledExclude', 'importExclude', 'enabledGlobalMatch', 'importGlobalMatch',
-    'enabledGlobalReverseMatch', 'importGlobalReverseMatch'
-  ]),
-  download: new Set([
-    'rename', 'renameSleepSeconds', 'renameTemplate', 'maxFileNameBytes',
-    'renameDelYear', 'renameDelTmdbId', 'subtitleIndependentFolderEnabled',
-    'subtitleIndependentFolderName',
-    'downloadToolType', 'downloadToolHost', 'downloadToolPassword', 'qbAuthType',
-    'qbUsername', 'qbPassword', 'qbUseDownloadPath', 'qbContentLayout',
-    'ratioLimit', 'seedingTimeLimit', 'inactiveSeedingTimeLimit', 'upLimit', 'dlLimit',
-    'downloadCount', 'delayedDownload', 'downloadRetry', 'customTags',
-    'downloadPathTemplate', 'ovaDownloadPathTemplate', 'collectionDownloadPathTemplate',
-    'delete', 'awaitStalledUP', 'deleteStandbyRSSOnly',
-    'priorityKeywordsEnable', 'priorityKeywords'
-  ]),
-  match: new Set(['exclude', 'globalMatch', 'globalReverseMatchRules', 'reverseMatchMissBehavior']),
-  notification: new Set(['notificationConfigList', 'notificationTemplateList', 'notificationStatusStyles']),
-  metadata: new Set([
-    'mikanHost', 'bgmApi', 'bgmTokenType', 'bgmToken', 'bgmAppID', 'bgmAppSecret',
-    'bgmRefreshToken', 'bgmRedirectUri', 'tmdb', 'tmdbId', 'tmdbIdPlexMode',
-    'tmdbLanguage', 'tmdbRomaji', 'tmdbOriginalName', 'tmdbAnime',
-    'tmdbApiKey', 'tmdbApi', 'tmdbImage', 'githubToken'
-  ]),
-  network: new Set(['proxy', 'proxyHost', 'proxyPort', 'proxyType', 'proxyUsername', 'proxyPassword', 'proxyList']),
-  security: new Set([
-    'login', 'loginEffectiveHours', 'multiLoginForbidden', 'verifyLoginIp', 'limitLoginAttempts',
-    'innerIP', 'allowCors', 'ipWhitelist', 'ipWhitelistStr',
-    'reverseProxyTrustIpListEnabled', 'reverseProxyTrustIpList', 'apiKey'
-  ]),
-  system: new Set([
-    'configBackup', 'configBackupDay', 'cacheAutoClear', 'cacheAutoClearHours',
-    'cacheLastClearTime', 'logsMax', 'debug', 'autoUpdate', 'autoStart'
-  ]),
-  developer: new Set(['developerOptionsEnabled', 'customTorrentUrl', 'customUserAgent', 'devHttpTrace']),
-  about: new Set(['gitInfo', 'version', 'branch', 'shortCommitId', 'commitId', 'uuid'])
-}
-
-const classifyKey = key => {
-  for (const [tab, keys] of Object.entries(tabKeyMap)) {
-    if (keys.has(key)) return tab
-  }
-  return 'system'
-}
-
-const isTabDirty = tabName => changedKeys.value.some(key => classifyKey(key) === tabName)
-
-const loadConfig = (silent = false) => {
-  if (!silent) loading.value = true
-  return http.config()
+const refreshSection = section => {
+  sectionLoading.value = {...sectionLoading.value, [section]: true}
+  return http.configSection(section)
       .then(res => {
-        config.value = res.data
-        baseline.value = stableStringify(normalize(res.data))
-        applyUiCustomization(res.data)
+        const data = normalize(res.data)
+        Object.assign(config.value, data)
+        sectionBaselines.value = {...sectionBaselines.value, [section]: stableStringify(data)}
+        sectionLoaded.value = {...sectionLoaded.value, [section]: true}
+        if (section === 'appearance') applyUiCustomization(config.value)
       })
       .finally(() => {
-        if (!silent) loading.value = false
+        sectionLoading.value = {...sectionLoading.value, [section]: false}
       })
 }
+
+const loadSection = (section, silent = false) => {
+  if (!section || sectionLoading.value[section] || sectionLoaded.value[section]) return Promise.resolve()
+  if (!silent) loading.value = true
+  return refreshSection(section).finally(() => {
+    if (!silent) loading.value = false
+  })
+}
+
+watch(activeName, name => {
+  loadSection(name, true)
+})
 
 // 与后端 CredentialUtils 保持一致的最短密码长度。
 const PASSWORD_MIN_LENGTH = 8
@@ -354,49 +339,67 @@ const checkPasswordStrength = password => {
   return ''
 }
 
-const validateConfig = value => {
-  const username = (value.login?.username || '').trim()
-  // 只校验新用户名，历史配置中的用户名不阻止保存其他设置。
-  const savedUsername = baseline.value ? (JSON.parse(baseline.value).login?.username || '').trim() : username
-  if (username !== savedUsername && !/^[A-Za-z0-9_-]{3,32}$/.test(username)) {
-    return t('usernamemustbe332lettersdigitsunderscoresorh')
+const validateConfig = (value, section) => {
+  const keys = new Set(sectionKeys(section))
+  if (keys.has('login')) {
+    const username = (value.login?.username || '').trim()
+    // 只校验新用户名，历史配置中的用户名不阻止保存其他设置。
+    const savedUsername = (JSON.parse(sectionBaselines.value[section] || '{}').login?.username || '').trim()
+    if (username !== savedUsername && !/^[A-Za-z0-9_-]{3,32}$/.test(username)) {
+      return t('usernamemustbe332lettersdigitsunderscoresorh')
+    }
+    const passwordError = checkPasswordStrength((value.login?.password || '').trim())
+    if (passwordError) return passwordError
   }
-  const passwordError = checkPasswordStrength((value.login?.password || '').trim())
-  if (passwordError) return passwordError
-  const interval = Number(value.rssSleepSeconds)
-  if (!Number.isFinite(interval) || interval < 1) {
-    return t('rssrefreshintervalmustbeatleastonesecond')
+  if (keys.has('rssSleepSeconds')) {
+    const interval = Number(value.rssSleepSeconds)
+    if (!Number.isFinite(interval) || interval < 1) {
+      return t('rssrefreshintervalmustbeatleastonesecond')
+    }
   }
-  const renameInterval = Number(value.renameSleepSeconds)
-  if (!Number.isFinite(renameInterval) || renameInterval < 1) {
-    return t('renameintervalmustbeatleastonesecond')
+  if (keys.has('renameSleepSeconds')) {
+    const renameInterval = Number(value.renameSleepSeconds)
+    if (!Number.isFinite(renameInterval) || renameInterval < 1) {
+      return t('renameintervalmustbeatleastonesecond')
+    }
   }
   // 旧配置可能还没有并发字段，缺省时交给服务端补默认值。
-  if (value.rssConcurrency !== undefined && value.rssConcurrency !== null) {
+  if (keys.has('rssConcurrency') && value.rssConcurrency !== undefined && value.rssConcurrency !== null) {
     const concurrency = Number(value.rssConcurrency)
     if (!Number.isFinite(concurrency) || concurrency < 1 || concurrency > 16) {
       return t('rssconcurrencymustbebetweenand')
     }
   }
-  const timeout = Number(value.rssTimeout)
-  if (!Number.isFinite(timeout) || timeout < 1) {
-    return t('rsstimeoutmustbeatleastonesecond')
+  if (keys.has('rssTimeout')) {
+    const timeout = Number(value.rssTimeout)
+    if (!Number.isFinite(timeout) || timeout < 1) {
+      return t('rsstimeoutmustbeatleastonesecond')
+    }
   }
-  for (const template of value.notificationTemplateList || []) {
-    if (template?.type !== 'JSON') continue
-    const body = (template.content || '').trim()
-    if (!body) continue
-    try {
-      JSON.parse(body)
-    } catch {
-      return t('jsontemplateisnotvalidjson', {name: template.name || t('untitled')})
+  if (keys.has('notificationTemplateList')) {
+    for (const template of value.notificationTemplateList || []) {
+      if (template?.type !== 'JSON') continue
+      const body = (template.content || '').trim()
+      if (!body) continue
+      try {
+        JSON.parse(body)
+      } catch {
+        return t('jsontemplateisnotvalidjson', {name: template.name || t('untitled')})
+      }
     }
   }
   return ''
 }
 
-const buildPayload = () => {
-  const payload = JSON.parse(JSON.stringify(config.value))
+const buildPayload = section => {
+  const saved = JSON.parse(sectionBaselines.value[section] || '{}')
+  const payload = {}
+  for (const key of sectionKeys(section)) {
+    const current = config.value[key]
+    payload[key] = current === undefined
+        ? (saved[key] ?? null)
+        : JSON.parse(JSON.stringify(current))
+  }
   if (payload.login) {
     const username = (payload.login.username || '').trim()
     const password = (payload.login.password || '').trim()
@@ -404,28 +407,30 @@ const buildPayload = () => {
     // 留空表示不修改密码，服务端会保留原密码摘要。
     payload.login.password = password ? md5(password) : ''
   }
-  payload.qbUsername = (payload.qbUsername || '').trim()
-  payload.downloadToolHost = (payload.downloadToolHost || '').trim()
-  payload.proxyHost = (payload.proxyHost || '').trim()
+  for (const key of ['qbUsername', 'downloadToolHost', 'proxyHost']) {
+    if (key in payload && typeof payload[key] === 'string') payload[key] = payload[key].trim()
+  }
   return payload
 }
 
-const saveConfig = () => {
-  if (saving.value || !dirty.value) return
-  const error = validateConfig(config.value)
+const saveConfig = section => {
+  if (saving.value || savingAll.value || !section || !sectionWritable(section)) return
+  const keys = dirtyKeys(section)
+  if (!keys.length) return
+  const error = validateConfig(config.value, section)
   if (error) {
     ElMessage.error(error)
     return
   }
   saving.value = true
   // 保存前记录全局规则的变化，保存成功后询问是否同步到所有订阅。
-  const changedRuleKeys = changedKeys.value.filter(key => RULE_SYNC_KEYS.has(key))
-  http.setConfig(buildPayload())
+  const changedRuleKeys = keys.filter(key => RULE_SYNC_KEYS.has(key))
+  http.setConfigSection(section, buildPayload(section))
       .then(res => {
         ElMessage.success(res.message)
         window.$reLoadList?.()
         // 以服务端归一化后的结果作为新的基线，密码输入框保持为空。
-        return loadConfig(true).then(() => {
+        return refreshSection(section).then(() => {
           if (changedRuleKeys.length) {
             ruleSyncDialogRef.value?.open(changedRuleKeys)
           }
@@ -436,19 +441,47 @@ const saveConfig = () => {
       })
 }
 
+const saveAllSections = async () => {
+  if (saving.value || savingAll.value) return
+  const sections = dirtySections.value.filter(sectionWritable)
+  if (!sections.length) return
+  savingAll.value = true
+  try {
+    for (const section of sections) {
+      const error = validateConfig(config.value, section)
+      if (error) {
+        ElMessage.error(error)
+        return
+      }
+      await http.setConfigSection(section, buildPayload(section))
+      await refreshSection(section)
+    }
+    ElMessage.success(t('saved'))
+    window.$reLoadList?.()
+  } finally {
+    savingAll.value = false
+  }
+}
+
 const discardChanges = () => {
-  if (!dirty.value) return
-  ElMessageBox.confirm(t('unsavedchangeswillbediscardedandthelastsaved'), t('discardchanges'), {
+  const section = activeName.value
+  if (!dirtyKeys(section).length) return
+  ElMessageBox.confirm(t('unsavedchangeswillbediscardedandthelastsaved'), t('discardcurrentsection'), {
     confirmButtonText: t('discardchanges-2'),
     cancelButtonText: t('keepediting'),
     type: 'warning'
   })
       .then(() => {
-        config.value = JSON.parse(baseline.value)
-        applyUiCustomization(config.value)
+        applySectionBaseline(section)
         ElMessage.info(t('restoredthelastsavedsettings'))
       })
       .catch(() => {})
+}
+
+const applySectionBaseline = section => {
+  const saved = JSON.parse(sectionBaselines.value[section] || '{}')
+  for (const key of sectionKeys(section)) config.value[key] = saved[key]
+  applyUiCustomization(config.value)
 }
 
 /**
@@ -456,9 +489,9 @@ const discardChanges = () => {
  * 页面在 KeepAlive 中会被缓存，离开时必须真正丢弃改动，提示才与实际行为一致。
  */
 const restoreBaseline = () => {
-  if (!baseline.value) return
-  config.value = JSON.parse(baseline.value)
-  applyUiCustomization(config.value)
+  for (const section of Object.keys(sectionLoaded.value)) {
+    if (sectionLoaded.value[section]) applySectionBaseline(section)
+  }
 }
 
 onBeforeRouteLeave(async () => {
@@ -485,18 +518,27 @@ useEventListener(window, 'beforeunload', event => {
 useEventListener(window, 'keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault()
-    saveConfig()
+    saveConfig(activeName.value)
   }
 })
 
 onMounted(() => {
-  loadConfig()
+  loading.value = true
+  http.configSections()
+      .then(res => {
+        sectionMeta.value = Array.isArray(res.data) ? res.data : []
+        return loadSection(activeName.value, true)
+      })
+      .catch(() => {})
+      .finally(() => {
+        loading.value = false
+      })
 })
 
 onActivated(() => {
-  // 没有未保存修改时，重新读取一次，避免展示被其它页面改动过的旧配置。
-  if (!dirty.value && !loading.value) {
-    loadConfig(true)
+  // 没有未保存修改时，重新读取当前分块，避免展示被其它页面改动过的旧配置。
+  if (!dirty.value && !loading.value && sectionLoaded.value[activeName.value]) {
+    refreshSection(activeName.value).catch(() => {})
   }
 })
 </script>
