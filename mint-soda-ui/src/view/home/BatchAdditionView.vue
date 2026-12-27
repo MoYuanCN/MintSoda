@@ -198,6 +198,7 @@ defineExpose({open, openRequests})
   gap: 6px;
   min-width: 0;
   max-width: 220px;
+  overflow: hidden;
 }
 
 .batch-tab-cover {
@@ -209,6 +210,7 @@ defineExpose({open, openRequests})
 }
 
 .batch-tab-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

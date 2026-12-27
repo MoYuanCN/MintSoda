@@ -261,7 +261,7 @@ onBeforeUnmount(() => {
     bottom: 0;
     z-index: 10;
     width: 100%;
-    height: 58px;
+    height: calc(58px + env(safe-area-inset-bottom, 0px));
     padding-bottom: env(safe-area-inset-bottom, 0px);
     border-top: 1px solid var(--el-border-color-light);
     border-left: none;
