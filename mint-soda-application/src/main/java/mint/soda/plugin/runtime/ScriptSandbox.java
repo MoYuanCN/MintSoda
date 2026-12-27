@@ -59,7 +59,11 @@ public final class ScriptSandbox extends ContextFactory {
         try {
             return task.run(cx);
         } finally {
-            deadline.set(previous == 0L ? null : previous);
+            if (previous == 0L) {
+                deadline.remove();
+            } else {
+                deadline.set(previous);
+            }
             Context.exit();
         }
     }
