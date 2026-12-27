@@ -8,7 +8,7 @@ MintSoda 的后端对外只有一个 HTTP 入口：默认监听 `17789` 端口�
 
 - **协议**：默认明文 HTTP，建议置于 HTTPS 反向代理之后。
 - **前缀**：所有接口形如 `http(s)://<主机>:17789/api/<路径>`。
-- **方法**：业务接口统一使用 `POST`；文件、图片、日志压缩包、备份导出与日历使用 `GET`。参数放在 JSON 请求体或查询参数中，两者可同时使用。
+- **方法**：业务接口使用 `POST`；文件、图片、日志压缩包、备份导出与日历使用 `GET`。参数放在 JSON 请求体或查询参数中，两者可同时使用。
 - **编码**：请求与响应均为 UTF-8，`Content-Type: application/json`（文件上传除外）。
 - **大小限制**：上传请求体上限 200MB；插件自定义接口的请求体上限 256KB。
 - **路径匹配**：控制器路径不区分大小写。
@@ -20,7 +20,7 @@ MintSoda 的后端对外只有一个 HTTP 入口：默认监听 `17789` 端口�
 | 方式 | 传递位置 | 说明 |
 | --- | --- | --- |
 | JWT | 请求头 `Authorization` | 登录返回的令牌，前端默认使用该方式 |
-| 表单 / 查询参数 | `s` 参数 | 便于浏览器直接打开或脚本拼接 |
+| 表单 / 查询参数 | `s` 参数 | 适合在浏览器直接打开或由脚本拼接 |
 | API Key | 请求头 `api-key`、`x-api-key`、`s`，或同名参数 | 需先在设置中生成 API Key；为空时不生效 |
 | IP 白名单 | 来源 IP | 开启后按单 IP、通配符、CIDR 或区间匹配 |
 
@@ -67,7 +67,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 注意：
 
 - **HTTP 状态码始终是 200**（文件下载与静态资源除外），是否成功以 `code` 为准。
-- 业务异常由 `CustomExceptionHandler` 统一转换为 `Result`，不要在脚本里依赖异常栈。
+- 业务异常由 `CustomExceptionHandler` 转换为 `Result`，不要在脚本里依赖异常栈。
 - 前端在收到 `code === 403` 时会清空本地令牌，脚本调用时需自行处理重新登录。
 
 ## 公开接口
@@ -178,7 +178,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | --- | --- | --- |
 | `/api/testNotification` | POST | 用给定通知配置发送测试消息 |
 | `/api/newNotification` | POST | 生成一条带默认模板的通知配置 |
-| `/api/getTgUpdates` | POST | 获取 Telegram 最近会话，便于选择目标 |
+| `/api/getTgUpdates` | POST | 获取 Telegram 最近会话，用于选择目标 |
 | `/api/getEmbyViews` | POST | 获取 Emby 媒体库列表 |
 
 ### 日志

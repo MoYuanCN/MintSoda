@@ -1,14 +1,14 @@
 # AGENTS.md
 
-本文件面向在本仓库工作的 AI 编码代理与协作者，说明项目定位、构建方式与必须遵守的约定。文档总索引见 `docs/README.md`；用户功能说明见 `docs/USER_GUIDE.md`，接口清单见 `docs/API.md`，配置字段清单见 `docs/CONFIG.md`，开发与提交流程见 `docs/DEVELOPMENT.md`、`docs/CONTRIBUTING.md`，安全要求见 `docs/SECURITY.md`，功能边界与实现约定见 `docs/SPECIAL_FEATURE.md`，多语言流程见 `docs/I18N.md`。
+本文件面向在本仓库工作的 AI 编码代理与协作者，说明项目定位、构建方式与必须遵守的约定。文档总索引见 `docs/README.md`，各文档入口：用户功能 `docs/USER_GUIDE.md`、接口 `docs/API.md`、配置字段 `docs/CONFIG.md`、开发与提交 `docs/DEVELOPMENT.md` / `docs/CONTRIBUTING.md`、安全 `docs/SECURITY.md`、功能边界 `docs/SPECIAL_FEATURE.md`、多语言 `docs/I18N.md`。
 
 ## 项目定位
 
-MintSoda 是独立演进的番剧订阅与下载服务：通过 RSS 订阅番剧，统一匹配规则后调用 qBittorrent 下载，并提供 Vue WebUI 管理订阅、规则与通知。
+MintSoda 是独立演进的番剧订阅与下载服务：通过 RSS 订阅番剧，按匹配规则筛选后调用 qBittorrent 下载，并提供 Vue WebUI 管理订阅、规则与通知。
 
 - 运行平台：Linux 与 Windows（JAR；Windows 另有 EXE）。
 - 不维护 Docker、容器发布与 macOS 打包，不要重新引入。
-- 对外可见的标识、包名、Maven 坐标与目录统一使用 MintSoda / mint.soda / mint-soda，不再沿用历史名称；功能取舍集中在单一 qBittorrent 下载器、匹配规则、通知模板与外观设置。
+- 对外可见的标识、包名、Maven 坐标与目录使用 MintSoda / mint.soda / mint-soda，不再沿用历史名称；功能取舍集中在单一 qBittorrent 下载器、匹配规则、通知模板与外观设置。
 
 ## 技术栈与目录
 
@@ -23,7 +23,7 @@ MintSoda 是独立演进的番剧订阅与下载服务：通过 RSS 订阅番剧
 | `docs/` | 文档索引、用户指南、API 参考、配置参考、开发指南、功能与实现、贡献规范、安全说明、插件开发指南、多语言说明 |
 | `.github/workflows/` | 持续集成（PR / 推送到 main / 手动）、手动发布与旧版本清理；`.github/actions/build-artifacts/` 为共用构建步骤 |
 
-后端入口为 `mint-soda-application/src/main/java/mint/soda/MintSodaApplication.java`；默认端口 17789，接口统一挂在 `/api` 前缀下。
+后端入口为 `mint-soda-application/src/main/java/mint/soda/MintSodaApplication.java`；默认端口 17789，接口挂在 `/api` 前缀下。
 
 ## 构建与运行
 
@@ -40,7 +40,11 @@ bash ./package.sh
 - `package.sh` 使用 Maven `windows` profile，同时产出 `mint-soda-application/target/MintSoda.jar` 与 `mint-soda-application/target/MintSoda.exe`。
 - `linux/install.sh` 是一键安装入口（安装到当前目录并注册 systemd），`linux/mintsoda` 是配套的交互菜单脚本；`linux/install-legacy.sh` 保留为安装到 `/opt/mint-soda` 的旧方式。
 - 前端单独调试：在 `mint-soda-ui/` 下用 `pnpm install` 与 `pnpm dev`（可使用 Maven 下载到 `mint-soda-ui/node/` 的 pnpm），Vite 端口 37789，并将 `/api` 代理到本地后端。
-- 运行时可用的环境变量/参数：`CONFIG`/`--config=` 指定配置目录（目录名为 `config` 时数据目录为同级 `data/`）；未指定时程序目录下的 `config/` 或 `data/` 优先于工作目录，便于挂载；`MCP_ENABLED`/`--mcp-enabled=` 与 `SWAGGER_ENABLED`/`--swagger-enabled=` 打开默认关闭的 MCP 与 Swagger；`--setup` 仅在尚未配置账号时强制在 WebUI 完成首次初始化（已配置时完全失效）；`MINT_SODA_USERNAME`/`MINT_SODA_PASSWORD` 覆盖登录凭据；`SERVER_PORT` 等 Spring 标准配置可覆盖端口（默认 17789）。
+- 运行参数与环境变量：
+  - `CONFIG` / `--config=` 指定配置目录；目录名为 `config` 时数据目录为同级 `data/`。未指定时程序目录下的 `config/` 或 `data/` 优先于工作目录，适合挂载。
+  - `MCP_ENABLED` / `--mcp-enabled=` 与 `SWAGGER_ENABLED` / `--swagger-enabled=` 打开默认关闭的 MCP 与 Swagger。
+  - `--setup` 仅在尚未配置账号时强制在 WebUI 完成首次初始化，已配置时无效。
+  - `MINT_SODA_USERNAME` / `MINT_SODA_PASSWORD` 覆盖登录凭据；`SERVER_PORT` 等 Spring 标准配置可覆盖端口（默认 17789）。
 
 不要改动默认的 `SWAGGER_ENABLED=false`、`MCP_ENABLED=false`；需要调试时通过环境变量临时开启。
 
@@ -51,7 +55,7 @@ bash ./package.sh
 - 保持现有包结构与 Lombok 风格：实体用 `@Data`/`@Accessors(chain = true)`，日志用 `@Slf4j`，依赖注入优先 `@Resource`/构造注入。
 - 配置、常量、工具类集中在既有位置，不新建并行的工具层；已有工具能复用时不复制实现。
 - 新增 REST 接口放在对应的 `*Controller`，返回 `Result<T>`，并加 `@Operation` 说明。
-- 业务异常用 `IllegalArgumentException`/`IllegalStateException`/`ResultException`，由 `handle/CustomExceptionHandler` 统一转成 `Result`；不要在控制器里手写响应体。
+- 业务异常用 `IllegalArgumentException`/`IllegalStateException`/`ResultException`，由 `handle/CustomExceptionHandler` 转成 `Result`；不要在控制器里手写响应体。
 - 时间、文件、URL、正则等通用处理优先使用项目已有的 Hutool 工具与 `commons` 下的封装。
 - 不要在源码中添加与实现无关的注释；只在复杂规则（如匹配优先级）处写简短说明，语言与现有代码一致（中文）。
 
@@ -59,13 +63,13 @@ bash ./package.sh
 
 - 页面使用 Vue 3 `<script setup>`，组件与 Element Plus 用法沿用现有页面。
 - `.vue` 模板与脚本缩进为 2 空格；`src/js/config.js` 等配置文件沿用 4 空格。
-- 请求统一走 `src/js/api.js` / `src/js/http.js`，不要在组件里直接拼 `fetch`。
+- 请求走 `src/js/api.js` / `src/js/http.js`，不要在组件里直接拼 `fetch`。
 - 新增设置项时同步更新 `src/js/config.js` 的默认对象，否则 `setConfig` 会缺失字段。
-- 界面文案统一通过 `vue-i18n` 的 `$t` / `t` 获取，禁止在模板与脚本中硬编码中文；词条按 `zh-CN` 为源写入 `mint-soda-ui/src/i18n/locales/`，新增或修改流程见 `docs/I18N.md`。
+- 界面文案通过 `vue-i18n` 的 `$t` / `t` 获取，禁止在模板与脚本中硬编码中文；词条按 `zh-CN` 为源写入 `mint-soda-ui/src/i18n/locales/`，新增或修改流程见 `docs/I18N.md`。
 
 ## 配置变更清单
 
-配置以 JSON 持久化（`config/config.json`，位于配置目录），其余数据统一放在配置目录同级的 `data/`（路径由 `commons/StoragePaths` 定义）。任何配置字段或语义变更必须同时处理：
+配置以 JSON 持久化（`config/config.json`，位于配置目录），其余数据放在配置目录同级的 `data/`（路径由 `commons/StoragePaths` 定义）。任何配置字段或语义变更必须同时处理：
 
 1. 实体：`entity/Config.java`（或对应实体）。
 2. 默认值：`config/DefaultConfigFactory.java`。
@@ -121,12 +125,12 @@ bash ./package.sh
 - 插件运行时通过 `plugin/runtime/PluginSource` 抽象；新增语言只加一个 `PluginSource` 实现与 `PluginSources` 分支，不要改 `PluginManager` 的加载逻辑。
 - JavaScript 插件运行在 `ScriptSandbox`：必须保持 `ClassShutter` 全拒绝、`initSafeStandardObjects` 与调用超时，不得为兼容放开 Java 类访问；传给脚本的宿主数据必须先转成原生对象。
 - Lua 插件运行在 `LuaPlugin` 自建的安全 `Globals`：只装基础库，不装 `IoLib`/`OsLib`/`luajava`，并移除 `dofile`/`loadfile`/`require`/`package.loadlib`；新增库或加载入口前必须确认不引入文件与进程访问。
-- 扩展点由 `PluginManager` 统一加载与分发：通知渠道、订阅过滤器、订阅事件、周期任务、设置区块、模板变量、下载拦截、下载事件、条目改写、界面页面、插件自定义接口、配置变更监听。扩展点列表在启用状态变化时重建索引，分发路径只读快照；新增扩展点时同步更新 `docs/PLUGIN_DEVELOPMENT.md`。
-- 插件读取宿主配置分块只能经 `PluginContext#appConfigSection` 的脱敏只读快照，敏感凭据不得交给插件；异步插件回调统一经 `PluginBus#dispatch` 有界分发。
-- 模板占位符统一走 `util/other/TemplateVariables`，不要在通知、重命名、下载路径里再各写一份替换逻辑。
+- 扩展点由 `PluginManager` 加载与分发：通知渠道、订阅过滤器、订阅事件、周期任务、设置区块、模板变量、下载拦截、下载事件、条目改写、界面页面、插件自定义接口、配置变更监听。扩展点列表在启用状态变化时重建索引，分发路径只读快照；新增扩展点时同步更新 `docs/PLUGIN_DEVELOPMENT.md`。
+- 插件读取宿主配置分块只能经 `PluginContext#appConfigSection` 的脱敏只读快照，敏感凭据不得交给插件；异步插件回调经 `PluginBus#dispatch` 有界分发。
+- 模板占位符走 `util/other/TemplateVariables`，不要在通知、重命名、下载路径里再各写一份替换逻辑。
 - 插件自定义接口必须经 `/api/plugin/api/{pluginId}/**` 分发并保持 `@Auth`，不要为插件单独开放免鉴权路由。
 - 插件过滤器在 `MatchRuleUtil` 之后执行，不得绕过反匹配 > 全局匹配 > 排除的既有优先级；RSS 下载、预览与合集预览必须共用同一插件过滤路径。条目改写发生在过滤之后、重命名之前，只能改标题与字幕组。
-- 插件页面（`PluginPage`）只能使用白名单区块，由前端按类型渲染，插件不提供 HTML 或脚本；页面取数与操作统一走 `/api/plugin/api/{pluginId}/**`，不要为页面新增免鉴权路由。
+- 插件页面（`PluginPage`）只能使用白名单区块，由前端按类型渲染，插件不提供 HTML 或脚本；页面取数与操作走 `/api/plugin/api/{pluginId}/**`，不要为页面新增免鉴权路由。
 - 插件路径一律经 `PluginPaths` 规范化并限制在 `plugins/` 内；插件标识仅允许 `A-Z a-z 0-9 . _ -`。
 - 安装与更新必须校验 `size` 与 `sha256`，远程地址经 `commons/URLUtils#verify`；先写临时目录校验通过后再替换正式目录。
 - 插件权限由 `PluginPermission` 定义、按插件持久化在 `PluginRecord.grantedPermissions`，注册扩展点时在 `PluginContextImpl` 强制校验；新增扩展点必须同时定义对应权限，不得把校验放到插件侧。读与写权限分开（`*_READ` / `*_WRITE`），破坏性操作（取消下载、写数据）使用独立的高风险权限。
@@ -138,7 +142,7 @@ bash ./package.sh
 
 ## 不要做的事
 
-- 对外可见的标识统一使用 `MintSoda`（产物名、User-Agent、日志、服务名、标签、备份与 ICS 名称），命名空间统一为 `mint.soda`，Maven 坐标为 `mint.soda:mint-soda-*`，不要改回任何历史名称。
+- 对外可见的标识使用 `MintSoda`（产物名、User-Agent、日志、服务名、标签、备份与 ICS 名称），命名空间为 `mint.soda`，Maven 坐标为 `mint.soda:mint-soda-*`，不要改回任何历史名称。
 - 不要恢复已移除的功能：邮件/QQ/Server 酱/Bark 通知、Aria2/Transmission 下载器、qBittorrent 任务进度页、内置播放与刮削、OpenList 上传、AnimeGarden、Bangumi 点格子、摸鱼检测、trackers 更新、Docker、macOS。
 - 不要把下载器默认值改为 qBittorrent 之外的类型；`ConfigUtil.format` 会强制归一化为 qBittorrent。
 - 不要重新引入 `UPDATE.md` 依赖，Release 说明由 GitHub 自动生成。

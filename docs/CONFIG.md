@@ -23,7 +23,7 @@
 | `data/plugins/installed.json` | 插件安装记录，不进入备份 |
 | `data/fonts/` | 用户上传的字体文件 |
 
-目录选择：`CONFIG` 环境变量或 `--config=` 优先；未指定时，程序目录（JAR / EXE 所在目录）存在 `config/` 或 `data/` 就使用程序目录，便于把两个目录直接挂载进容器或隔离环境；否则使用工作目录下的 `config/`，Windows 再回落到用户目录的 `MintSoda/`。启动时会校验两个目录可写，失败即退出并指明目录。
+目录选择：`CONFIG` 环境变量或 `--config=` 优先；未指定时，程序目录（JAR / EXE 所在目录）存在 `config/` 或 `data/` 就使用程序目录，可以直接把两个目录挂载进容器或隔离环境；否则使用工作目录下的 `config/`，Windows 再回落到用户目录的 `MintSoda/`。启动时校验两个目录可写，失败即退出并指明目录。
 
 加载顺序：先由 `DefaultConfigFactory` 生成完整默认值，再把磁盘上的 JSON 覆盖上去（`null` 不覆盖），最后由 `ConfigUtil#format` 补齐缺失字段并做范围校正。
 

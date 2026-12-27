@@ -43,7 +43,7 @@
 - 版本 7 新增 `appConfigSection(section)` 与 `registerConfigChangeListener(listener)`，并扩展 `SubscriptionListener` 的 `onCompleted` / `onDisabled`；它们都提供默认实现，旧插件继续兼容，声明 `apiVersion: 7` 才能完整使用。
 - 版本 2 新增模板变量、下载拦截与自定义接口三个扩展点；均为新增能力，不改变既有扩展点语义。
 - 下载事件（`registerDownloadListener`）是在版本 2 之上追加的可选能力：接口方法与注册入口都提供默认实现，未升级的插件无需改动即可继续使用。
-- 描述文件统一叫 `plugin.json`，必须位于包根目录。
+- 描述文件名为 `plugin.json`，必须位于包根目录。
 - `runtime` 决定插件形态：`JAVA`（默认）是单个 JAR，根目录包含 `plugin.json` 与编译后的类；`JAVASCRIPT` 是 ZIP，根目录包含 `plugin.json` 与入口脚本。
 - Java 插件每个独立类加载器，`mint.soda.plugin.api.*` 与 JDK 类始终由宿主提供，避免类型不一致。
 - JavaScript 与 Lua 插件运行在沙箱里：看不到任何 Java 类，也没有文件、网络与模块加载能力，单次调用超过 5 秒会被中断。
@@ -173,7 +173,7 @@ context.registerNotificationChannel(new NotificationChannel() {
 - `id` 全局唯一，建议加插件前缀，避免与其他插件冲突。
 - 通知正文已由宿主按模板渲染，插件只需投递。
 - `test(payload, options)` 默认复用 `send`，需要区分时可覆盖。
-- 字段类型支持 `TEXT`、`PASSWORD`、`NUMBER`、`SWITCH`、`SELECT`；值统一以字符串传递。
+- 字段类型支持 `TEXT`、`PASSWORD`、`NUMBER`、`SWITCH`、`SELECT`；值以字符串传递。
 
 `NotificationPayload` 字段：`status`、`statusLabel`、`title`、`subgroup`、`text`、`episode`、`coverUrl`、`tags`。
 

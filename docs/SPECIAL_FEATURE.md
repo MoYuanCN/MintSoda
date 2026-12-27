@@ -27,9 +27,9 @@
 | 订阅来源 | Mikan、AniBT、手动 RSS |
 | 通知 | Telegram、自定义 HTTP 请求、媒体库刷新、插件渠道 |
 | 通知模板 | 多套可命名模板，文本 / JSON，模板可直接作为请求 Body |
-| 匹配 | 本地匹配、本地排除、全局排除、全局匹配、反匹配，统一判定入口 |
+| 匹配 | 本地匹配、本地排除、全局排除、全局匹配、反匹配，判定入口唯一 |
 | 界面 | Vue 3 WebUI，分组设置页、插件页、三种语言、可调主题与质感 |
-| 插件 | Java、JavaScript、Lua 三种运行时，统一扩展点与权限 |
+| 插件 | Java、JavaScript、Lua 三种运行时，共用扩展点与权限 |
 | 平台 | Windows（EXE / JAR）、Linux（JAR + systemd） |
 | 默认端口 | 17789 |
 | 账号 | 首次启动按平台生成或引导设置 |
@@ -40,7 +40,7 @@
 
 - 下载器为 qBittorrent。`qbAuthType` 区分 **API Key** 与 **用户名/密码** 两种认证，`qbUsername`、`qbPassword` 独立保存。
 - 保存时按密码是否以 `qbt_` 开头推断认证方式。
-- 分类与标签统一由 `MintSoda` 写入。
+- 分类与标签均使用 `MintSoda`。
 
 ### 订阅来源
 
@@ -90,7 +90,7 @@
 
 - `/api/listAni` 支持 `?sort=` 临时指定排序，未知值（含已移除的 `SCORE`）回退到配置中的默认排序。
 - 订阅页顶部提供排序下拉，默认按更新星期，仅影响当前浏览，不修改默认设置。
-- 放送日统一按东八区与 30 小时制计算：次日 00:00-06:00 仍归入前一天，接口通过 `todayWeek`（0 为周日）与 `todayWeekLabel` 返回当前放送日。
+- 放送日按东八区与 30 小时制计算：次日 00:00-06:00 仍归入前一天，接口通过 `todayWeek`（0 为周日）与 `todayWeekLabel` 返回当前放送日。
 
 ## 匹配规则
 
@@ -152,7 +152,7 @@ Body 有两种来源：
 - **手写 Body**：按 Content-Type 发送，文本或 JSON 均可，占位符照常替换。
 - **模板作为 Body**：从模板库选择任意模板，由服务端渲染后发送；选中模板后忽略手写内容，Content-Type 跟随模板类型。
 
-取值入口统一为 `CustomRequestNotification`。
+取值入口为 `CustomRequestNotification`。
 
 ### 新增与编辑
 
@@ -221,20 +221,20 @@ Body 有两种来源：
   - `JAVA`：独立 JAR。
   - `JAVASCRIPT`：ZIP 包由 Rhino 沙箱解释执行，无需编译。
   - `LUA`：ZIP 包由 LuaJ 解释执行，只装载基础库，单次调用 5 秒超时。
-- 插件来源抽象为 `PluginSource`（`JavaPluginSource` / `ScriptPluginSource` / `LuaPluginSource`）；描述文件统一为 `plugin.json`。
+- 插件来源抽象为 `PluginSource`（`JavaPluginSource` / `ScriptPluginSource` / `LuaPluginSource`）；描述文件为 `plugin.json`。
 - 权限由 `PluginPermission` 枚举并按能力分组，读与写分开授权（`CONFIG_READ`/`CONFIG_WRITE`、`DATA_READ`/`DATA_WRITE`），取消下载单独用 `DOWNLOAD_CANCEL`；按插件保存在 `PluginRecord.grantedPermissions`，用户在插件页逐项开关，注册扩展点时由 `PluginContextImpl` 强制校验，保存后已启用插件立即重载。
-- 插件私有目录 `plugins/{id}/data` 在升级与重装时保留，卸载时删除；读写统一走 `PluginContext` 的按路径方法，路径经 `PluginPaths.dataFile` 规范化并限制在数据目录内，拒绝符号链接。
+- 插件私有目录 `plugins/{id}/data` 在升级与重装时保留，卸载时删除；读写走 `PluginContext` 的按路径方法，路径经 `PluginPaths.dataFile` 规范化并限制在数据目录内，拒绝符号链接。
 - 设置备份包含整个 `plugins/` 目录但不含 `installed.json`；导入时逐条校验路径并在临时目录完成后整体替换，导入后 `PluginManager.rescan()` 按目录重建安装状态，插件默认停用。
 - 插件生命周期为加载、启用、停用、重载与卸载，单个插件失败不影响其他插件。
 - 扩展点包括通知渠道、订阅过滤器、订阅事件、周期任务、设置区块、模板变量、下载拦截、下载事件、条目改写、界面页面、插件自定义接口与配置变更监听；订阅事件在增删改、完结与停用订阅时触发，插件过滤在匹配规则之后、条目改写之前执行。
 - 插件联动：`PluginBus` 提供按主题收发消息的总线，支持广播、请求应答、订阅与提供方注册；主题名匹配 `^[a-z0-9][a-z0-9._-]{0,63}$`，载荷上限 64KB，请求超时 3 秒，嵌套调用最多 4 层；对应权限为 `PLUGIN_DISCOVERY`、`PLUGIN_MESSAGE_SEND`、`PLUGIN_MESSAGE_RECEIVE`。
-- 模板变量由 `TemplateVariables` 统一应用，通知、重命名与下载路径共用同一批字段；插件可通过 `TemplateVariableProvider` 追加或覆盖字段。
+- 模板变量由 `TemplateVariables` 应用，通知、重命名与下载路径共用同一批字段；插件可通过 `TemplateVariableProvider` 追加或覆盖字段。
 - 下载拦截在种子提交给下载器之前执行，可改写保存位置与名称，或返回 `null` 取消任务。
 - 下载事件：`DownloadListener` 在任务提交成功、下载完成与提交失败时回调，只读快照不可修改任务；权限 `DOWNLOAD_EVENT`（低风险）。
 - 条目改写：`ItemTransformer` 在过滤之后、重命名之前调整标题或字幕组；权限 `ITEM_TRANSFORM`（中风险）。
 - 界面页面：`PluginPage` 用白名单区块（文本、表单、表格、操作、指标卡片、分隔线）注册只读页面，页面调用插件接口取数；权限 `CUSTOM_PAGE`（低风险）。插件内容不按 HTML 渲染，也不执行脚本。
 - 插件接口版本为 `7`，包名与 Maven 坐标为 `mint.soda`；版本 7 新增宿主配置分块查询、配置变更监听与订阅完结/停用事件，新增方法均有默认实现。
-- 插件自定义接口挂在 `/api/plugin/api/{pluginId}/{path}`，由 `PluginEndpointController` 统一鉴权与分发，请求体上限 256KB。
+- 插件自定义接口挂在 `/api/plugin/api/{pluginId}/{path}`，由 `PluginEndpointController` 鉴权与分发，请求体上限 256KB。
 - 插件渠道的字段与值保存在 `NotificationConfig` 的 `pluginChannelId` 与 `pluginOptions`。
 - `/api/plugin/*` 提供列表、运行概览、详情、启用/停用/重载/卸载、配置读写、上传与链接安装、市场获取、市场安装、单条与全部更新检查、更新与市场地址管理。全部接口都要求登录；请求体使用 `entity/dto` 下带类型的 DTO。
 - 插件运行概览（`/api/plugin/stats`）汇总插件数量、启用/错误数量与各类扩展点数量。
@@ -275,9 +275,9 @@ Body 有两种来源：
 
 ## 数据与接口
 
-- 设置文件为 `config/config.json`，其余数据位于配置目录同级的 `data/`，目录布局由 `StoragePaths` 统一定义。
-- 接口统一挂在 `/api` 前缀下，业务接口使用 `POST`；文件、图片、日志压缩包、备份导出与日历使用 `GET`。接口清单见 [API 参考](API.md)。
-- 插件接口统一挂在 `/api/plugin/api/{pluginId}/**`。
+- 设置文件为 `config/config.json`，其余数据位于配置目录同级的 `data/`，目录布局由 `StoragePaths` 定义。
+- 接口挂在 `/api` 前缀下，业务接口使用 `POST`；文件、图片、日志压缩包、备份导出与日历使用 `GET`。接口清单见 [API 参考](API.md)。
+- 插件接口挂在 `/api/plugin/api/{pluginId}/**`。
 - 公开接口仅限登录与初始化页面渲染所需的无敏感字段。
 
 ## 标识
@@ -285,7 +285,7 @@ Body 有两种来源：
 - 出站请求的 User-Agent 为 `MintSoda/<版本>`，可在实验性功能中覆盖。
 - 构建产物为 `MintSoda.jar` 与 `MintSoda.exe`；更新无需外部更新器，Windows 由临时 PowerShell 脚本在进程退出后替换并重启，Linux 通过退出码触发 systemd 重启。
 - 程序目录下存在 `config/` 或 `data/` 时直接使用程序目录，便于容器与隔离环境挂载配置与数据；Windows 非 exe 运行且两者都不存在时默认配置目录为 `MintSoda/`，便携运行（EXE）始终为 EXE 同目录的 `config/` 与 `data/`。
-- qBittorrent 的分类与标签统一为 `MintSoda`。
+- qBittorrent 的分类与标签为 `MintSoda`。
 - 日志为 `data/logs/MintSoda.log`，备份文件为 `MintSoda.backup.<版本>.zip`，ICS 文件名与日历名称同样使用 `MintSoda`。
 - Linux 服务名与系统用户为 `mint-soda`，控制脚本为 `linux/mint-soda.sh`。
 
@@ -313,5 +313,5 @@ Body 有两种来源：
 
 - `format` 只补默认值并做范围校正，不丢弃用户数据。
 - 反匹配、通知模板、凭据状态、qBittorrent 认证、秒级间隔、合集路径与外观字段都有各自的补齐分支。
-- 代码统一使用 `mint.soda` 命名空间与 `mint.soda:mint-soda-*` 坐标；引入外部实现时按本仓库的包名与命名调整后再合入。
+- 代码使用 `mint.soda` 命名空间与 `mint.soda:mint-soda-*` 坐标；引入外部实现时按本仓库的包名与命名调整后再合入。
 - 调整订阅、通知或配置逻辑时，优先检查 `MatchRuleUtil`、`CustomRequestNotification`、`LoginBootstrapUtil` 与 `ConfigUtil#format` 的既有行为。

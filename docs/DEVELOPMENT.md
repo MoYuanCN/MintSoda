@@ -55,7 +55,7 @@
 
 - 大服务只做编排，具体规则放到 `support` 或独立工具类；旧入口保留为委托方法，避免一次性改动所有调用方。
 - 拆分类时不要改变公开方法签名与静态入口，先委托再逐步迁移。
-- 新增缓存要说明生命周期（单轮、进程内、跨轮次），跨线程共享必须使用并发结构。进程内缓存统一用 `CacheUtils`，需要合并并发加载时用 `CacheUtils.computeIfAbsent`；新增长时间缓存需确认清理入口（手动/自动清理会调用 `CacheUtils.cleanup()`）。
+- 新增缓存要说明生命周期（单轮、进程内、跨轮次），跨线程共享必须使用并发结构。进程内缓存使用 `CacheUtils`，需要合并并发加载时用 `CacheUtils.computeIfAbsent`；新增长时间缓存需确认清理入口（手动/自动清理会调用 `CacheUtils.cleanup()`）。
 
 ## 环境与构建
 
@@ -106,14 +106,14 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 ## 代码约定
 
 - Java 使用现有包结构和 Lombok 实体风格；前端使用 Vue 3 `<script setup>` 与现有组件样式。
-- 界面文案统一通过 `mint-soda-ui/src/i18n/` 的 `$t` / `t` 获取，新增文案需同步 `locales` 下三种语言；流程见[多语言与翻译贡献](I18N.md)。
+- 界面文案通过 `mint-soda-ui/src/i18n/` 的 `$t` / `t` 获取，新增文案需同步 `locales` 下三种语言；流程见[多语言与翻译贡献](I18N.md)。
 - 配置字段需覆盖七处：实体类、后端默认值、字段补齐、分块归属、前端默认对象、对应设置界面、文档；清单见 [配置变更清单](#配置变更清单)。
 - 一轮 RSS 刷新用 `AniUtil.beginDeferredSync` / `endDeferredSync` 包裹，期间 `AniUtil.sync` 只标记待保存，结束时写一次 `data/subscriptions.json`；新增的刷新入口要保持同样包裹，否则会退化为逐条写盘。
 - 通知模板使用 `id / name / type / content` 字段；`type` 为 `TEXT` 或 `JSON`，直接渲染 `${title}`、`${subgroup}`、`${text}` 等字段变量。
 - 实验性功能由 `developerOptionsEnabled` 控制，默认开启，无需额外验证；关闭后自定义种子地址与请求日志立即失效，设置页提供恢复默认值的操作。
 - 过滤规则或业务条件有多个调用点时抽取共享逻辑。RSS 下载、RSS 预览和合集预览应保持一致。
-- 合集保存位置统一由 `CollectionService#resolveDownloadPath` 计算：优先使用 `collectionDownloadPathTemplate`，其次为会话中的自定义位置，最后回落到普通保存位置；新增合集入口不要自行读取 `Ani#customDownloadPathTemplate`。
-- RSS 读取统一走 `ItemsUtil#getRss`：同一轮内复用响应、跨轮使用 `ETag` 条件请求、失败时回退到上次成功内容。需要新增 RSS 请求入口时复用该方法，不要自行发 HTTP 请求。
+- 合集保存位置由 `CollectionService#resolveDownloadPath` 计算：优先使用 `collectionDownloadPathTemplate`，其次为会话中的自定义位置，最后回落到普通保存位置；新增合集入口不要自行读取 `Ani#customDownloadPathTemplate`。
+- RSS 读取走 `ItemsUtil#getRss`：同一轮内复用响应、跨轮使用 `ETag` 条件请求、失败时回退到上次成功内容。需要新增 RSS 请求入口时复用该方法，不要自行发 HTTP 请求。
 - 短间隔轮询依赖单轮缓存：`ItemsUtil#beginRssBatch`/`endRssBatch`、`TorrentUtil#beginPass`/`endPass`、`DownloadService#beginPass`/`endPass` 分别缓存 RSS 响应、下载器任务列表和本地目录列表。新增轮次入口时要成对调用，避免使用过期数据。
 - 下载路径计算较重，单轮内会按订阅字段做记忆化；修改路径模板相关字段时同步检查缓存键。
 - 修改配置语义时更新用户指南；修改发布流程时同步检查 workflow、安装脚本、README 和更新说明。
@@ -149,7 +149,7 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 
 ## 匹配规则维护
 
-当前规则入口由 `MatchRuleUtil` 统一处理，RSS 下载与合集预览调用同一方法。反匹配规则由标题正则和目标字幕组组成；规则命中时使用目标字幕组。规则优先级和反匹配未命中行为定义见[用户指南](USER_GUIDE.md#标题匹配规则)。若改变判定顺序或规则格式，请同时更新该文档和两个界面的标题测试行为。
+当前规则入口由 `MatchRuleUtil` 处理，RSS 下载与合集预览调用同一方法。反匹配规则由标题正则和目标字幕组组成；规则命中时使用目标字幕组。规则优先级和反匹配未命中行为定义见[用户指南](USER_GUIDE.md#标题匹配规则)。改变判定顺序或规则格式时，同时更新该文档和两个界面的标题测试行为。
 
 ## CI 与发布
 
@@ -160,7 +160,8 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 | `delete-old-releases.yml` | 手动 | 按保留数量清理旧 Release，可先试运行 |
 
 - CI 的 `build` 任务依赖 `workflows`、`commit-messages` 与 `security` 通过后才执行，避免格式、工作流或凭据检查失败时浪费构建时间；仅修改文档、安装脚本或说明文件时，推送到 `main` 不触发 CI（PR 仍会全量校验）。
-- CI 的 `security` 任务通过 `.github/scripts/check-forbidden-files.sh` 检查变更文件中的真实配置、备份、日志、本机工具目录与常见凭据模式；CI 的 `build` 任务与发布共用 `.github/actions/build-artifacts`，一次构建同时产出 `MintSoda.jar`、`MintSoda.exe` 与 `sha256.txt`，校验 JAR 内包含前端资源与产物哈希后作为工作流附件上传（默认保留 7 天）。前端工具链缓存键包含 `mint-soda-ui/package.json`，依赖升级时能正确失效。
+- `security` 任务通过 `.github/scripts/check-forbidden-files.sh` 检查变更文件中的真实配置、备份、日志、本机工具目录与常见凭据模式。
+- `build` 任务与发布共用 `.github/actions/build-artifacts`，一次构建同时产出 `MintSoda.jar`、`MintSoda.exe` 与 `sha256.txt`，校验 JAR 内包含前端资源与产物哈希后作为工作流附件上传（默认保留 7 天）。前端工具链缓存键包含 `mint-soda-ui/package.json`，依赖升级时缓存自动失效。
 - 发布工作流先执行 `prepare` 任务校验标签格式、版本一致性与标签唯一性，校验通过后才开始构建，标签冲突时不会浪费时间；构建完成后由 `release` 任务核验 `sha256.txt` 并发布。标签默认由 `pom.xml` 的版本生成（`v` 前缀），也可在手动触发时指定。
 - Release 附加 `MintSoda.jar`、`MintSoda.exe` 与 `sha256.txt`，说明由 GitHub 按 `.github/release.yml` 的分类规则自动生成。程序检查更新时读取 Release 资产的 `digest`（缺失则跳过更新），因此不要手工替换已发布资产。
 - 工作流权限按实际操作设置最小范围：CI 只需 `contents: read`，发布与清理需要 `contents: write`。
