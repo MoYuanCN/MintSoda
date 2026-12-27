@@ -1,6 +1,8 @@
 package mint.soda.plugin;
 
 import mint.soda.plugin.api.*;
+import mint.soda.config.ConfigSections;
+import mint.soda.util.other.ConfigUtil;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -12,6 +14,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -37,6 +40,7 @@ public class PluginContextImpl implements PluginContext {
     private final List<PluginEndpoint> endpoints = new CopyOnWriteArrayList<>();
     private final List<PluginPage> pages = new CopyOnWriteArrayList<>();
     private final List<ItemTransformer> itemTransformers = new CopyOnWriteArrayList<>();
+    private final List<ConfigChangeListener> configChangeListeners = new CopyOnWriteArrayList<>();
     /** 订阅与应答主题，仅用于在插件页展示联动关系。 */
     private final Set<String> subscribedTopics = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final Set<String> servedTopics = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -443,6 +447,34 @@ public class PluginContextImpl implements PluginContext {
         return List.copyOf(itemTransformers);
     }
 
+    @Override
+    public Map<String, Object> appConfigSection(String section) {
+        if (!hasPermission(PluginPermission.CONFIG_READ)) {
+            log.warn("插件 {} 缺少权限 {}，已拒绝读取宿主配置", descriptor.id(), PluginPermission.CONFIG_READ.id());
+            return Map.of();
+        }
+        try {
+            return ConfigSections.pluginSnapshot(ConfigUtil.CONFIG, ConfigSections.of(section));
+        } catch (IllegalArgumentException e) {
+            log.warn("插件 {} 读取未知配置分块 {}", descriptor.id(), section);
+            return Map.of();
+        }
+    }
+
+    @Override
+    public void registerConfigChangeListener(ConfigChangeListener listener) {
+        if (!require(PluginPermission.CONFIG_READ)) {
+            return;
+        }
+        if (listener != null) {
+            configChangeListeners.add(listener);
+        }
+    }
+
+    public List<ConfigChangeListener> configChangeListeners() {
+        return List.copyOf(configChangeListeners);
+    }
+
     /**
      * 停用时清空注册表；调度线程由管理器负责停止。
      */
@@ -458,6 +490,7 @@ public class PluginContextImpl implements PluginContext {
         endpoints.clear();
         pages.clear();
         itemTransformers.clear();
+        configChangeListeners.clear();
         subscribedTopics.clear();
         servedTopics.clear();
         bus.removeAll(descriptor.id());

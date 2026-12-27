@@ -36,7 +36,7 @@
                 error: stats.error,
                 points: stats.filters + stats.listeners + stats.downloadInterceptors
                     + stats.downloadListeners + stats.channels + stats.variableProviders
-                    + stats.endpoints + stats.transformers + stats.pages,
+                    + stats.endpoints + stats.transformers + stats.pages + (stats.configListeners || 0),
                 topics: stats.interopTopics || 0
               }) }}
             </el-text>

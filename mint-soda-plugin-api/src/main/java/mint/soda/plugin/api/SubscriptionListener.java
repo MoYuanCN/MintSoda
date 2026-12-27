@@ -17,6 +17,18 @@ public interface SubscriptionListener {
     }
 
     /**
+     * 订阅全部集数下载完成并自动停用后触发。
+     */
+    default void onCompleted(ItemFilter.SubscriptionSnapshot subscription) {
+    }
+
+    /**
+     * 订阅被手动或批量停用后触发。
+     */
+    default void onDisabled(ItemFilter.SubscriptionSnapshot subscription) {
+    }
+
+    /**
      * 管理器需要按订阅 ID 定位时使用；默认遍历全部订阅。
      */
     default boolean accepts(String subscriptionId) {

@@ -310,6 +310,7 @@ public class DownloadService {
                     NotificationStatusEnum.COMPLETED);
             ani.setEnable(false);
             AniUtil.sync();
+            mint.soda.plugin.PluginHooks.fire(mint.soda.plugin.PluginManager.SubscriptionEvent.COMPLETED, ani);
         }
     }
 

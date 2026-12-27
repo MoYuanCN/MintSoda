@@ -271,6 +271,8 @@ public class ScriptPlugin implements Plugin {
         }));
         api.put("plugins", api, function((cx1, args) -> toNative(cx1, summaryMaps(context.plugins()))));
         api.put("isPluginEnabled", api, function((cx1, args) -> context.isPluginEnabled(textAt(args, 0))));
+        api.put("appConfigSection", api, function((cx1, args) ->
+                toNative(cx1, context.appConfigSection(textAt(args, 0)))));
         return api;
     }
 
@@ -574,6 +576,16 @@ public class ScriptPlugin implements Plugin {
             @Override
             public void onDeleted(ItemFilter.SubscriptionSnapshot subscription) {
                 callVoid(map.get("onDeleted"), List.of(subscriptionMap(subscription)));
+            }
+
+            @Override
+            public void onCompleted(ItemFilter.SubscriptionSnapshot subscription) {
+                callVoid(map.get("onCompleted"), List.of(subscriptionMap(subscription)));
+            }
+
+            @Override
+            public void onDisabled(ItemFilter.SubscriptionSnapshot subscription) {
+                callVoid(map.get("onDisabled"), List.of(subscriptionMap(subscription)));
             }
         };
     }

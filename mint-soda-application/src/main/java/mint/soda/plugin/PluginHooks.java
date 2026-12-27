@@ -144,6 +144,38 @@ public final class PluginHooks {
                 null);
     }
 
+    /**
+     * 分发订阅生命周期事件，异常时忽略，避免影响订阅主流程。
+     */
+    public static void fire(PluginManager.SubscriptionEvent event, Ani ani) {
+        PluginHook current = hook();
+        if (current == null) {
+            return;
+        }
+        try {
+            current.fire(event, ani);
+        } catch (Exception e) {
+            log.error("插件订阅事件执行失败");
+            log.error(e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 分发配置分块变更通知，异常时忽略，避免影响保存流程。
+     */
+    public static void configChanged(String section, java.util.Map<String, Object> config) {
+        PluginHook current = hook();
+        if (current == null) {
+            return;
+        }
+        try {
+            current.configChanged(section, config);
+        } catch (Exception e) {
+            log.error("插件配置变更通知执行失败");
+            log.error(e.getMessage(), e);
+        }
+    }
+
     public static boolean accepts(Ani ani, String title, String subgroup) {
         PluginHook current = hook();
         if (current == null) {

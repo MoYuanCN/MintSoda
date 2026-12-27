@@ -2,6 +2,7 @@ package mint.soda.plugin.api;
 
 import java.io.File;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 宿主提供给插件的上下文。
@@ -244,5 +245,26 @@ public interface PluginContext {
      */
     default boolean isPluginEnabled(String pluginId) {
         return false;
+    }
+
+    /**
+     * 读取指定宿主配置分块的只读快照。需要 {@code CONFIG_READ}。
+     * <p>
+     * 密码、令牌与会话密钥一律清空；快照不会影响宿主配置，写配置仍须通过用户操作。
+     *
+     * @param section 分块标识，如 {@code appearance}、{@code security}
+     * @return 脱敏后的分块快照；未知分块或缺少权限时返回空 Map
+     */
+    default Map<String, Object> appConfigSection(String section) {
+        return Map.of();
+    }
+
+    /**
+     * 注册配置分块变更监听。需要 {@code CONFIG_READ}。
+     * <p>
+     * 宿主在分块保存成功后异步通知，单个监听器异常不会影响其他监听器或配置保存；
+     * 默认实现为空，保证只实现旧版接口的宿主不会因新增方法而编译失败。
+     */
+    default void registerConfigChangeListener(ConfigChangeListener listener) {
     }
 }

@@ -383,6 +383,12 @@ public class LuaPlugin implements Plugin {
                 return LuaValue.valueOf(context.isPluginEnabled(id.tojstring()));
             }
         });
+        api.set("app_config_section", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue section) {
+                return fromJava(context.appConfigSection(section.isnil() ? "" : section.tojstring()));
+            }
+        });
         return api;
     }
 
@@ -699,6 +705,16 @@ public class LuaPlugin implements Plugin {
             @Override
             public void onDeleted(ItemFilter.SubscriptionSnapshot subscription) {
                 callFn(table, "on_deleted", fromJava(subscriptionMap(subscription)));
+            }
+
+            @Override
+            public void onCompleted(ItemFilter.SubscriptionSnapshot subscription) {
+                callFn(table, "on_completed", fromJava(subscriptionMap(subscription)));
+            }
+
+            @Override
+            public void onDisabled(ItemFilter.SubscriptionSnapshot subscription) {
+                callFn(table, "on_disabled", fromJava(subscriptionMap(subscription)));
             }
         };
     }

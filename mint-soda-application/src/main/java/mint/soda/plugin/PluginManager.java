@@ -79,7 +79,8 @@ public class PluginManager {
             Map<String, Boolean> cancelAllowed,
             Map<String, Map<String, PluginEndpoint>> endpoints,
             List<ItemTransformer> transformers,
-            Map<String, List<PluginPage>> pages
+            Map<String, List<PluginPage>> pages,
+            List<ConfigChangeListener> configChangeListeners
     ) {
     }
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(2, runnable -> {
@@ -399,7 +400,7 @@ public class PluginManager {
     public record PluginStats(int total, int enabled, int disabled, int error, int incompatible,
                               int filters, int listeners, int downloadInterceptors, int downloadListeners,
                               int channels, int variableProviders, int endpoints, int scheduledTasks,
-                              int transformers, int pages, int interopTopics) {
+                              int transformers, int pages, int interopTopics, int configListeners) {
     }
 
     /**
@@ -436,7 +437,8 @@ public class PluginManager {
                 current.filters().size(), current.listeners().size(),
                 current.interceptors().size(), current.downloadListeners().size(),
                 current.channels().size(), current.variableProviders().size(),
-                endpoints, taskCount, current.transformers().size(), pageCount, interop.size());
+                endpoints, taskCount, current.transformers().size(), pageCount, interop.size(),
+                current.configChangeListeners().size());
     }
 
     public PluginInfo describe(String id) {
@@ -710,6 +712,7 @@ public class PluginManager {
         Map<String, Map<String, PluginEndpoint>> endpoints = new HashMap<>();
         List<ItemTransformer> transformers = new ArrayList<>();
         Map<String, List<PluginPage>> pages = new HashMap<>();
+        List<ConfigChangeListener> configChangeListeners = new ArrayList<>();
 
         for (LoadedPlugin plugin : loaded.values()) {
             PluginContextImpl context = plugin.context();
@@ -740,6 +743,7 @@ public class PluginManager {
             if (!pluginPages.isEmpty()) {
                 pages.put(plugin.descriptor().id(), List.copyOf(pluginPages));
             }
+            configChangeListeners.addAll(context.configChangeListeners());
         }
 
         filters.sort(Comparator.comparingInt(ItemFilter::order));
@@ -756,7 +760,8 @@ public class PluginManager {
                 Map.copyOf(cancelAllowed),
                 Map.copyOf(endpoints),
                 List.copyOf(transformers),
-                Map.copyOf(pages)
+                Map.copyOf(pages),
+                List.copyOf(configChangeListeners)
         );
         extensions = snapshot;
         return snapshot;
@@ -858,6 +863,8 @@ public class PluginManager {
                     case CREATED -> listener.onCreated(snapshot);
                     case UPDATED -> listener.onUpdated(snapshot);
                     case DELETED -> listener.onDeleted(snapshot);
+                    case COMPLETED -> listener.onCompleted(snapshot);
+                    case DISABLED -> listener.onDisabled(snapshot);
                 }
             } catch (Exception e) {
                 log.error("插件订阅事件处理失败 {}", listener.id());
@@ -866,8 +873,28 @@ public class PluginManager {
         }
     }
 
+    /**
+     * 异步分发配置分块变更事件，监听器异常只记录日志，不影响配置保存。
+     */
+    public void fireConfigChanged(String section, Map<String, Object> config) {
+        List<ConfigChangeListener> listeners = extensions().configChangeListeners();
+        if (listeners.isEmpty()) {
+            return;
+        }
+        for (ConfigChangeListener listener : listeners) {
+            pluginBus.dispatch("配置变更通知 " + section, () -> {
+                try {
+                    listener.onChange(section, config);
+                } catch (Exception e) {
+                    log.error("插件配置变更监听失败 {}", listener.id());
+                    log.error(e.getMessage(), e);
+                }
+            });
+        }
+    }
+
     public enum SubscriptionEvent {
-        CREATED, UPDATED, DELETED
+        CREATED, UPDATED, DELETED, COMPLETED, DISABLED
     }
 
     /**

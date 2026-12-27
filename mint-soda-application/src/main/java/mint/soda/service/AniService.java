@@ -497,6 +497,13 @@ public class AniService {
             ani.setEnable(value);
         }
         AniUtil.sync();
+        if (Boolean.FALSE.equals(value)) {
+            for (Ani ani : AniUtil.ANI_LIST) {
+                if (ids.contains(ani.getId())) {
+                    pluginHook.fire(PluginManager.SubscriptionEvent.DISABLED, ani);
+                }
+            }
+        }
     }
 
     public void refreshAll() {
