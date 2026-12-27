@@ -1,6 +1,7 @@
 package mint.soda.controller;
 
 import mint.soda.annotation.Auth;
+import mint.soda.config.ConfigSections;
 import mint.soda.entity.Config;
 import mint.soda.entity.Global;
 import mint.soda.entity.ProxyTest;
@@ -77,6 +78,28 @@ public class ConfigController extends BaseController {
             result.put("message", "请求失败: " + e.getMessage());
         }
         return Result.success(result);
+    }
+
+    @Auth
+    @Operation(summary = "获取配置分块清单")
+    @PostMapping("/config/sections")
+    public Result<java.util.List<ConfigSections.SectionInfo>> configSections() {
+        return Result.success(ConfigSections.infos());
+    }
+
+    @Auth
+    @Operation(summary = "获取指定配置分块")
+    @PostMapping("/config/section")
+    public Result<java.util.Map<String, Object>> configSection(@RequestParam("section") String section) {
+        return Result.success(configService.configSection(section));
+    }
+
+    @Auth
+    @Operation(summary = "修改指定配置分块")
+    @PostMapping("/setConfig/section")
+    public Result<java.util.Map<String, Object>> setConfigSection(@RequestParam("section") String section,
+                                                                 @RequestBody Config patch) {
+        return Result.success(configService.setConfigSection(section, patch)).setMessage("修改成功");
     }
 
     @Auth

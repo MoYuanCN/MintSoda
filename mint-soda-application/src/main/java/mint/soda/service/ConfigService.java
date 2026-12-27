@@ -2,6 +2,7 @@ package mint.soda.service;
 
 import mint.soda.commons.FileUtils;
 import mint.soda.commons.MavenUtils;
+import mint.soda.config.ConfigSections;
 import mint.soda.download.qBittorrent;
 import mint.soda.entity.Config;
 import mint.soda.entity.GitInfo;
@@ -29,7 +30,9 @@ import org.springframework.boot.info.GitProperties;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
@@ -62,7 +65,34 @@ public class ConfigService {
                 .setCommitId(gitProperties.getCommitId());
     }
 
+    /**
+     * 按分块读取配置；敏感字段留空表示不修改。
+     */
+    public Map<String, Object> configSection(String sectionId) {
+        return ConfigSections.snapshot(ConfigUtil.CONFIG, ConfigSections.of(sectionId));
+    }
+
+    /**
+     * 按分块保存配置，仅写入该分块白名单内的字段，不影响其他分块。
+     *
+     * @return 保存后该分块的最新快照
+     */
+    public Map<String, Object> setConfigSection(String sectionId, Config patch) {
+        ConfigSections.Section section = ConfigSections.of(sectionId);
+        Config delta = new Config();
+        Set<String> copied = ConfigSections.copyFields(patch, delta, section);
+        if (copied.isEmpty()) {
+            throw new IllegalArgumentException("提交的配置分块为空");
+        }
+        applyConfig(delta, section);
+        return ConfigSections.snapshot(ConfigUtil.CONFIG, section);
+    }
+
     public void setConfig(Config newConfig) {
+        applyConfig(newConfig, null);
+    }
+
+    private synchronized void applyConfig(Config newConfig, ConfigSections.Section section) {
         Config config = ConfigUtil.CONFIG;
         if (newConfig.getCustomTorrentUrl() != null) {
             String customTorrentUrl = StrUtil.trimToEmpty(newConfig.getCustomTorrentUrl());
@@ -159,6 +189,10 @@ public class ConfigService {
                 BaseStart instance = BaseStart.getInstance();
                 instance.sync();
             }
+        }
+        if (section != null) {
+            mint.soda.plugin.PluginHooks.configChanged(
+                    section.id(), ConfigSections.pluginSnapshot(config, section));
         }
     }
 
