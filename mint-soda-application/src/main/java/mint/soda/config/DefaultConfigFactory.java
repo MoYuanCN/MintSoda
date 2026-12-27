@@ -127,7 +127,7 @@ public class DefaultConfigFactory {
                 )
                 .setMultiLoginForbidden(true)
                 .setLoginEffectiveHours(3)
-                .setExclude(List.of("720[Pp]", "\\d-\\d", "合集", "特别篇"))
+                .setExclude(List.of("720[Pp]", "特别篇"))
                 .setGlobalMatch(new ArrayList<>())
                 .setGlobalReverseMatchRules(new ArrayList<>())
                 .setImportExclude(false)

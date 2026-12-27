@@ -69,6 +69,14 @@
 - `collectionDownloadPathTemplate` 留空表示沿用普通保存位置；仅在使用 `${bgmId}` 时才解析 BGM ID。
 - `/api/collectionDownloadPath` 供合集弹窗显示实际路径。
 
+### 小合集（RSS 多集条目）
+
+- `RenameUtil#parseEpisodeRange` 识别标题中的集数区间：`[01-06]`、`【01-06】`、`第1-3话`、`01-06`；跨度上限 200。`episode` 为起始集，`episodeEnd` 为结束集，集数偏移同时作用于起止集。
+- 条目覆盖集数由 `ItemsUtil#episodeValues`（保留 x.5 原值）与 `ItemsUtil#episodes`（整数）计算；缺集检测、当前集数、完结统计与反匹配路由记录按整个区间计入。
+- 存储与重命名：`qBittorrent#rename` 在任务内存在至少两个不同集数的视频文件时进入合集分支，逐文件解析集数后按重命名模板生成目标路径，字幕沿用字幕独立文件夹与语言后缀；`notDownload` 与保存位置已存在的集数通过 `filePrio` 关闭对应文件，未解析出集数的附随文件保留原名。
+- 去重：`DownloadService#packDownloaded` 在本地目录与订阅任务覆盖区间内全部集数时跳过整条；`itemDownloaded` 要求区间内全部集数都在本地；`deleteStandbyRss` 不对合集条目做单集洗版。
+- 默认排除 `exclude` 去掉 `\d-\d` 与 `合集`；旧订阅已保存的排除列表不迁移，需自行删除。
+
 ### 自动禁用订阅
 
 - 达到 Bangumi 总集数（`totalEpisodeNumber`）后停用订阅，入口在“设置 → 订阅”。

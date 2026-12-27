@@ -14,6 +14,8 @@ import mint.soda.enums.TorrentsTagEnum;
 import mint.soda.service.DownloadService;
 import mint.soda.util.basic.HttpReq;
 import mint.soda.util.other.ConfigUtil;
+import mint.soda.util.other.MatchRuleUtil;
+import mint.soda.util.other.RenameUtil;
 import mint.soda.util.other.TorrentUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.FileUtil;
@@ -361,36 +363,41 @@ public class qBittorrent implements BaseDownload {
 
         Ani ani = aniOpt.get();
 
-        List<String> priorityKeywords = getPriorityKeywords(ani);
-
         List<qBittorrentTorrentsInfo.FileEntity> files = files(torrentsInfo, true);
-
-        if (!priorityKeywords.isEmpty()) {
-            files = files.stream()
-                    .sorted(Comparator.comparingInt(file -> {
-                        String fileName = file.getName();
-                        String mainName = FileUtil.mainName(fileName);
-                        int minIndex = Integer.MAX_VALUE;
-                        for (int i = 0; i < priorityKeywords.size(); i++) {
-                            String priorityKeyword = priorityKeywords.get(i);
-                            if (!mainName.contains(priorityKeyword)) {
-                                continue;
-                            }
-                            minIndex = Math.min(minIndex, i);
-                        }
-                        return minIndex;
-                    }))
-                    .toList();
-        }
-
-        List<String> names = files.stream()
-                .map(qBittorrentTorrentsInfo.FileEntity::getName)
-                .toList();
 
         if (files.isEmpty()) {
             log.debug("{} 磁力链接还在获取原数据中", hash);
             return false;
         }
+
+        // 合集（多集打包）按文件各自的集数重命名，单集任务仍以任务名称统一命名。
+        PackRenames packRenames = packRenames(ani, files, renameSubgroup(ani, torrentsInfo),
+                torrentsInfo.getSavePath());
+
+        if (packRenames == null) {
+            List<String> priorityKeywords = getPriorityKeywords(ani);
+            if (!priorityKeywords.isEmpty()) {
+                files = files.stream()
+                        .sorted(Comparator.comparingInt(file -> {
+                            String fileName = file.getName();
+                            String mainName = FileUtil.mainName(fileName);
+                            int minIndex = Integer.MAX_VALUE;
+                            for (int i = 0; i < priorityKeywords.size(); i++) {
+                                String priorityKeyword = priorityKeywords.get(i);
+                                if (!mainName.contains(priorityKeyword)) {
+                                    continue;
+                                }
+                                minIndex = Math.min(minIndex, i);
+                            }
+                            return minIndex;
+                        }))
+                        .toList();
+            }
+        }
+
+        List<String> names = files.stream()
+                .map(qBittorrentTorrentsInfo.FileEntity::getName)
+                .toList();
 
         Boolean subtitleIndependentFolderEnabled = CONFIG.getSubtitleIndependentFolderEnabled();
         String subtitleIndependentFolderName = CONFIG.getSubtitleIndependentFolderName();
@@ -399,7 +406,22 @@ public class qBittorrent implements BaseDownload {
 
         for (qBittorrentTorrentsInfo.FileEntity fileEntity : files) {
             String name = fileEntity.getName();
-            String newPath = getFileReName(name, reName);
+            if (packRenames != null && packRenames.disabled().contains(name)) {
+                disableFile(hash, fileEntity);
+                continue;
+            }
+            String renameBase;
+            if (packRenames == null) {
+                renameBase = reName;
+            } else {
+                renameBase = packRenames.renames().get(name);
+                if (StrUtil.isBlank(renameBase)) {
+                    // 未识别出集数的附随文件保持原名
+                    continue;
+                }
+            }
+
+            String newPath = getFileReName(name, renameBase);
 
             if (
                     FileUtils.isSubtitleFormat(newPath) &&
@@ -415,11 +437,7 @@ public class qBittorrent implements BaseDownload {
             }
             if (newNames.contains(newPath)) {
                 // 停止不必要的文件下载
-                postApi("/api/v2/torrents/filePrio")
-                        .form("hash", hash)
-                        .form("id", fileEntity.getIndex())
-                        .form("priority", 0)
-                        .thenFunction(HttpResponse::isOk);
+                disableFile(hash, fileEntity);
                 continue;
             }
             newNames.add(newPath);
@@ -458,6 +476,147 @@ public class qBittorrent implements BaseDownload {
 
         log.warn("重命名貌似出现了问题？{}", reName);
         return false;
+    }
+
+    /**
+     * 合集条目的文件重命名方案。至少两个不同集数的视频文件时按合集处理，
+     * 逐文件解析集数后生成目标名称；禁止下载或本地已存在的集数关闭文件。
+     */
+    private static PackRenames packRenames(Ani ani, List<qBittorrentTorrentsInfo.FileEntity> files,
+                                           String subgroup, String savePath) {
+        Map<String, Item> parsed = new LinkedHashMap<>();
+        Set<Integer> videoEpisodes = new HashSet<>();
+        for (qBittorrentTorrentsInfo.FileEntity file : files) {
+            Item item = parseFileItem(ani, file.getName(), subgroup);
+            if (item == null || item.getEpisode() == null) {
+                continue;
+            }
+            parsed.put(file.getName(), item);
+            if (FileUtils.isVideoFormat(FileUtil.extName(file.getName()))) {
+                videoEpisodes.add(item.getEpisode().intValue());
+            }
+        }
+        if (videoEpisodes.size() < 2) {
+            return null;
+        }
+
+        List<Double> notDownload = Optional.ofNullable(ani.getNotDownload()).orElseGet(List::of);
+        Set<Double> localEpisodes = Boolean.TRUE.equals(ani.getOva())
+                ? Set.of()
+                : localEpisodes(ani, savePath);
+
+        Map<String, String> renames = new HashMap<>();
+        Set<String> disabled = new HashSet<>();
+        for (qBittorrentTorrentsInfo.FileEntity file : files) {
+            String name = file.getName();
+            Item item = parsed.get(name);
+            if (item == null) {
+                continue;
+            }
+            Double episode = item.getEpisode();
+            if (notDownload.contains(episode) || localEpisodes.contains(episode)) {
+                disabled.add(name);
+                continue;
+            }
+            renames.put(name, item.getReName());
+        }
+        return new PackRenames(renames, disabled);
+    }
+
+    /**
+     * 按文件名解析集数并生成重命名结果，无法解析时返回 null。
+     */
+    private static Item parseFileItem(Ani ani, String path, String subgroup) {
+        String title = FileUtil.mainName(FileUtil.getName(path));
+        if (StrUtil.isBlank(title)) {
+            return null;
+        }
+        Item item = new Item()
+                .setTitle(title)
+                .setSubgroup(subgroup);
+        try {
+            return RenameUtil.rename(ani, item) ? item : null;
+        } catch (Exception e) {
+            log.debug("解析任务文件集数失败 {} {}", path, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * 保存位置根目录中已存在的集数。
+     */
+    private static Set<Double> localEpisodes(Ani ani, String savePath) {
+        Set<Double> episodes = new HashSet<>();
+        if (StrUtil.isBlank(savePath)) {
+            return episodes;
+        }
+        File[] files = new File(savePath).listFiles();
+        if (files == null) {
+            return episodes;
+        }
+        Integer season = ani.getSeason();
+        for (File file : files) {
+            if (!file.isFile() || !FileUtils.isVideoFormat(file.getName())) {
+                continue;
+            }
+            String fileName = file.getName();
+            if (!ReUtil.contains(StringEnum.SEASON_REG, fileName)) {
+                continue;
+            }
+            String seasonStr = ReUtil.get(StringEnum.SEASON_REG, fileName, 1);
+            String episodeStr = ReUtil.get(StringEnum.SEASON_REG, fileName, 2);
+            if (StrUtil.isBlank(seasonStr) || StrUtil.isBlank(episodeStr)) {
+                continue;
+            }
+            try {
+                if (season != null && season != Integer.parseInt(seasonStr)) {
+                    continue;
+                }
+                episodes.add(Double.parseDouble(episodeStr));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return episodes;
+    }
+
+    /**
+     * 任务字幕组优先取标签，标签缺失时回落到订阅字幕组。
+     */
+    private static String renameSubgroup(Ani ani, TorrentsInfo torrentsInfo) {
+        for (String tag : torrentsInfo.getTagList()) {
+            if (StrUtil.isBlank(tag)) {
+                continue;
+            }
+            if (TorrentsTagEnum.matches(tag)
+                    || TorrentsTagEnum.RENAME.getValue().equals(tag)
+                    || TorrentsTagEnum.STANDBY_RSS.getValue().equals(tag)
+                    || TorrentsTagEnum.DOWNLOAD_COMPLETE.getValue().equals(tag)) {
+                continue;
+            }
+            return tag;
+        }
+        String subgroup = ani.getSubgroup();
+        if (MatchRuleUtil.isReverseMarker(subgroup)) {
+            return "未知字幕组";
+        }
+        return StrUtil.blankToDefault(subgroup, "未知字幕组");
+    }
+
+    /**
+     * 关闭单个文件的下载。
+     */
+    private static void disableFile(String hash, qBittorrentTorrentsInfo.FileEntity fileEntity) {
+        if (fileEntity.getPriority() != null && fileEntity.getPriority() == 0) {
+            return;
+        }
+        postApi("/api/v2/torrents/filePrio")
+                .form("hash", hash)
+                .form("id", fileEntity.getIndex())
+                .form("priority", 0)
+                .thenFunction(HttpResponse::isOk);
+    }
+
+    private record PackRenames(Map<String, String> renames, Set<String> disabled) {
     }
 
     @Override

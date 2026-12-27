@@ -20,8 +20,6 @@ export let aniData = {
     "globalReverseMatch": false,
     "exclude": [
         "720[Pp]",
-        "\\d-\\d",
-        "合集",
         "特别篇"
     ],
     "globalExclude": true,

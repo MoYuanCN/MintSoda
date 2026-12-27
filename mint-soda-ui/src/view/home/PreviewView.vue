@@ -44,7 +44,7 @@
           <el-table-column type="selection" width="55" fixed/>
           <el-table-column :label="$t('download-2')" min-width="100">
             <template #default="{row}">
-              <el-tag v-if="notDownloadEpisodes.has(row.episode)" type="info">{{ $t('no') }}</el-tag>
+              <el-tag v-if="isForbidden(row)" type="info">{{ $t('no') }}</el-tag>
               <el-tag v-else>{{ $t('yes') }}</el-tag>
             </template>
           </el-table-column>
@@ -170,6 +170,19 @@ const activeFilter = computed(() =>
 const visibleItems = computed(() => previewData.value.items.filter(activeFilter.value.predicate))
 const selectedDownloadedItems = computed(() => selectedItems.value.filter(item => item.hasDownloaded))
 const notDownloadEpisodes = computed(() => new Set(props.ani.notDownload ?? []))
+const itemEpisodes = item => {
+  const start = item.episode
+  const end = item.episodeEnd
+  if (end == null || end <= start) {
+    return [start]
+  }
+  const episodes = []
+  for (let episode = start; episode <= end; episode++) {
+    episodes.push(episode)
+  }
+  return episodes
+}
+const isForbidden = row => itemEpisodes(row).every(episode => notDownloadEpisodes.value.has(episode))
 const deleteConfirmTitle = computed(() => t('deletentorrentcaches', {n: selectedDownloadedItems.value.length}))
 const omitAlertTitle = computed(() => {
   const omitList = previewData.value.omitList
@@ -279,12 +292,12 @@ const deleteTorrentCache = async () => {
 
 const forbidDownload = () => {
   const episodes = new Set(props.ani.notDownload ?? [])
-  selectedItems.value.forEach(item => episodes.add(item.episode))
+  selectedItems.value.forEach(item => itemEpisodes(item).forEach(episode => episodes.add(episode)))
   props.ani.notDownload = Array.from(episodes)
 }
 
 const allowDownload = () => {
-  const selectedEpisodes = new Set(selectedItems.value.map(item => item.episode))
+  const selectedEpisodes = new Set(selectedItems.value.flatMap(itemEpisodes))
   props.ani.notDownload = (props.ani.notDownload ?? [])
       .filter(episode => !selectedEpisodes.has(episode))
 }

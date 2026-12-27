@@ -424,6 +424,50 @@ public class ItemsUtil {
         return RssFetcher.get(url);
     }
 
+    /**
+     * 条目覆盖的集数列表，合集条目返回起止之间的全部集数，x.5 集按原值返回。
+     *
+     * @param item 资源项
+     * @return 集数列表
+     */
+    public static List<Double> episodeValues(Item item) {
+        List<Double> list = new ArrayList<>();
+        if (item == null || item.getEpisode() == null) {
+            return list;
+        }
+        double start = item.getEpisode();
+        double end = item.getEpisodeEnd() == null ? start : item.getEpisodeEnd();
+        if (end <= start || is5(start)) {
+            list.add(start);
+            return list;
+        }
+        for (int episode = (int) start; episode <= (int) end; episode++) {
+            list.add((double) episode);
+        }
+        return list;
+    }
+
+    /**
+     * 条目覆盖的整数集数，用于任务去重与完结统计。
+     *
+     * @param item 资源项
+     * @return 集数列表
+     */
+    public static List<Integer> episodes(Item item) {
+        return episodeValues(item).stream().map(Double::intValue).toList();
+    }
+
+    /**
+     * 判断条目是否为合集（多集打包）。
+     *
+     * @param item 资源项
+     * @return 是否为合集
+     */
+    public static boolean isCollection(Item item) {
+        return item != null && item.getEpisode() != null
+                && item.getEpisodeEnd() != null && item.getEpisodeEnd() > item.getEpisode();
+    }
+
     public static List<Integer> omitList(Ani ani, List<Item> items) {
         ArrayList<Integer> list = new ArrayList<>();
         Boolean omit = CONFIG.getOmit();
@@ -447,10 +491,12 @@ public class ItemsUtil {
         int max = Integer.MIN_VALUE;
         int min = Integer.MAX_VALUE;
         for (Item item : items) {
-            int episode = item.getEpisode().intValue();
-            episodes.add(episode);
-            max = Math.max(max, episode);
-            min = Math.min(min, episode);
+            List<Integer> itemEpisodes = episodes(item);
+            episodes.addAll(itemEpisodes);
+            if (!itemEpisodes.isEmpty()) {
+                min = Math.min(min, itemEpisodes.get(0));
+                max = Math.max(max, itemEpisodes.get(itemEpisodes.size() - 1));
+            }
         }
         if (max == min) {
             return list;
@@ -539,11 +585,20 @@ public class ItemsUtil {
         if (downloadNew) {
             return items
                     .stream()
-                    .mapToInt(item -> item.getEpisode().intValue())
+                    .mapToInt(item -> item.getEpisodeEnd() != null
+                            ? item.getEpisodeEnd().intValue()
+                            : item.getEpisode().intValue())
                     .max()
                     .orElse(0);
         }
-        return items.size();
+        if (items.stream().noneMatch(ItemsUtil::isCollection)) {
+            return items.size();
+        }
+        // 合集条目覆盖多集，按实际覆盖的集数计数。
+        return (int) items.stream()
+                .flatMap(item -> episodes(item).stream())
+                .distinct()
+                .count();
     }
 
     public static String getSubgroup(List<Item> items) {

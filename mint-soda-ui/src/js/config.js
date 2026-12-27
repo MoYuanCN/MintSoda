@@ -59,8 +59,6 @@ export let configData = {
     "loginEffectiveHours": 3,
     "exclude": [
         "720[Pp]",
-        "\\d-\\d",
-        "合集",
         "特别篇"
     ],
     "globalMatch": [],

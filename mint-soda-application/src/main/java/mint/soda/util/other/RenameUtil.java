@@ -16,6 +16,7 @@ import wushuo.tmdb.api.entity.TmdbEpisode;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Slf4j
@@ -24,6 +25,46 @@ public class RenameUtil {
     private static final Pattern TRAILING_HASH = Pattern.compile("\\[([A-Z]|\\d){8}]$");
     private static final Map<Class<?>, String> FIELD_PLACEHOLDERS = new ConcurrentHashMap<>();
     public static final String REG_STR = "(.*|\\[.*])(( - |Vol |[Ee][Pp]?)\\d+(\\.5)?( ?\\(\\d+\\))?|【\\d+(\\.5)?】|\\[\\d+(\\.5)?( ?\\(\\d+\\))?( ?[vV]\\d)?( ?END)?( ?完)?( ?FIN)?]|第\\d+(\\.5)?[话話集]( - END)?|^\\[TOC].* \\d+|^六四位元字幕组.*★\\d+(\\.5)?★)";
+    /**
+     * 合集条目（小合集）的集数区间写法，例如 [01-06]、第1-3话、Anime 01-06。
+     */
+    private static final Pattern RANGE_BRACKET = Pattern.compile("[\\[【(（]\\s*(?<!\\d)(\\d{1,3})(?:\\.5)?\\s*[-~～至到]\\s*(\\d{1,3})(?:\\.5)?\\s*(?:合集|END|完)?\\s*[\\]】)）]");
+    private static final Pattern RANGE_PREFIX = Pattern.compile("第?\\s*(?<!\\d)(\\d{1,3})\\s*[-~～至到]\\s*(\\d{1,3})(?:\\.5)?\\s*[话話集]");
+    private static final Pattern RANGE_BARE = Pattern.compile("(?:^|[\\s\\[(（])(\\d{1,3})\\s*[-~～]\\s*(\\d{1,3})(?=[\\s\\[\\]()（）]|$)");
+    private static final int MAX_RANGE_SPAN = 200;
+
+    /**
+     * 从标题中解析合集条目的起止集数。
+     *
+     * @param title 标题
+     * @return 起止集数，单集或无法解析时返回 null
+     */
+    private static int[] parseEpisodeRange(String title) {
+        if (StrUtil.isBlank(title)) {
+            return null;
+        }
+        int[] range = matchRange(RANGE_BRACKET, title);
+        if (range == null) {
+            range = matchRange(RANGE_PREFIX, title);
+        }
+        if (range == null) {
+            range = matchRange(RANGE_BARE, title);
+        }
+        return range;
+    }
+
+    private static int[] matchRange(Pattern pattern, String title) {
+        Matcher matcher = pattern.matcher(title);
+        while (matcher.find()) {
+            int start = Integer.parseInt(matcher.group(1));
+            int end = Integer.parseInt(matcher.group(2));
+            if (end <= start || end - start > MAX_RANGE_SPAN) {
+                continue;
+            }
+            return new int[]{start, end};
+        }
+        return null;
+    }
 
     public static Boolean rename(Ani ani, Item item) {
         int offset = ObjectUtil.defaultIfNull(ani.getOffset(), 0) + reverseSubgroupOffset(ani, item.getSubgroup());
@@ -51,30 +92,50 @@ public class RenameUtil {
         // 去除结尾的 8 位 Hash
         itemTitle = TRAILING_HASH.matcher(itemTitle).replaceAll("").trim();
 
-        String e;
+        String e = null;
+        int[] episodeRange = null;
         // 是否使用自定义剧规则
         if (customEpisode) {
             e = ReUtil.get(customEpisodeStr, itemTitle, customEpisodeGroupIndex);
+            if (StrUtil.isBlank(e)) {
+                episodeRange = parseEpisodeRange(itemTitle);
+            }
         } else {
-            e = ReUtil.get(REG_STR, itemTitle, 2);
+            // 合集条目优先按区间解析，单集标题再走原有规则。
+            episodeRange = parseEpisodeRange(itemTitle);
+            if (episodeRange == null) {
+                e = ReUtil.get(REG_STR, itemTitle, 2);
+            }
         }
 
-        if (StrUtil.isBlank(e)) {
+        if (episodeRange == null && StrUtil.isBlank(e)) {
             return false;
         }
 
-        String episodeStr = ReUtil.get("\\d+(\\.5)?", e, 0);
+        String episodeStr;
+        if (episodeRange == null) {
+            episodeStr = ReUtil.get("\\d+(\\.5)?", e, 0);
+        } else {
+            episodeStr = String.valueOf(episodeRange[0]);
+        }
         if (StrUtil.isBlank(episodeStr)) {
             return false;
         }
 
         double episode = Double.parseDouble(episodeStr) + offset;
+        double episodeEnd = episodeRange == null ? episode : episodeRange[1] + offset;
         item.setEpisode(episode);
+        item.setEpisodeEnd(episodeEnd > episode ? episodeEnd : null);
 
         String seasonFormat = String.format("%02d", season);
-        String episodeFormat = String.format("%02d", (int) episode);
-
-        episodeStr = String.valueOf((int) episode);
+        String episodeFormat;
+        if (item.getEpisodeEnd() != null) {
+            episodeFormat = String.format("%02d-%02d", (int) episode, (int) episodeEnd);
+            episodeStr = (int) episode + "-" + (int) episodeEnd;
+        } else {
+            episodeFormat = String.format("%02d", (int) episode);
+            episodeStr = String.valueOf((int) episode);
+        }
 
         // x.5
         boolean is5 = ItemsUtil.is5(episode);

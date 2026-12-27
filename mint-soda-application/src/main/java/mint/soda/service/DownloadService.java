@@ -147,6 +147,8 @@ public class DownloadService {
             Double episode = item.getEpisode();
             // .5 集
             boolean is5 = ItemsUtil.is5(episode);
+            // 合集条目覆盖的全部集数
+            List<Integer> itemEpisodes = ItemsUtil.episodes(item);
 
             // 已经下载过
             if (torrent.exists()) {
@@ -154,9 +156,19 @@ public class DownloadService {
                 continue;
             }
 
-            if (notDownload.contains(episode)) {
+            if (ItemsUtil.isCollection(item) && packDownloaded(ani, item, aniTorrents, savePath)) {
+                settledEpisodes.addAll(itemEpisodes);
+                log.debug("合集条目已全部下载: {}", reName);
+                continue;
+            }
+
+            boolean banned = is5
+                    ? notDownload.contains(episode)
+                    : !itemEpisodes.isEmpty()
+                    && itemEpisodes.stream().allMatch(ep -> notDownload.contains(ep.doubleValue()));
+            if (banned) {
                 if (!is5) {
-                    settledEpisodes.add(episode.intValue());
+                    settledEpisodes.addAll(itemEpisodes);
                 }
                 log.debug("已被禁止下载: {}", reName);
                 continue;
@@ -175,13 +187,13 @@ public class DownloadService {
                     // 日期不一致则跳过
                     if (!pubDateFormat.equals(newPubDateFormat)) {
                         if (!is5) {
-                            settledEpisodes.add(episode.intValue());
+                            settledEpisodes.addAll(itemEpisodes);
                         }
                         continue;
                     }
                 } else if (item != newItem) {
                     if (!is5) {
-                        settledEpisodes.add(episode.intValue());
+                        settledEpisodes.addAll(itemEpisodes);
                     }
                     continue;
                 }
@@ -247,7 +259,7 @@ public class DownloadService {
             if (itemDownloaded(ani, item, aniTorrents)) {
                 log.info("本地文件已存在 {}", reName);
                 if (!is5) {
-                    settledEpisodes.add(episode.intValue());
+                    settledEpisodes.addAll(itemEpisodes);
                 }
                 continue;
             }
@@ -278,7 +290,7 @@ public class DownloadService {
             download(ani, item, savePath, saveTorrent);
             torrentHashes.add(hash);
             if (!is5) {
-                submittedEpisodes.add(episode.intValue());
+                submittedEpisodes.addAll(itemEpisodes);
             }
             count++;
         }
@@ -324,12 +336,13 @@ public class DownloadService {
             if (ItemsUtil.is5(item)) {
                 continue;
             }
-            int episode = item.getEpisode().intValue();
-            for (String source : Optional.ofNullable(item.getRssSources()).orElseGet(List::of)) {
-                if (StrUtil.isBlank(source)) {
-                    continue;
+            for (Integer episode : ItemsUtil.episodes(item)) {
+                for (String source : Optional.ofNullable(item.getRssSources()).orElseGet(List::of)) {
+                    if (StrUtil.isBlank(source)) {
+                        continue;
+                    }
+                    published.computeIfAbsent(source, key -> new HashSet<>()).add(episode);
                 }
-                published.computeIfAbsent(source, key -> new HashSet<>()).add(episode);
             }
         }
         return published;
@@ -380,10 +393,11 @@ public class DownloadService {
             if (ItemsUtil.is5(item)) {
                 continue;
             }
-            int episode = item.getEpisode().intValue();
-            if (downloaded.contains(episode)) {
+            List<Integer> itemEpisodes = ItemsUtil.episodes(item);
+            if (itemEpisodes.isEmpty() || downloaded.containsAll(itemEpisodes)) {
                 continue;
             }
+            int episode = itemEpisodes.get(0);
             File torrent = TorrentUtil.getTorrent(ani, item);
             String hash = FileUtil.mainName(torrent).trim().toLowerCase();
             TorrentsInfo info = byHash.get(StrUtil.nullToEmpty(item.getInfoHash()).toLowerCase());
@@ -404,11 +418,12 @@ public class DownloadService {
                 done = false;
             } else {
                 // 任务已被自动删除：本地文件存在即视为已下载，其次才用种子记录兜底。
-                done = localVideoExists(ani, localFiles, episode)
+                // 合集以任一集数的本地文件确认任务确实完成过下载。
+                done = itemEpisodes.stream().anyMatch(ep -> localVideoExists(ani, localFiles, ep))
                         || (torrentListAvailable && torrent.exists());
             }
             if (done) {
-                downloaded.add(episode);
+                downloaded.addAll(itemEpisodes);
             }
         }
         return downloaded;
@@ -421,22 +436,68 @@ public class DownloadService {
         if (files.isEmpty()) {
             return false;
         }
-        Integer season = ani.getSeason();
         return files.stream()
                 .filter(file -> FileUtils.isVideoFormat(file.getName()))
-                .anyMatch(file -> {
-                    String fileName = file.getName();
-                    if (!ReUtil.contains(StringEnum.SEASON_REG, fileName)) {
-                        return false;
-                    }
-                    String seasonStr = ReUtil.get(StringEnum.SEASON_REG, fileName, 1);
-                    String episodeStr = ReUtil.get(StringEnum.SEASON_REG, fileName, 2);
-                    if (StrUtil.isBlank(seasonStr) || StrUtil.isBlank(episodeStr)) {
-                        return false;
-                    }
-                    return season == Integer.parseInt(seasonStr)
-                            && episode == (int) Double.parseDouble(episodeStr);
-                });
+                .map(file -> parseSeasonEpisode(ani.getSeason(), file.getName()))
+                .anyMatch(episodeValue -> episodeValue != null && episodeValue == episode);
+    }
+
+    /**
+     * 从文件名中解析指定季的集数，季不一致或无法解析时返回 null。
+     */
+    private static Double parseSeasonEpisode(Integer season, String fileName) {
+        if (!ReUtil.contains(StringEnum.SEASON_REG, fileName)) {
+            return null;
+        }
+        String seasonStr = ReUtil.get(StringEnum.SEASON_REG, fileName, 1);
+        String episodeStr = ReUtil.get(StringEnum.SEASON_REG, fileName, 2);
+        if (StrUtil.isBlank(seasonStr) || StrUtil.isBlank(episodeStr)) {
+            return null;
+        }
+        try {
+            if (season != null && season != Integer.parseInt(seasonStr)) {
+                return null;
+            }
+            return Double.parseDouble(episodeStr);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * 已下载到本地目录的集数集合。
+     */
+    private static Set<Double> localEpisodes(Ani ani, List<File> files) {
+        Set<Double> episodes = new HashSet<>();
+        for (File file : files) {
+            if (!FileUtils.isVideoFormat(file.getName())) {
+                continue;
+            }
+            Double episode = parseSeasonEpisode(ani.getSeason(), file.getName());
+            if (episode != null) {
+                episodes.add(episode);
+            }
+        }
+        return episodes;
+    }
+
+    /**
+     * 合集条目的全部集数是否已存在于本地目录或本订阅的下载任务中。
+     * 已经单集下载过的合集不再重复提交，避免整季合集重复下载。
+     */
+    private boolean packDownloaded(Ani ani, Item item, List<TorrentsInfo> aniTorrents, String savePath) {
+        Set<Double> covered = localEpisodes(ani, DownloadPass.listFiles(savePath));
+        for (TorrentsInfo torrentsInfo : aniTorrents) {
+            String name = torrentsInfo.getName();
+            if (StrUtil.isBlank(name)) {
+                continue;
+            }
+            Double episode = parseSeasonEpisode(ani.getSeason(), name);
+            if (episode != null) {
+                covered.add(episode);
+            }
+        }
+        return covered.containsAll(ItemsUtil.episodeValues(item));
     }
 
     /**
@@ -504,6 +565,11 @@ public class DownloadService {
 
         if (coexist) {
             // 开启多字幕组共存将不会进行洗版
+            return;
+        }
+
+        // 合集条目的名称只保留起始集数，按单集匹配会误删已有文件。
+        if (ItemsUtil.isCollection(item)) {
             return;
         }
 
@@ -748,10 +814,8 @@ public class DownloadService {
             return false;
         }
 
-        Integer season = ani.getSeason();
         Boolean ova = ani.getOva();
         String reName = item.getReName();
-        Double episode = item.getEpisode();
 
         for (TorrentsInfo torrentsInfo : aniTorrents) {
             String name = torrentsInfo.getName();
@@ -766,28 +830,16 @@ public class DownloadService {
         String downloadPath = getDownloadPath(ani);
         List<File> files = DownloadPass.listFiles(downloadPath);
 
-        if (files.stream()
-                .filter(file -> FileUtils.isVideoFormat(file.getName()))
-                .anyMatch(file -> {
-                    if (ova) {
-                        return true;
-                    }
+        boolean exists;
+        if (Boolean.TRUE.equals(ova)) {
+            exists = files.stream().anyMatch(file -> FileUtils.isVideoFormat(file.getName()));
+        } else {
+            // 合集条目需要区间内的全部集数都在本地才算已下载。
+            List<Double> episodeValues = ItemsUtil.episodeValues(item);
+            exists = !episodeValues.isEmpty() && localEpisodes(ani, files).containsAll(episodeValues);
+        }
 
-                    String fileName = file.getName();
-                    if (!ReUtil.contains(StringEnum.SEASON_REG, fileName)) {
-                        return false;
-                    }
-
-                    String seasonStr = ReUtil.get(StringEnum.SEASON_REG, fileName, 1);
-
-                    String episodeStr = ReUtil.get(StringEnum.SEASON_REG, fileName, 2);
-
-                    if (StrUtil.isBlank(seasonStr) || StrUtil.isBlank(episodeStr)) {
-                        return false;
-                    }
-
-                    return season == Integer.parseInt(seasonStr) && episode == Double.parseDouble(episodeStr);
-                })) {
+        if (exists) {
             // 保存 torrent 下次只校验 torrent 是否存在 ， 可以将config设置到固态硬盘，防止一直唤醒机械硬盘
             TorrentUtil.saveTorrent(ani, item);
             log.info("本地已存在 {}", reName);

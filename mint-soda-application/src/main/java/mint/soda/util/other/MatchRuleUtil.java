@@ -145,12 +145,20 @@ public final class MatchRuleUtil {
         if (ani == null || item == null || item.getEpisode() == null || StrUtil.isBlank(subgroup)) {
             return false;
         }
+        boolean changed = false;
+        // 合集条目按覆盖的每一集记录，后续单集命中时可复用同一字幕组。
+        for (Double episode : ItemsUtil.episodeValues(item)) {
+            changed |= rememberAssignment(ani, episode, item.getTitle(), subgroup);
+        }
+        return changed;
+    }
+
+    private static boolean rememberAssignment(Ani ani, double episode, String title, String subgroup) {
         List<ReverseMatchAssignment> assignments = ani.getReverseMatchAssignments();
         if (assignments == null) {
             assignments = new java.util.ArrayList<>();
             ani.setReverseMatchAssignments(assignments);
         }
-        double episode = item.getEpisode();
         ReverseMatchAssignment existing = assignments.stream()
                 .filter(it -> it != null && it.getEpisode() != null && it.getEpisode() == episode)
                 .findFirst()
@@ -163,7 +171,7 @@ public final class MatchRuleUtil {
             assignments.add(existing);
         }
         existing.setSubgroup(subgroup)
-                .setTitle(StrUtil.nullToEmpty(item.getTitle()))
+                .setTitle(StrUtil.nullToEmpty(title))
                 .setUpdatedAt(System.currentTimeMillis());
         if (assignments.size() > MAX_ASSIGNMENTS) {
             assignments.sort(java.util.Comparator.comparingLong(

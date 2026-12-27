@@ -47,6 +47,12 @@ public class Item implements Serializable {
     private Double episode;
 
     /**
+     * 合集条目的结束集数，单集条目为空
+     */
+    @Schema(description = "结束集数")
+    private Double episodeEnd;
+
+    /**
      * 大小
      */
     @Schema(description = "大小")

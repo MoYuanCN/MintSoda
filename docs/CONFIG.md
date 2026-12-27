@@ -122,7 +122,7 @@
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `exclude` | `List<String>` | `[720[Pp], \\d-\\d, 合集, 特别篇]` | 全局排除 |
+| `exclude` | `List<String>` | `[720[Pp], 特别篇]` | 全局排除 |
 | `enabledExclude` | `Boolean` | `false` | 默认启用全局排除 |
 | `importExclude` | `Boolean` | `false` | 默认导入全局排除 |
 | `globalMatch` | `List<String>` | `[]` | 全局匹配规则，格式 `{{字幕组}}:正则` |

@@ -109,7 +109,7 @@ public class DefaultAniFactory {
                 .setReverseMatchSubgroupOffsets(new LinkedHashMap<>())
                 // 留空表示跟随设置中的全局默认，避免新建订阅时固化旧默认值。
                 .setReverseMatchMissBehavior("")
-                .setExclude(List.of("720[Pp]", "\\d-\\d", "合集", "特别篇"))
+                .setExclude(List.of("720[Pp]", "特别篇"))
                 .setBgmUrl("")
                 .setSubgroup("")
                 .setCustomEpisode(CONFIG.getCustomEpisode())
