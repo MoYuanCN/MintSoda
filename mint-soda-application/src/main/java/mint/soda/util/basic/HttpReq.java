@@ -163,15 +163,30 @@ public class HttpReq {
         return url.toString();
     }
 
+    /**
+     * 生成可用于日志与异常信息的地址：去掉查询串并遮蔽路径中的 Bot Token。
+     */
+    public static String safeUrl(String url) {
+        if (StrUtil.isBlank(url)) {
+            return "";
+        }
+        String value = url;
+        int query = value.indexOf('?');
+        if (query >= 0) {
+            value = value.substring(0, query);
+        }
+        return value.replaceAll("(?i)/bot[^/]+/", "/bot***/");
+    }
+
     public static void assertStatus(HttpResponse response) {
         boolean ok = response.isOk();
         int status = response.getStatus();
-        String url = getUrl(response);
+        String url = safeUrl(getUrl(response));
         Assert.isTrue(ok, "url: {}, status: {}", url, status);
     }
 
     public static void assertXml(HttpResponse response) {
-        String url = getUrl(response);
+        String url = safeUrl(getUrl(response));
         String contentType = response.header(Header.CONTENT_TYPE);
         Assert.notBlank(contentType, "ContentType 为空, {}", url);
 
