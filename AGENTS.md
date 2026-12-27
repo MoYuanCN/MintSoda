@@ -70,15 +70,17 @@ bash ./package.sh
 1. 实体：`entity/Config.java`（或对应实体）。
 2. 默认值：`config/DefaultConfigFactory.java`。
 3. 字段补齐：`util/other/ConfigUtil.java` 的 `format`。
-4. 前端默认对象：`mint-soda-ui/src/js/config.js`。
-5. 设置界面：对应的 `mint-soda-ui/src/view/config/*.vue`。
-6. 文档：`docs/USER_GUIDE.md` 与 `docs/CONFIG.md` 的字段表，必要时 `docs/DEVELOPMENT.md`。
+4. 分块归属：`config/ConfigSections.java`；所有字段必须归入且仅归入一个分块，内部字段放入 `INTERNAL_KEYS`。
+5. 前端默认对象：`mint-soda-ui/src/js/config.js`。
+6. 设置界面：对应的 `mint-soda-ui/src/view/config/*.vue`。
+7. 文档：`docs/USER_GUIDE.md` 与 `docs/CONFIG.md` 的字段表，必要时 `docs/DEVELOPMENT.md` 与 `docs/API.md`。
 
 规则：
 
 - 旧 JSON 缺少新字段时必须安全降级，不能让用户重建配置。
 - `format` 只补默认值并做范围校正，不丢弃用户已有数据。
-- 保存配置的入口是 `ConfigService#setConfig`；密码类字段在前端传空表示"不修改"，后端据此保留旧值，改动时要维持该语义。
+- 保存配置的入口是 `ConfigService#setConfig` 与按分块的 `ConfigService#setConfigSection`；二者共用同一套校验与副作用逻辑，密码类字段在前端传空表示"不修改"，后端据此保留旧值，改动时要维持该语义。
+- 设置页按分块懒加载与保存，禁止再把整份配置作为一次请求推送；旧全量接口保留兼容。
 
 ## 匹配规则
 
@@ -119,7 +121,8 @@ bash ./package.sh
 - 插件运行时通过 `plugin/runtime/PluginSource` 抽象；新增语言只加一个 `PluginSource` 实现与 `PluginSources` 分支，不要改 `PluginManager` 的加载逻辑。
 - JavaScript 插件运行在 `ScriptSandbox`：必须保持 `ClassShutter` 全拒绝、`initSafeStandardObjects` 与调用超时，不得为兼容放开 Java 类访问；传给脚本的宿主数据必须先转成原生对象。
 - Lua 插件运行在 `LuaPlugin` 自建的安全 `Globals`：只装基础库，不装 `IoLib`/`OsLib`/`luajava`，并移除 `dofile`/`loadfile`/`require`/`package.loadlib`；新增库或加载入口前必须确认不引入文件与进程访问。
-- 扩展点由 `PluginManager` 统一加载与分发：通知渠道、订阅过滤器、订阅事件、周期任务、设置区块、模板变量、下载拦截、下载事件、条目改写、界面页面、插件自定义接口。扩展点列表在启用状态变化时重建索引，分发路径只读快照；新增扩展点时同步更新 `docs/PLUGIN_DEVELOPMENT.md`。
+- 扩展点由 `PluginManager` 统一加载与分发：通知渠道、订阅过滤器、订阅事件、周期任务、设置区块、模板变量、下载拦截、下载事件、条目改写、界面页面、插件自定义接口、配置变更监听。扩展点列表在启用状态变化时重建索引，分发路径只读快照；新增扩展点时同步更新 `docs/PLUGIN_DEVELOPMENT.md`。
+- 插件读取宿主配置分块只能经 `PluginContext#appConfigSection` 的脱敏只读快照，敏感凭据不得交给插件；异步插件回调统一经 `PluginBus#dispatch` 有界分发。
 - 模板占位符统一走 `util/other/TemplateVariables`，不要在通知、重命名、下载路径里再各写一份替换逻辑。
 - 插件自定义接口必须经 `/api/plugin/api/{pluginId}/**` 分发并保持 `@Auth`，不要为插件单独开放免鉴权路由。
 - 插件过滤器在 `MatchRuleUtil` 之后执行，不得绕过反匹配 > 全局匹配 > 排除的既有优先级；RSS 下载、预览与合集预览必须共用同一插件过滤路径。条目改写发生在过滤之后、重命名之前，只能改标题与字幕组。

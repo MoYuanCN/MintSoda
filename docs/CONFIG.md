@@ -278,7 +278,9 @@
 | `ipWhitelist`、`ipWhitelistStr`、`innerIP` | 访问控制，默认关闭，启用后行为不得削弱 |
 | `allowCors` | 默认 `false`，不要为方便调试长期开启 |
 
-`GET /api/config` 返回前会把 `login.password`、`downloadToolPassword`、`qbPassword`、`jwtKey` 置空，并附带运行时的 `version` 与 `gitInfo`；`apiKey` 与 `bgmToken` 等需要回显的字段仍会返回，因此该接口必须保持登录鉴权。保存时密码类字段传空表示“不修改”。详见[安全说明](SECURITY.md)。
+`POST /api/config` 返回前会把 `login.password`、`downloadToolPassword`、`qbPassword`、`jwtKey` 置空，并附带运行时的 `version` 与 `gitInfo`；`apiKey` 与 `bgmToken` 等需要回显的字段仍会返回，因此该接口必须保持登录鉴权。保存时密码类字段传空表示“不修改”。
+
+设置页按分块读取与保存（`POST /api/config/sections`、`/api/config/section?section=`、`/api/setConfig/section?section=`）。分块由 `ConfigSections` 白名单定义，与设置页导航一一对应；`jwtKey`、`tokenId` 属于服务端内部字段，不进入任何分块，插件通过 `CONFIG_READ` 读取分块时会额外遮蔽全部凭据字段。旧的全量接口继续保留兼容。详见[安全说明](SECURITY.md)。
 
 ## 新增字段的流程
 

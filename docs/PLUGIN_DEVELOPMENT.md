@@ -4,7 +4,7 @@
 
 不熟悉 Java 时优先看 [JavaScript 插件](#javascript-插件) 或 [Lua 插件](#lua-插件)：两者都不需要编译，改完脚本重新打包即可。
 
-插件接口当前版本为 `6`。版本 5 新增插件之间的消息联动与插件发现；版本 6 移除 `manifest.json` 兼容，只接受 `plugin.json`。插件应在描述文件中声明不大于该值的 `apiVersion`。
+插件接口当前版本为 `7`。版本 5 新增插件之间的消息联动与插件发现；版本 6 移除 `manifest.json` 兼容，只接受 `plugin.json`；版本 7 新增脱敏宿主配置分块查询、配置变更监听与订阅完结/停用事件。插件应在描述文件中声明不大于该值的 `apiVersion`。
 
 > 安全边界见 [安全说明](SECURITY.md)。插件与服务同权限运行，**只安装你信任的插件**。用户视角的插件页说明见[使用指南 · 插件](USER_GUIDE.md#插件)，宿主接口清单见 [API 参考 · 插件](API.md#插件)。
 
@@ -37,9 +37,10 @@
 | `PluginHook` | 宿主内部桥接，把匹配规则之后的条目交给插件过滤器。 |
 | 插件市场 | 可配置的 JSON 索引，支持列出、安装与更新插件。 |
 
-- 插件接口版本由 `PluginApi.VERSION` 表示，当前为 `6`。宿主只加载 `apiVersion` 不大于自身版本的插件，破坏性变更时提升该值。
+- 插件接口版本由 `PluginApi.VERSION` 表示，当前为 `7`。宿主只加载 `apiVersion` 不大于自身版本的插件，破坏性变更时提升该值。
 - 版本 4 是一次破坏性变更：接口包名与 Maven 坐标从 `ani.rss.plugin.api`、`ani.rss:ani-rss-plugin-api` 迁移为 `mint.soda.plugin.api`、`mint.soda:mint-soda-plugin-api`，旧 Java 插件必须重新编译。
 - 版本 5 新增插件之间的消息联动（`publish` / `request` / `subscribe` / `serve`）与插件发现（`plugins` / `isPluginEnabled`）；旧插件无需改动即可继续加载，声明 `apiVersion: 5` 才能使用这些能力。
+- 版本 7 新增 `appConfigSection(section)` 与 `registerConfigChangeListener(listener)`，并扩展 `SubscriptionListener` 的 `onCompleted` / `onDisabled`；它们都提供默认实现，旧插件继续兼容，声明 `apiVersion: 7` 才能完整使用。
 - 版本 2 新增模板变量、下载拦截与自定义接口三个扩展点；均为新增能力，不改变既有扩展点语义。
 - 下载事件（`registerDownloadListener`）是在版本 2 之上追加的可选能力：接口方法与注册入口都提供默认实现，未升级的插件无需改动即可继续使用。
 - 描述文件统一叫 `plugin.json`，必须位于包根目录。
@@ -222,8 +223,18 @@ context.registerSubscriptionListener(new SubscriptionListener() {
     @Override
     public void onDeleted(ItemFilter.SubscriptionSnapshot subscription) {
     }
+
+    @Override
+    public void onCompleted(ItemFilter.SubscriptionSnapshot subscription) {
+    }
+
+    @Override
+    public void onDisabled(ItemFilter.SubscriptionSnapshot subscription) {
+    }
 });
 ```
+
+`onCompleted` 在订阅全部集数下载完成并自动停用后触发；`onDisabled` 在批量停用订阅后触发。需要 `SUBSCRIPTION_EVENTS`。
 
 ### 周期任务
 
@@ -443,6 +454,30 @@ context.registerEndpoint(new PluginEndpoint() {
 - 返回值按字符串原样放进 `Result.data`；需要返回 JSON 时自行拼接或序列化。
 - 不要在接口里返回令牌、密码或完整配置。
 
+### 配置分块查询与变更监听
+
+宿主配置按分块读取与保存，拥有 `CONFIG_READ` 的插件可以只读查询脱敏快照，并监听分块保存事件：
+
+```java
+Map<String, Object> appearance = context.appConfigSection("appearance");
+context.registerConfigChangeListener(new ConfigChangeListener() {
+    @Override
+    public String id() {
+        return "my-config-listener";
+    }
+
+    @Override
+    public void onChange(String section, Map<String, Object> config) {
+        // 配置已由宿主保存，此处只做同步或响应，不能修改宿主配置
+    }
+});
+```
+
+- 快照按分块白名单提取，密码、令牌与会话密钥一律清空，不会把 `jwtKey` 或 `tokenId` 交给插件。
+- 监听在保存成功后异步分发，并发投递有上限；单个监听器异常只记录日志，不影响配置保存与其他监听器。
+- 分块标识与字段清单可通过 `POST /api/config/sections` 查询，如 `appearance`、`subscription`、`download`、`match`、`notification`、`metadata`、`network`、`security`、`system`、`developer`、`about`。
+- 脚本插件可用 `__api.appConfigSection(section)`（Lua 为 `api.app_config_section(section)`）读取快照；变更监听目前仅 Java 插件支持。
+
 ## 插件联动
 
 插件之间通过宿主的消息总线通信，彼此不持有对方对象，也不共享类加载器与配置。
@@ -577,6 +612,7 @@ function onEnable() {
 | `unsubscribe(topic)` | 取消订阅与应答 |
 | `plugins()` | 列出其他插件 `{id, name, version, runtime, enabled}`，需要 `PLUGIN_DISCOVERY` |
 | `isPluginEnabled(id)` | 查询插件是否启用，需要 `PLUGIN_DISCOVERY` |
+| `appConfigSection(section)` | 读取脱敏后的宿主配置分块快照，需要 `CONFIG_READ` |
 
 注册对象的字段：
 
@@ -592,7 +628,8 @@ function onEnable() {
 // item: {title, rename, subgroup, episode, master, size, magnet}
 
 // 订阅事件
-{id, onCreated(subscription) {}, onUpdated(subscription) {}, onDeleted(subscription) {}}
+{id, onCreated(subscription) {}, onUpdated(subscription) {}, onDeleted(subscription) {},
+ onCompleted(subscription) {}, onDisabled(subscription) {}}
 
 // 周期任务：intervalMinutes 最小 1，initialDelayMinutes 可选
 {id, intervalMinutes, initialDelayMinutes, run(pluginId) {}}
@@ -675,7 +712,7 @@ cd examples/plugins/js-plugin
 | 联动 | `PLUGIN_DISCOVERY` | 发现插件 | 查看其他插件的标识、版本与启用状态 | 低 | 是 |
 | 联动 | `PLUGIN_MESSAGE_SEND` | 发送插件消息 | 广播消息或请求其他插件 | 中 | 是 |
 | 联动 | `PLUGIN_MESSAGE_RECEIVE` | 接收插件消息 | 订阅广播或应答请求 | 中 | 是 |
-| 配置 | `CONFIG_READ` | 读取配置 | 读取插件设置 | 低 | 是 |
+| 配置 | `CONFIG_READ` | 读取配置 | 读取插件设置、脱敏宿主配置分块并监听分块变更 | 低 | 是 |
 | 配置 | `CONFIG_WRITE` | 写入配置 | 保存插件设置 | 中 | 是 |
 | 数据 | `DATA_READ` | 读取数据 | 读取 `plugins/{id}/data` | 低 | 是 |
 | 数据 | `DATA_WRITE` | 写入数据 | 写、覆盖、删除 `data/` 下的文件 | 高 | 是 |
@@ -833,6 +870,7 @@ end
 | `api.unsubscribe(topic)` | 取消订阅与应答 |
 | `api.plugins()` | 列出其他插件，需要 `PLUGIN_DISCOVERY` |
 | `api.is_plugin_enabled(id)` | 查询插件是否启用，需要 `PLUGIN_DISCOVERY` |
+| `api.app_config_section(section)` | 读取脱敏后的宿主配置分块快照，需要 `CONFIG_READ` |
 
 注册表字段与 JavaScript 版一致，命名改用下划线：
 
