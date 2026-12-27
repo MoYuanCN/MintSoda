@@ -1,12 +1,12 @@
 # 插件开发指南
 
-本文说明如何为 MintSoda 编写、打包、发布与更新插件。插件系统面向“扩展而不侵入”：Java 插件以独立 JAR 加载，JavaScript 与 Lua 插件以脚本目录解释执行，三者共用同一套扩展点——通知、订阅过滤、订阅事件、周期任务、设置界面、模板变量、下载拦截、下载事件与自定义 HTTP 接口。
+本文说明如何为 MintSoda 编写、打包、发布与更新插件。Java 插件以独立 JAR 加载，JavaScript 与 Lua 插件以脚本目录解释执行，三者共用同一套扩展点：通知、订阅过滤、订阅事件、周期任务、设置界面、模板变量、下载拦截、下载事件、配置变更监听与自定义 HTTP 接口。
 
 不熟悉 Java 时优先看 [JavaScript 插件](#javascript-插件) 或 [Lua 插件](#lua-插件)：两者都不需要编译，改完脚本重新打包即可。
 
 插件接口当前版本为 `7`。版本 5 新增插件之间的消息联动与插件发现；版本 6 移除 `manifest.json` 兼容，只接受 `plugin.json`；版本 7 新增脱敏宿主配置分块查询、配置变更监听与订阅完结/停用事件。插件应在描述文件中声明不大于该值的 `apiVersion`。
 
-> 安全边界见 [安全说明](SECURITY.md)。插件与服务同权限运行，**只安装你信任的插件**。用户视角的插件页说明见[使用指南 · 插件](USER_GUIDE.md#插件)，宿主接口清单见 [API 参考 · 插件](API.md#插件)。
+> 安全边界见 [安全说明](SECURITY.md)。插件与服务同权限运行，安装前确认来源可信。用户视角的插件页说明见[使用指南 · 插件](USER_GUIDE.md#插件)，宿主接口清单见 [API 参考 · 插件](API.md#插件)。
 
 ## 本文目录
 
@@ -31,7 +31,7 @@
 | 组件 | 说明 |
 | --- | --- |
 | `mint-soda-plugin-api` | 稳定的插件接口模块，Java 插件以 `provided` 依赖编译。 |
-| `PluginSource` | 插件来源抽象，`JavaPluginSource` 走类加载器，`ScriptPluginSource` 走脚本引擎。 |
+| `PluginSource` | 插件来源抽象：`JavaPluginSource` 走类加载器，`ScriptPluginSource` 与 `LuaPluginSource` 走脚本引擎。 |
 | `PluginManager` | 负责加载、启用、停用、重载与卸载插件，只依赖 `PluginSource`。 |
 | `PluginContext` | 宿主传给插件的能力入口：注册扩展点、读写插件配置与日志。 |
 | `PluginHook` | 宿主内部桥接，把匹配规则之后的条目交给插件过滤器。 |
@@ -73,7 +73,7 @@
   "id": "my-plugin",
   "name": "我的插件",
   "version": "1.0.0",
-  "apiVersion": 6,
+  "apiVersion": 7,
   "mainClass": "com.example.MyPlugin",
   "author": "you",
   "description": "一句话说明插件作用",
@@ -101,7 +101,7 @@
 | `updateUrl` | 否 | 插件自身的更新索引地址 |
 | `permissions` | 否 | 声明使用的能力，仅用于展示与审计 |
 | `minAppVersion` | 否 | 最低宿主版本 |
-| `runtime` | 否 | `JAVA` 或 `JAVASCRIPT`，缺省 `JAVA` |
+| `runtime` | 否 | `JAVA`、`JAVASCRIPT` 或 `LUA`，缺省 `JAVA` |
 | `entry` | 否 | 脚本入口文件，缺省 `main.js`；Java 插件忽略 |
 
 ### 2. 入口类
@@ -171,7 +171,7 @@ context.registerNotificationChannel(new NotificationChannel() {
 ```
 
 - `id` 全局唯一，建议加插件前缀，避免与其他插件冲突。
-- 通知正文已由宿主按模板渲染，插件只需投递；同一渠道可复用 `请选择消息模板` 的文本模板。
+- 通知正文已由宿主按模板渲染，插件只需投递。
 - `test(payload, options)` 默认复用 `send`，需要区分时可覆盖。
 - 字段类型支持 `TEXT`、`PASSWORD`、`NUMBER`、`SWITCH`、`SELECT`；值统一以字符串传递。
 
@@ -544,7 +544,7 @@ JavaScript 与 Lua 的写法见各自运行时的 `__api` / `api` 参考；示�
   "id": "js-demo-plugin",
   "name": "JavaScript 示例插件",
   "version": "1.0.0",
-  "apiVersion": 6,
+  "apiVersion": 7,
   "runtime": "JAVASCRIPT",
   "entry": "main.js",
   "author": "you",
@@ -804,7 +804,7 @@ Lua 插件和 JavaScript 插件结构一致：`plugin.json` 加一个入口脚�
   "id": "lua-demo-plugin",
   "name": "Lua 示例插件",
   "version": "1.0.0",
-  "apiVersion": 6,
+  "apiVersion": 7,
   "runtime": "LUA",
   "entry": "main.lua",
   "permissions": ["notification", "item-filter"]
@@ -1005,7 +1005,7 @@ cd examples/plugins/hello-plugin
 校验要求：
 
 - 地址必须是公网 `http`/`https`，回环与内网字面地址会被拒绝。
-- 提供 `sha256` 时严格比对；提供字节数时严格比对大小。
+- 链接安装与市场安装必须提供 `sha256` 并严格比对；上传安装可不填。提供字节数时严格比对大小。
 - 安装先写入临时目录并校验，通过后替换正式目录，避免留下半成品。
 - 脚本插件按 ZIP 解包，条目路径必须留在插件目录内；覆盖安装保留 `data/`。
 - 安装不会自动启用插件，需在插件页手动启用。
@@ -1029,7 +1029,7 @@ cd examples/plugins/hello-plugin
       "downloadUrl": "https://example.com/plugins/my-plugin-1.0.0.jar",
       "sha256": "<jar 的 sha256>",
       "size": 12345,
-      "apiVersion": 6,
+      "apiVersion": 7,
       "permissions": ["notification"],
       "updateUrl": ""
     }

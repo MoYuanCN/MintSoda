@@ -1,8 +1,8 @@
 # API 参考
 
-MintSoda 的后端对外只有一个 HTTP 入口：默认监听 `17789` 端口，所有业务接口挂在 `/api` 前缀下。本文说明鉴权方式、统一返回体与接口清单，便于编写自动化脚本或对接第三方工具。
+MintSoda 的后端对外只有一个 HTTP 入口：默认监听 `17789` 端口，所有业务接口挂在 `/api` 前缀下。本文说明鉴权方式、统一返回体与接口清单。
 
-> 本文以当前代码为准。插件可以通过 `PluginEndpoint` 注册自己的接口，统一挂载在 `/api/plugin/api/{插件标识}/**`，详见[插件开发指南](PLUGIN_DEVELOPMENT.md#自定义-http-接口)。配置字段的含义与默认值见[配置参考](CONFIG.md)。
+> 插件可以通过 `PluginEndpoint` 注册自己的接口，挂载在 `/api/plugin/api/{插件标识}/**`，详见[插件开发指南](PLUGIN_DEVELOPMENT.md#自定义-http-接口)。配置字段的含义与默认值见[配置参考](CONFIG.md)。
 
 ## 基本约定
 
@@ -42,7 +42,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
   -H 'Authorization: <令牌>'
 ```
 
-> 登录提交的是口令摘要而非明文，相当于口令本身可用于重放；务必配合 HTTPS 使用。
+> 登录提交的是口令摘要，拿到摘要即可重放登录，需配合 HTTPS 使用。
 
 ## 统一返回体
 
@@ -246,7 +246,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | `/api/mcp` | 任意 | MCP 端点，仅 `MCP_ENABLED=true` 时启用，只接受 API Key |
 | `/swagger-ui/**`、`/v3/api-docs/**` | GET | 接口文档，仅 `SWAGGER_ENABLED=true` 时启用 |
 
-`SWAGGER_ENABLED` 与 `MCP_ENABLED` 默认关闭，需要调试时用环境变量临时开启，不要在公网实例上常驻。
+`SWAGGER_ENABLED` 与 `MCP_ENABLED` 默认关闭，仅在调试时用环境变量临时开启。
 
 ## 调用示例
 

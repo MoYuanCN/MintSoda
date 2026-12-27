@@ -99,7 +99,7 @@ mvn -B package -DskipTests --file pom.xml
 bash ./package.sh
 ```
 
-`package.sh` 使用 Maven `windows` profile 以多线程并行构建（`-T 1C`）同时生成 EXE 与 JAR，可通过 `MVN` 环境变量指定 Maven 可执行文件。CI 与发布共用 `.github/actions/build-artifacts/` 这一个复合 Action：安装 JDK 25、缓存 Maven 依赖与前端工具链、直接解析 `pom.xml` 版本（不再额外执行一次 Maven）、执行 `package.sh`、校验 JAR 内包含前端资源、输出 `sha256` 并上传产物。
+`package.sh` 使用 Maven `windows` profile 以多线程并行构建（`-T 1C`）同时生成 EXE 与 JAR，可通过 `MVN` 环境变量指定 Maven 可执行文件。CI 与发布共用 `.github/actions/build-artifacts/` 这一个复合 Action：安装 JDK 25、缓存 Maven 依赖与前端工具链、直接解析 `pom.xml` 获取版本、执行 `package.sh`、校验 JAR 内包含前端资源、输出 `sha256` 并上传产物。
 
 Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向安装目录。手动运行时可通过 `CONFIG=/path/to/config java -jar MintSoda.jar` 指定配置目录；未指定时，程序目录下已存在的 `config/` 或 `data/` 优先，因此容器里把这两个目录挂载到 JAR 旁边即可，无需额外参数。
 
@@ -107,10 +107,10 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 
 - Java 使用现有包结构和 Lombok 实体风格；前端使用 Vue 3 `<script setup>` 与现有组件样式。
 - 界面文案统一通过 `mint-soda-ui/src/i18n/` 的 `$t` / `t` 获取，新增文案需同步 `locales` 下三种语言；流程见[多语言与翻译贡献](I18N.md)。
-- 配置字段需覆盖六处：实体类、后端默认值、字段补齐、前端默认对象、对应设置界面、用户指南；清单见 [配置变更清单](#配置变更清单)。
+- 配置字段需覆盖七处：实体类、后端默认值、字段补齐、分块归属、前端默认对象、对应设置界面、文档；清单见 [配置变更清单](#配置变更清单)。
 - 一轮 RSS 刷新用 `AniUtil.beginDeferredSync` / `endDeferredSync` 包裹，期间 `AniUtil.sync` 只标记待保存，结束时写一次 `data/subscriptions.json`；新增的刷新入口要保持同样包裹，否则会退化为逐条写盘。
 - 通知模板使用 `id / name / type / content` 字段；`type` 为 `TEXT` 或 `JSON`，直接渲染 `${title}`、`${subgroup}`、`${text}` 等字段变量。
-- 实验性功能由 `developerOptionsEnabled` 控制，默认开启，无需额外验证；关闭后自定义种子地址与请求日志立即失效，设置页提供一键恢复默认值。
+- 实验性功能由 `developerOptionsEnabled` 控制，默认开启，无需额外验证；关闭后自定义种子地址与请求日志立即失效，设置页提供恢复默认值的操作。
 - 过滤规则或业务条件有多个调用点时抽取共享逻辑。RSS 下载、RSS 预览和合集预览应保持一致。
 - 合集保存位置统一由 `CollectionService#resolveDownloadPath` 计算：优先使用 `collectionDownloadPathTemplate`，其次为会话中的自定义位置，最后回落到普通保存位置；新增合集入口不要自行读取 `Ani#customDownloadPathTemplate`。
 - RSS 读取统一走 `ItemsUtil#getRss`：同一轮内复用响应、跨轮使用 `ETag` 条件请求、失败时回退到上次成功内容。需要新增 RSS 请求入口时复用该方法，不要自行发 HTTP 请求。
@@ -118,7 +118,7 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 - 下载路径计算较重，单轮内会按订阅字段做记忆化；修改路径模板相关字段时同步检查缓存键。
 - 修改配置语义时更新用户指南；修改发布流程时同步检查 workflow、安装脚本、README 和更新说明。
 - 已有 JSON 中缺少新字段时应采用安全默认值，不要求用户手工重建配置。
-- 提交遵循 Conventional Commits，例如 `feat(match): add global reverse rules`、`docs: document fork-specific behavior`、`build: remove container publishing`。
+- 提交遵循 Conventional Commits，摘要使用中文，例如 `feat(match): 支持全局反匹配规则`、`docs: 补充部署说明`、`build: 移除容器发布`。
 
 ## 配置变更清单
 
@@ -127,15 +127,17 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 1. 实体：`entity/Config.java`（或对应实体）。
 2. 默认值：`config/DefaultConfigFactory.java`。
 3. 字段补齐：`util/other/ConfigUtil.java` 的 `format`。
-4. 前端默认对象：`mint-soda-ui/src/js/config.js`。
-5. 设置界面：`mint-soda-ui/src/view/config/*.vue`。
-6. 文档：`docs/USER_GUIDE.md` 与 `docs/CONFIG.md` 的字段表，必要时同步本文件与 `docs/SPECIAL_FEATURE.md`。
+4. 分块归属：`config/ConfigSections.java`，所有字段必须归入且仅归入一个分块，内部字段加入 `INTERNAL_KEYS`。
+5. 前端默认对象：`mint-soda-ui/src/js/config.js`。
+6. 设置界面：`mint-soda-ui/src/view/config/*.vue`。
+7. 文档：`docs/USER_GUIDE.md` 与 `docs/CONFIG.md` 的字段表，必要时同步本文件与 `docs/SPECIAL_FEATURE.md`。
 
 规则：
 
 - JSON 缺少新字段时必须安全降级，不能让用户重建配置。
 - `format` 只补默认值并做范围校正，不丢弃用户已有数据。
-- 密码类字段在前端传空表示“不修改”，后端 `ConfigService#setConfig` 据此保留旧值。
+- 密码类字段在前端传空表示“不修改”，后端 `ConfigService#setConfig` 与 `setConfigSection` 据此保留旧值。
+- 设置页按分块懒加载与保存，新增配置项应归入对应分块，不要把整份配置作为一次请求推送。
 
 ## 测试与自检
 

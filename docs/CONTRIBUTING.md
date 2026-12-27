@@ -37,7 +37,7 @@
 
 - PR 标题按同样格式校验，CI 会检查提交信息、PR 标题、工作流语法以及禁止文件与凭据。
 - 一次提交只解决一件事；功能改动与格式化、依赖升级分开提交。
-- 不要提交 `.tools/`、`mint-soda-ui/node/`、`mint-soda-ui/.tools/`、`target/`、`dist/`、`node_modules/`、配置目录、日志、备份或本机交接文件。
+- 不要提交 `.tools/`、`mint-soda-ui/node/`、`mint-soda-ui/.tools/`、`target/`、`dist/`、`node_modules/`、`.workbuddy/`、配置目录、日志、备份或本机交接文件。
 
 ## 代码风格
 
@@ -55,9 +55,10 @@
 1. 实体：`mint-soda-application/.../entity/Config.java`（或对应实体）。
 2. 默认值：`config/DefaultConfigFactory.java`。
 3. 字段补齐：`util/other/ConfigUtil.java` 的 `format`。
-4. 前端默认对象：`mint-soda-ui/src/js/config.js`。
-5. 设置界面：`mint-soda-ui/src/view/config/` 下对应视图。
-6. 文档：`docs/USER_GUIDE.md`，必要时同步 `docs/DEVELOPMENT.md`。
+4. 字段归属：`config/ConfigSections.java` 的分块白名单，所有字段必须归入且仅归入一个分块。
+5. 前端默认对象：`mint-soda-ui/src/js/config.js`。
+6. 设置界面：`mint-soda-ui/src/view/config/` 下对应视图。
+7. 文档：`docs/USER_GUIDE.md` 与 `docs/CONFIG.md`，必要时同步 `docs/DEVELOPMENT.md`。
 
 约束：
 
@@ -69,7 +70,7 @@
 
 - 匹配规则唯一入口是 `util/other/MatchRuleUtil`；RSS 下载、RSS 预览与合集预览必须共用同一判定。优先级为反匹配 > 全局匹配 > 排除。
 - 规则语法与未命中行为改动时，同步更新用户指南和两个前端测试区。
-- 通知仅保留 Telegram、自定义 HTTP 请求、媒体库刷新；模板字段为 `id / name / type / content`，`type` 为 `TEXT` 或 `JSON`，直接使用 `${title}` 等字段变量，不再嵌套 `${notification}`。
+- 通知仅保留 Telegram、自定义 HTTP 请求、媒体库刷新与插件渠道；模板字段为 `id / name / type / content`，`type` 为 `TEXT` 或 `JSON`，直接使用 `${title}` 等字段变量，不再嵌套 `${notification}`。
 - 下载器只有 qBittorrent，且 `ConfigUtil.format` 会归一化下载器类型；不要新增其他下载器或恢复已移除功能。
 - 平台只支持 Linux 与 Windows；不要恢复 Docker 镜像、容器发布或 macOS 打包。
 
@@ -93,7 +94,7 @@ bash ./package.sh                            # JAR + Windows EXE
 - 是否读写配置文件之外的用户路径；路径是否做了规范化与根目录约束。
 - 是否泄露凭据、令牌、真实配置或日志内容到代码、注释、测试数据与文档。
 - 前端是否引入新的 `v-html`、内联脚本或不可信外部资源。
-- 配置六处（实体、默认值、字段补齐、前端默认对象、设置界面、文档）是否同步更新，字段表见 [配置参考](CONFIG.md)。
+- 配置七处（实体、默认值、字段补齐、分块归属、前端默认对象、设置界面、文档）是否同步更新，字段表见 [配置参考](CONFIG.md)。
 - 新增或删除接口时，是否同步更新 `docs/API.md` 与公开接口说明。
 
 ## 发布流程

@@ -12,10 +12,10 @@
 </p>
 
 <p align="center">
-  <a href="#-快速开始">快速开始</a> ·
-  <a href="#-功能">功能</a> ·
-  <a href="#-插件系统">插件系统</a> ·
-  <a href="#-本地构建">本地构建</a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#功能">功能</a> ·
+  <a href="#本地构建">本地构建</a> ·
+  <a href="#目录结构">目录结构</a> ·
   <a href="docs/README.md">文档导航</a> ·
   <a href="docs/USER_GUIDE.md">使用指南</a> ·
   <a href="docs/API.md">API 参考</a>
@@ -27,13 +27,13 @@
 
 **MintSoda** 是番剧订阅与下载服务：通过 RSS 订阅番剧，按匹配规则筛选条目后交给 qBittorrent 下载，并提供 Vue WebUI 管理订阅、规则、通知与主题。
 
-## 🚀 快速开始
+## 快速开始
 
 | 平台 | 方式 |
 | --- | --- |
-| 🪟 Windows | 下载 `MintSoda.exe` 直接运行，配置保存在 EXE 同目录的 `config/` |
-| 🐧 Linux | 一条命令安装到当前目录并注册 systemd 服务 |
-| ☕ 通用 | 下载 `MintSoda.jar`，使用 Java 25 运行 |
+| Windows | 下载 `MintSoda.exe` 直接运行，配置保存在 EXE 同目录的 `config/` |
+| Linux | 一条命令安装到当前目录并注册 systemd 服务 |
+| 通用 | 下载 `MintSoda.jar`，使用 Java 25 运行 |
 
 **Linux 一键安装**
 
@@ -64,7 +64,7 @@ mintsoda uninstall  # 卸载服务
 
 > 默认端口 **17789**，首次访问会按平台规则生成凭据或进入账号设置引导。
 
-## ✨ 功能
+## 功能
 
 - **订阅**：Mikan、AniBT 与手动 RSS，支持批量添加、备用 RSS、完结迁移与集数偏移。
 - **匹配规则**：本地匹配、本地排除、全局排除、全局匹配与反匹配，优先级固定为反匹配 > 全局匹配 > 排除；下载、RSS 预览与合集预览共用同一判定。
@@ -78,7 +78,7 @@ mintsoda uninstall  # 卸载服务
 
 功能范围与实现约定见 [功能与实现](docs/SPECIAL_FEATURE.md)。
 
-## 🛠️ 本地构建
+## 本地构建
 
 需要 **Java 25**。Maven 前端插件会把 Node.js 与 pnpm 下载到 `mint-soda-ui/node/`，依赖缓存写入 `mint-soda-ui/.tools/pnpm-store/`，无需系统级 Node 环境。
 
@@ -92,7 +92,7 @@ bash ./package.sh
 
 产物位于 `mint-soda-application/target/`：`MintSoda.jar` 与 `MintSoda.exe`。
 
-## 📦 目录结构
+## 目录结构
 
 | 路径 | 说明 |
 | --- | --- |
@@ -102,16 +102,12 @@ bash ./package.sh
 | `examples/plugins/` | 三种运行时的示例插件与市场索引，不参与正式构建 |
 | `linux/` | Linux 安装、管理菜单与控制脚本 |
 | `docs/` | 使用、开发、插件、API、配置、安全与多语言文档 |
-| `.github/workflows/` | 手动触发的构建检查与 Release 发布 |
+| `.github/workflows/` | 持续集成、发布与旧版本清理 |
 
-## 📚 文档导航
+## 文档导航
 
-全部文档的索引见 [README.md](docs/README.md)。
+全部文档的索引见 [docs/README.md](docs/README.md)。
 
-## 📄 许可
+## 许可
 
 本项目采用 **GPL-2.0** 许可证，详见 [LICENSE](LICENSE)。
-
-<p align="center">
-  <sub>Issue 与 PR 请提交到本仓库</sub>
-</p>

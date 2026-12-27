@@ -1,6 +1,6 @@
 # 配置参考
 
-设置保存在 `config/config.json`，订阅保存在 `data/subscriptions.json`，两者都由程序读写，不建议在服务运行时手工编辑。本文列出 `Config` 的全部字段、类型与默认值，便于备份比对与二次开发。
+设置保存在 `config/config.json`，订阅保存在 `data/subscriptions.json`，两者都由程序读写。服务运行期间手工编辑不会生效，并可能在下次保存时被覆盖；修改前先停止服务。本文列出 `Config` 的全部字段、类型与默认值。
 
 > 面向使用者的界面说明见[使用指南](USER_GUIDE.md)，接口清单见 [API 参考](API.md)，改动字段时必须遵守的流程见[开发指南 · 配置变更清单](DEVELOPMENT.md#配置变更清单)。
 
@@ -55,8 +55,8 @@
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `downloadToolType` | `String` | `qBittorrent` | 下载工具类型 |
-| `downloadToolHost` | `String` | 读环境变量 `DOWNLOAD_TOOL_HOST` / `DOWNLOAD_TOOL_PASSWORD`，默认空 | 下载工具地址 |
-| `downloadToolPassword` | `String` | 读环境变量 `DOWNLOAD_TOOL_HOST` / `DOWNLOAD_TOOL_PASSWORD`，默认空 | 下载工具密码 |
+| `downloadToolHost` | `String` | 读环境变量 `DOWNLOAD_TOOL_HOST`，默认空 | 下载工具地址 |
+| `downloadToolPassword` | `String` | 读环境变量 `DOWNLOAD_TOOL_PASSWORD`，默认空 | 下载工具密码 |
 | `qbAuthType` | `String` | `API_KEY` | qBittorrent 认证方式：`API_KEY` 或 `USER_PASSWORD` |
 | `qbUsername` | `String` | 空 | qBittorrent 用户名（`USER_PASSWORD` 时使用） |
 | `qbPassword` | `String` | 空 | qBittorrent 密码（`USER_PASSWORD` 时使用） |
@@ -251,6 +251,7 @@
 | `sortType` | `AniSortTypeEnum` | `UPDATE_WEEK` | 订阅默认排序，`SCORE` 已移除，未知值回落到按更新星期 |
 | `autoStart` | `Boolean` | `false` | 开机自启动 |
 | `gitInfo` | `GitInfo` | 不落盘 | 读取时由构建信息填充，仅出现在接口响应中 |
+
 ## 取值约束
 
 以下字段在 `ConfigUtil#format` 中会被强制校正，超出的值不会保留：
@@ -287,8 +288,9 @@
 1. `entity/Config.java` 增加字段与 `@Schema` 说明。
 2. `config/DefaultConfigFactory.java` 给出默认值。
 3. `util/other/ConfigUtil.java#format` 补齐旧配置并做范围校正。
-4. `mint-soda-ui/src/js/config.js` 同步默认对象。
-5. 在对应 `mint-soda-ui/src/view/config/*.vue` 增加控件与词条。
-6. 更新本文档与[使用指南](USER_GUIDE.md)。
+4. `config/ConfigSections.java` 把字段归入且仅归入一个分块；内部字段加入 `INTERNAL_KEYS`。
+5. `mint-soda-ui/src/js/config.js` 同步默认对象。
+6. 在对应 `mint-soda-ui/src/view/config/*.vue` 增加控件与词条。
+7. 更新本文档字段表与[使用指南](USER_GUIDE.md)。
 
 密码类字段保持“前端传空表示不修改”的语义；`format` 只补默认值与做范围校正。
