@@ -1,16 +1,40 @@
+### 构建产物 ###
 target/
+dist/
+build/
 /.tools/
 /mint-soda-ui/.tools/
+/mint-soda-ui/node/
+.pnpm-store
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### 运行时数据（本地调试） ###
+/config
+/data
+/config.json
+/ani.json
+/files
+/logs
+*.log
+*.versionsBackup
+/HANDOFF.md
+
+### 示例插件构建产物 ###
+examples/plugins/**/plugin.zip
+
+### 内置字体源文件 ###
+DreamHanSans-W22.ttc
+DreamHanSerif-W20.ttc
+
+### 本地协作与 AI 工具文件 ###
+.workbuddy/
 
 ### IntelliJ IDEA ###
-.idea
-.idea/modules.xml
-.idea/jarRepositories.xml
-.idea/compiler.xml
-.idea/libraries/
+.idea/
 *.iws
 *.iml
 *.ipr
@@ -27,35 +51,11 @@ target/
 ### NetBeans ###
 /nbproject/private/
 /nbbuild/
-dist/
 /nbdist/
 /.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
 
 ### VS Code ###
 .vscode/
 
-### OS-generated files ###
+### 操作系统 ###
 .DS_Store
-
-config.json
-ani.json
-files
-target
-logs
-*.log
-/config
-/data
-.git
-/HANDOFF.md
-
-*.log
-*.versionsBackup
-.pnpm-store
-/mint-soda-ui/node/
-# 示例插件构建产物
-examples/plugins/**/plugin.zip
-DreamHanSans-W22.ttc
-DreamHanSerif-W20.ttc
