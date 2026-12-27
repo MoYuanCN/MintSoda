@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -60,6 +61,12 @@ public class PluginBus {
      * 每任务一个虚拟线程，慢订阅者不会占用固定线程，互相请求也不会耗尽线程池。
      */
     private final ExecutorService dispatcher = Executors.newVirtualThreadPerTaskExecutor();
+
+    /**
+     * 并发投递上限，防止异常插件高频发布消息时无限制创建任务。
+     */
+    private static final int MAX_IN_FLIGHT = 512;
+    private final Semaphore inFlight = new Semaphore(MAX_IN_FLIGHT);
 
     /**
      * 当前线程的请求层数，用于限制嵌套；请求处理线程会继承调用方的层数。
@@ -168,7 +175,7 @@ public class PluginBus {
         for (Map.Entry<String, PluginMessageListener> entry : snapshot.entrySet()) {
             String pluginId = entry.getKey();
             PluginMessageListener listener = entry.getValue();
-            dispatcher.execute(() -> {
+            dispatch("插件消息 " + key, () -> {
                 try {
                     listener.onMessage(message);
                 } catch (Exception e) {
@@ -177,6 +184,23 @@ public class PluginBus {
                 }
             });
         }
+    }
+
+    /**
+     * 有界异步分发插件回调，供消息广播与配置变更监听共用。
+     */
+    public void dispatch(String description, Runnable task) {
+        if (!inFlight.tryAcquire()) {
+            log.warn("插件异步任务已满，已丢弃 {}", description);
+            return;
+        }
+        dispatcher.execute(() -> {
+            try {
+                task.run();
+            } finally {
+                inFlight.release();
+            }
+        });
     }
 
     /**
@@ -219,9 +243,16 @@ public class PluginBus {
             }, dispatcher));
         }
         List<PluginReply> replies = new ArrayList<>();
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(REQUEST_TIMEOUT_MS);
         for (CompletableFuture<PluginReply> future : futures) {
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
+                log.warn("插件主题 {} 的请求超时，已返回部分应答", key);
+                futures.forEach(pending -> pending.cancel(true));
+                break;
+            }
             try {
-                PluginReply reply = future.get(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                PluginReply reply = future.get(remaining, TimeUnit.NANOSECONDS);
                 if (reply != null) {
                     replies.add(reply);
                 }
@@ -231,6 +262,7 @@ public class PluginBus {
             } catch (TimeoutException e) {
                 log.warn("插件主题 {} 的请求超时，已返回部分应答", key);
                 future.cancel(true);
+                break;
             } catch (ExecutionException e) {
                 Throwable cause = e.getCause() == null ? e : e.getCause();
                 log.warn("插件消息处理失败 {}", cause.getMessage());

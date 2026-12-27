@@ -6,10 +6,11 @@ import cn.hutool.core.io.FileUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 插件启用状态与配置的持久化，使用与主配置一致的 JSON 读写方式。
@@ -17,7 +18,7 @@ import java.util.Optional;
 @Slf4j
 public class PluginRegistry {
 
-    private final Map<String, PluginRecord> records = new LinkedHashMap<>();
+    private final Map<String, PluginRecord> records = new ConcurrentHashMap<>();
 
     public static PluginRegistry load() {
         PluginRegistry registry = new PluginRegistry();
@@ -38,8 +39,10 @@ public class PluginRegistry {
 
     public synchronized void sync() {
         FileUtil.mkdir(PluginPaths.root());
+        List<PluginRecord> snapshot = new ArrayList<>(records.values());
+        snapshot.sort(Comparator.comparing(PluginRecord::getId));
         JsonWriter.getInstance(PluginPaths.registryFile())
-                .writer(new ArrayList<>(records.values()));
+                .writer(snapshot);
     }
 
     public Optional<PluginRecord> get(String id) {
@@ -63,6 +66,8 @@ public class PluginRegistry {
     }
 
     public List<PluginRecord> list() {
-        return new ArrayList<>(records.values());
+        List<PluginRecord> snapshot = new ArrayList<>(records.values());
+        snapshot.sort(Comparator.comparing(PluginRecord::getId));
+        return snapshot;
     }
 }

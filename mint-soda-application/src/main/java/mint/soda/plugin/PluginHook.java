@@ -15,7 +15,9 @@ import org.springframework.stereotype.Component;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * 把宿主对象转换为插件快照，并执行插件过滤器。
@@ -41,7 +43,7 @@ public class PluginHook {
      * 模板变量的合并结果会随有效期过期，但插件本身很少变化；
      * 记下扩展点集合的标识，配置或插件变化时直接丢弃旧缓存。
      */
-    private volatile int providerSignature;
+    private volatile String providerSignature;
 
     private record CachedVariables(Map<String, String> values, long expireAt) {
     }
@@ -151,6 +153,13 @@ public class PluginHook {
     }
 
     /**
+     * 分发配置分块变更通知；快照已由调用方脱敏。
+     */
+    public void configChanged(String section, Map<String, Object> config) {
+        pluginManager.fireConfigChanged(section, config);
+    }
+
+    /**
      * 汇总插件提供的模板变量；单个插件异常不影响其他插件。
      */
     public Map<String, String> templateVariables(Ani ani) {
@@ -165,8 +174,11 @@ public class PluginHook {
                 String.valueOf(ani.getSeason()));
         long now = System.currentTimeMillis();
         // 扩展点集合变化（启用/停用/重载插件）时先失效，避免继续命中旧值。
-        int signature = providers.stream().mapToInt(provider -> System.identityHashCode(provider)).sum();
-        if (signature != providerSignature) {
+        // 用提供方标识组成稳定签名，避免 identityHashCode 碰撞或复用导致缓存串值。
+        String signature = providers.stream()
+                .map(provider -> StrUtil.nullToEmpty(provider.id()))
+                .collect(Collectors.joining("|"));
+        if (!Objects.equals(signature, providerSignature)) {
             providerSignature = signature;
             variableCache.clear();
         }
