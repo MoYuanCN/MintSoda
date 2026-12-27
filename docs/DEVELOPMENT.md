@@ -153,12 +153,12 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 
 | 工作流 | 触发 | 内容 |
 | --- | --- | --- |
-| `ci.yml` | PR、推送到 `main`、手动 | 校验工作流、提交信息与 PR 标题，并构建 JAR / EXE |
+| `ci.yml` | PR、推送到 `main`、手动 | 校验工作流、提交信息、PR 标题与禁止文件/凭据，并构建 JAR / EXE |
 | `release.yml` | 手动 | 构建产物、校验哈希与标签唯一性，创建 GitHub Release |
 | `delete-old-releases.yml` | 手动 | 按保留数量清理旧 Release，可先试运行 |
 
-- CI 的 `build` 任务依赖 `workflows` 与 `commit-messages` 通过后才执行，避免格式或工作流错误时浪费构建时间；仅修改文档、安装脚本或说明文件时，推送到 `main` 不触发 CI（PR 仍会全量校验）。
-- CI 的 `build` 任务与发布共用 `.github/actions/build-artifacts`，一次构建同时产出 `MintSoda.jar`、`MintSoda.exe` 与 `sha256.txt`，校验 JAR 内包含前端资源后作为工作流附件上传（默认保留 7 天）。前端工具链缓存键包含 `mint-soda-ui/package.json`，依赖升级时能正确失效。
+- CI 的 `build` 任务依赖 `workflows`、`commit-messages` 与 `security` 通过后才执行，避免格式、工作流或凭据检查失败时浪费构建时间；仅修改文档、安装脚本或说明文件时，推送到 `main` 不触发 CI（PR 仍会全量校验）。
+- CI 的 `security` 任务通过 `.github/scripts/check-forbidden-files.sh` 检查变更文件中的真实配置、备份、日志、本机工具目录与常见凭据模式；CI 的 `build` 任务与发布共用 `.github/actions/build-artifacts`，一次构建同时产出 `MintSoda.jar`、`MintSoda.exe` 与 `sha256.txt`，校验 JAR 内包含前端资源与产物哈希后作为工作流附件上传（默认保留 7 天）。前端工具链缓存键包含 `mint-soda-ui/package.json`，依赖升级时能正确失效。
 - 发布工作流先执行 `prepare` 任务校验标签格式、版本一致性与标签唯一性，校验通过后才开始构建，标签冲突时不会浪费时间；构建完成后由 `release` 任务核验 `sha256.txt` 并发布。标签默认由 `pom.xml` 的版本生成（`v` 前缀），也可在手动触发时指定。
 - Release 附加 `MintSoda.jar`、`MintSoda.exe` 与 `sha256.txt`，说明由 GitHub 按 `.github/release.yml` 的分类规则自动生成。程序检查更新时读取 Release 资产的 `digest`（缺失则跳过更新），因此不要手工替换已发布资产。
 - 工作流权限按实际操作设置最小范围：CI 只需 `contents: read`，发布与清理需要 `contents: write`。

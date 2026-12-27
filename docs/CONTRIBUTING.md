@@ -29,13 +29,13 @@
   - 常用 scope：`match`、`notification`、`config`、`security`、`ui`、`download`、`plugin`、`build`、`release`、`docs`。
   - 示例：`feat(match): 支持全局反匹配规则`、`fix(config): 校正刷新间隔范围`、`docs(plugin): 补充 Lua 与权限说明`。
 - 摘要不超过 80 个字符，句末不加句号；正文同样使用中文，说明动机、影响范围与验证方式。
-- 提交信息可用 `bash .github/scripts/check-commit-messages.sh` 自查；启用仓库自带钩子后，每次提交都会自动校验：
+- 提交信息可用 `bash .github/scripts/check-commit-messages.sh` 自查，禁止文件与凭据可用 `bash .github/scripts/check-forbidden-files.sh` 自查；启用仓库自带钩子后，每次提交都会自动校验提交信息：
 
   ```bash
   git config core.hooksPath .githooks
   ```
 
-- PR 标题按同样格式校验，CI 会检查提交信息、PR 标题与工作流语法。
+- PR 标题按同样格式校验，CI 会检查提交信息、PR 标题、工作流语法以及禁止文件与凭据。
 - 一次提交只解决一件事；功能改动与格式化、依赖升级分开提交。
 - 不要提交 `.tools/`、`mint-soda-ui/node/`、`mint-soda-ui/.tools/`、`target/`、`dist/`、`node_modules/`、配置目录、日志、备份或本机交接文件。
 
