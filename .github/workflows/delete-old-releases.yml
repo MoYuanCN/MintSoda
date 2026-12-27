@@ -14,17 +14,29 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: delete-old-releases
+  cancel-in-progress: false
 
 jobs:
   cleanup:
     name: 删除过期 Release
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
+      - name: 校验参数
+        shell: bash
+        env:
+          KEEP_COUNT: ${{ inputs.keep-count }}
+        run: |
+          if [[ ! "$KEEP_COUNT" =~ ^[1-9][0-9]*$ ]]; then
+            echo "keep-count 必须为正整数：$KEEP_COUNT" >&2
+            exit 1
+          fi
       - uses: Nats-ji/delete-old-releases@v1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}

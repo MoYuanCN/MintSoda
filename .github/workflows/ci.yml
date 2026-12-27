@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths-ignore:
       - 'docs/**'
+      - 'examples/**'
+      - '.github/ISSUE_TEMPLATE/**'
       - 'linux/**'
       - 'README.md'
       - 'AGENTS.md'
@@ -33,6 +35,13 @@ jobs:
         uses: raven-actions/actionlint@v2
         with:
           fail-on-error: true
+      - name: 校验脚本语法
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in .github/scripts/*.sh linux/*.sh; do
+            bash -n "$script"
+          done
 
   commit-messages:
     name: 校验提交信息
