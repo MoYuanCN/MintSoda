@@ -193,7 +193,7 @@ defineExpose({
 
 <style scoped>
 .notification-config-scrollbar {
-  height: 530px;
+  height: clamp(300px, calc(100vh - 220px), 530px);
   padding: 15px;
 }
 

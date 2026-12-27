@@ -203,10 +203,12 @@ onMounted(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  justify-content: safe center;
   width: 100%;
   height: 100%;
   min-height: 100%;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   background-color: var(--body-background-color);
   isolation: isolate;
 }
@@ -237,6 +239,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 100%;
   padding: 32px 20px;
   box-sizing: border-box;
@@ -363,6 +366,7 @@ onMounted(() => {
 }
 
 .login-footer {
+  flex-shrink: 0;
   padding-bottom: 24px;
   font-size: 12px;
   color: var(--el-text-color-secondary);

@@ -4,7 +4,7 @@
   <el-dialog append-to-body v-model="dialogVisible"
              center
              :title="$t('addcollection')">
-    <div v-loading="loading" style="height: 500px;">
+    <div v-loading="loading" style="height: clamp(300px, calc(100vh - 240px), 500px);">
       <el-scrollbar style="padding: 0 12px;">
         <div>
           <el-form @submit.prevent label-width="auto">

@@ -191,6 +191,11 @@ body::before {
 }
 
 /* 弹窗 */
+/* 固定像素宽度的弹窗通过内联 --el-dialog-width 设置宽度，窄屏下需要上限约束避免越界。 */
+.el-dialog {
+    max-width: calc(100vw - 24px);
+}
+
 .el-overlay-dialog { /* 安全边距 */
     padding: 12px;
 
@@ -367,7 +372,7 @@ html, body, #app {
     .el-dialog-auto-width {
         --el-dialog-width: 70%;
         min-width: 800px;
-        max-width: min(var(--max-content-width), 1400px);
+        max-width: min(var(--max-content-width), 1400px, calc(100vw - 24px));
     }
 }
 

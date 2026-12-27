@@ -435,7 +435,7 @@ let copy = (v) => {
 
 .scroll-container {
   margin: 4px 0 0;
-  height: 600px;
+  height: clamp(320px, calc(100vh - 260px), 600px);
 }
 
 .week-tabs {
@@ -609,7 +609,7 @@ let copy = (v) => {
 
 @media (max-width: 600px) {
   .scroll-container {
-    height: 520px;
+    height: clamp(280px, calc(100vh - 220px), 520px);
   }
 
   .season-select {
