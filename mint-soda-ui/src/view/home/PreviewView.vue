@@ -50,6 +50,11 @@
             stripe
             @selection-change="selectedItems = $event">
           <el-table-column type="selection" width="55" fixed/>
+          <el-table-column :label="$t('episodes')" width="80" fixed>
+            <template #default="{row}">
+              <el-text size="small">{{ episodeText(row) }}</el-text>
+            </template>
+          </el-table-column>
           <el-table-column :label="$t('download-2')" min-width="100">
             <template #default="{row}">
               <el-tag v-if="isForbidden(row)" type="info">{{ $t('no') }}</el-tag>
@@ -199,6 +204,14 @@ const itemEpisodes = item => {
     episodes.push(episode)
   }
   return episodes
+}
+const episodeText = row => {
+  const start = row.episode
+  if (start == null) {
+    return '-'
+  }
+  const end = row.episodeEnd
+  return end != null && end > start ? `${start}-${end}` : `${start}`
 }
 const isForbidden = row => itemEpisodes(row).every(episode => notDownloadEpisodes.value.has(episode))
 const deleteConfirmTitle = computed(() => t('deletentorrentcaches', {n: selectedDownloadedItems.value.length}))
