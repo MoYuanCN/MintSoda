@@ -274,7 +274,7 @@ public class qBittorrent implements BaseDownload {
             return StrUtil.isNotBlank(CONFIG.getQbUsername())
                     && StrUtil.isNotBlank(CONFIG.getQbPassword());
         }
-        return StrUtil.isNotBlank(CONFIG.getDownloadToolPassword());
+        return StrUtil.startWith(CONFIG.getDownloadToolPassword(), "qbt_");
     }
 
     @Override

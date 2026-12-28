@@ -123,7 +123,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | `/api/syncGlobalRules` | POST | 把全局排除/匹配/反匹配同步到所有订阅；请求体 `{"exclude":true,"match":false,"reverseMatch":false,"mode":"REFERENCE"}`，`mode` 为 `REFERENCE`（启用订阅的全局规则开关）或 `IMPORT`（复制进订阅本地规则），返回 `updated`/`total`/`mode` |
 | `/api/clearCache` | POST | 清理未被引用的封面与预览缓存 |
 | `/api/testProxy` | POST | 代理连通性测试（`?url=` + 设置对象） |
-| `/api/downloadLoginTest` | POST | 用给定设置测试 qBittorrent 登录 |
+| `/api/downloadLoginTest` | POST | 用给定设置测试 qBittorrent 登录；留空的密码与 ApiKey 沿用已保存值 |
 | `/api/devNetworkCheck` | POST | 出站网络自检 |
 
 ### 订阅

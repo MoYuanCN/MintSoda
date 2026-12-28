@@ -239,10 +239,24 @@ public class ConfigService {
     }
 
     public Boolean downloadLoginTest(Config config) {
-        ConfigUtil.format(config);
-        config.setDownloadToolType("qBittorrent");
+        Config current = ConfigUtil.CONFIG;
+        // 测试连接使用页面当前值，留空的凭据沿用已保存值，与保存接口语义一致。
+        Config target = ObjectUtil.clone(current);
+        BeanUtil.copyProperties(
+                config,
+                target,
+                CopyOptions.create().setIgnoreNullValue(true)
+        );
+        if (StrUtil.isBlank(config.getDownloadToolPassword())) {
+            target.setDownloadToolPassword(current.getDownloadToolPassword());
+        }
+        if (StrUtil.isBlank(config.getQbPassword())) {
+            target.setQbPassword(current.getQbPassword());
+        }
+        ConfigUtil.format(target);
+        target.setDownloadToolType("qBittorrent");
         qBittorrent download = SpringUtil.getBean(qBittorrent.class);
-        return download.login(true, config);
+        return download.login(true, target);
     }
 
 
