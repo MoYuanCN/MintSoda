@@ -232,6 +232,9 @@ public class ItemsUtil {
         String xml = getRss(rssUrl);
 
         List<Item> items = new ArrayList<>();
+        // 记录各环节数量，最终为空时写入日志便于判断是规则过滤还是集数解析导致。
+        int parsed = 0;
+        int matched = 0;
 
         Document document = XmlUtil.readXML(xml);
         Node channel = document.getElementsByTagName("channel").item(0);
@@ -247,6 +250,7 @@ public class ItemsUtil {
             if (!nodeName.equals("item")) {
                 continue;
             }
+            parsed++;
             String itemTitle = "";
             String torrent = "";
             String length = "";
@@ -380,6 +384,7 @@ public class ItemsUtil {
             if (!PluginHooks.accepts(ani, addNewItem)) {
                 continue;
             }
+            matched++;
             // 改写发生在过滤之后、重命名之前，改后的字幕组会进入标签与保存路径。
             PluginHooks.transform(ani, addNewItem);
             items.add(addNewItem);
@@ -411,7 +416,13 @@ public class ItemsUtil {
             // 反匹配路由记录随订阅持久化，刷新结束后仍能保留已命中的字幕组。
             AniUtil.sync();
         }
-        return CollUtil.distinct(items, item -> item.getEpisode().toString(), true);
+        List<Item> result = CollUtil.distinct(items, item -> item.getEpisode().toString(), true);
+        // 空订阅源在未放送时没有条目，属正常情况；仅有条目却被全部过滤时才记录，便于排查规则问题。
+        if (result.isEmpty() && parsed > 0) {
+            log.warn("RSS 未得到可用条目 {}：原始条目 {} 条，规则与插件通过 {} 条，集数解析成功 {} 条",
+                    rssUrl, parsed, matched, items.size());
+        }
+        return result;
     }
 
     /**

@@ -451,6 +451,8 @@ export default {
   "port": "Port",
   "preferromaji": "Prefer romaji",
   "preview": "Preview",
+  "previewempty": "No torrents to display. Check the RSS URL, match and exclude rules, or reverse match settings",
+  "previewloadfailed": "Failed to load preview",
   "prioritykeep": "Priority keep",
   "priorityn": "Priority: {n}",
   "priorityreversematchglobalmatchexcludearever": "Priority: reverse match > global match > exclude. A reverse match miss is skipped by default; per subscription you can continue with normal rules or allow.",

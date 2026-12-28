@@ -539,6 +539,11 @@ public class AniService {
     }
 
     public Map<String, Object> previewAni(Ani ani) {
+        // 预览请求可能来自旧订阅或只带部分字段，先补齐默认值，避免过滤与缺集检测出现空指针。
+        DefaultAniFactory.normalize(ani);
+        if (StrUtil.isBlank(ani.getUrl())) {
+            throw new IllegalArgumentException("RSS 地址不能为空");
+        }
         List<Item> items = ItemsUtil.getItems(ani);
 
         // 预览会逐个条目检查本地目录，启用单轮缓存避免重复列目录与下载路径计算。
@@ -563,6 +568,9 @@ public class AniService {
         }
 
         List<Integer> omitList = ItemsUtil.omitList(ani, items);
+        if (items.isEmpty()) {
+            log.warn("预览未匹配到条目 {} {}", ani.getTitle(), ani.getUrl());
+        }
 
         return Map.of(
                 "downloadPath", downloadPath,

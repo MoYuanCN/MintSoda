@@ -451,6 +451,8 @@ export default {
   "port": "埠",
   "preferromaji": "優先獲取羅馬音",
   "preview": "預覽",
+  "previewempty": "沒有可顯示的種子，請檢查 RSS 位址、匹配與排除規則或反匹配設定",
+  "previewloadfailed": "預覽載入失敗",
   "prioritykeep": "優先保留",
   "priorityn": "優先順序: {n}",
   "priorityreversematchglobalmatchexcludearever": "規則優先順序：反匹配 > 全域性匹配 > 排除。反匹配未命中預設跳過；可在訂閱裡改為繼續普通規則或放行。",

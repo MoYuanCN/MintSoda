@@ -33,9 +33,17 @@
         </PopconfirmView>
       </div>
       <div class="items-table-container">
+        <el-alert
+            v-if="loadError"
+            :closable="false"
+            :description="loadError"
+            :title="$t('previewloadfailed')"
+            show-icon
+            type="error"/>
         <el-table
             ref="tableRef"
             :data="visibleItems"
+            :empty-text="emptyText"
             height="500"
             scrollbar-always-on
             size="small"
@@ -115,7 +123,10 @@
     </div>
     <div class="flex items-footer">
       <span>{{ $t('nitems', {n: visibleItems.length}) }}</span>
-      <el-button bg icon="Close" text @click="dialogVisible = false">{{ $t('close') }}</el-button>
+      <div>
+        <el-button v-if="loadError" bg icon="Refresh" text @click="loadPreview">{{ $t('retry') }}</el-button>
+        <el-button bg icon="Close" text @click="dialogVisible = false">{{ $t('close') }}</el-button>
+      </div>
     </div>
   </el-dialog>
 </template>
@@ -157,6 +168,7 @@ const createEmptyPreview = () => ({
 
 const dialogVisible = ref(false)
 const loading = ref(false)
+const loadError = ref('')
 const deleteLoading = ref(false)
 const selectedFilter = ref(filters[0].label)
 const selectedItems = ref([])
@@ -168,6 +180,12 @@ const activeFilter = computed(() =>
     filters.find(filter => filter.label === selectedFilter.value) ?? filters[0]
 )
 const visibleItems = computed(() => previewData.value.items.filter(activeFilter.value.predicate))
+const emptyText = computed(() => {
+  if (loadError.value) {
+    return ''
+  }
+  return previewData.value.items.length ? undefined : t('previewempty')
+})
 const selectedDownloadedItems = computed(() => selectedItems.value.filter(item => item.hasDownloaded))
 const notDownloadEpisodes = computed(() => new Set(props.ani.notDownload ?? []))
 const itemEpisodes = item => {
@@ -235,6 +253,7 @@ const resetPreview = () => {
   loadVersion++
   selectedFilter.value = filters[0].label
   previewData.value = createEmptyPreview()
+  loadError.value = ''
   loading.value = false
   deleteLoading.value = false
   clearSelection()
@@ -243,6 +262,7 @@ const resetPreview = () => {
 const loadPreview = async () => {
   const currentVersion = ++loadVersion
   loading.value = true
+  loadError.value = ''
   clearSelection()
   try {
     const res = await http.previewAni(props.ani)
@@ -255,6 +275,11 @@ const loadPreview = async () => {
       ...data,
       items: data.items ?? [],
       omitList: data.omitList ?? []
+    }
+  } catch (error) {
+    if (currentVersion === loadVersion) {
+      previewData.value = createEmptyPreview()
+      loadError.value = error?.message || t('previewloadfailed')
     }
   } finally {
     if (currentVersion === loadVersion) {
