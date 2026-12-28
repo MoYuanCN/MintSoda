@@ -54,7 +54,7 @@ public class ConfigService {
         config.getLogin().setPassword("");
         config.setDownloadToolPassword("").setQbPassword("");
         config.setVersion(version)
-                .setGitInfo(getGitInfo()).setJwtKey("");
+                .setGitInfo(getGitInfo()).setJwtKey("").setTokenId("");
         return config;
     }
 
@@ -116,7 +116,14 @@ public class ConfigService {
             newConfig.setQbPassword(config.getQbPassword());
         }
 
+        // 凭据只按本次提交的内容判断是否变化，不能读取合并后的旧密码摘要。
+        Login submittedLogin = newConfig.getLogin();
+        String submittedUsername = submittedLogin == null ? null : submittedLogin.getUsername();
+        String submittedPassword = submittedLogin == null ? null : submittedLogin.getPassword();
+
         newConfig.setJwtKey(null);
+        newConfig.setTokenId(null);
+        newConfig.setLogin(null);
 
         CopyOptions copyOptions = CopyOptions
                 .create()
@@ -128,37 +135,34 @@ public class ConfigService {
                 copyOptions
         );
 
-        String loginUsername = config.getLogin().getUsername();
-        String loginPassword = config.getLogin().getPassword();
-
-        // 密码或用户名发生改动
-        if (!loginUsername.equals(username) || StrUtil.isNotBlank(loginPassword)) {
-            config.setTokenId(UUID.randomUUID().toString());
-        }
-
-        // 密码未发生修改
-        if (StrUtil.isBlank(loginPassword)) {
-            config.getLogin().setPassword(password);
-        } else {
-            // 前端传的是明文摘要，这里无法还原明文，只拦下明显的弱口令摘要。
-            if (mint.soda.commons.CredentialUtils.md5("admin").equalsIgnoreCase(loginPassword)) {
-                throw new IllegalArgumentException("不能使用 admin 作为密码");
-            }
-            config.setLoginConfigured(true);
-        }
-        if (StrUtil.isBlank(loginUsername)) {
-            config.getLogin().setUsername(username);
-        } else if (!loginUsername.equals(username)) {
-            // 仅校验新用户名，避免历史配置里的用户名让设置无法保存。
-            String usernameError = mint.soda.commons.CredentialUtils.checkUsername(loginUsername);
+        boolean credentialChanged = false;
+        if (StrUtil.isNotBlank(submittedUsername) && !submittedUsername.equals(username)) {
+            String usernameError = mint.soda.commons.CredentialUtils.checkUsername(submittedUsername);
             if (usernameError != null) {
                 throw new IllegalArgumentException(usernameError);
             }
+            config.getLogin().setUsername(submittedUsername);
+            credentialChanged = true;
+        }
+        if (StrUtil.isNotBlank(submittedPassword)) {
+            // 前端传的是明文摘要，这里无法还原明文，只拦下明显的弱口令摘要。
+            if (mint.soda.commons.CredentialUtils.md5("admin").equalsIgnoreCase(submittedPassword)) {
+                throw new IllegalArgumentException("不能使用 admin 作为密码");
+            }
+            if (!submittedPassword.equalsIgnoreCase(StrUtil.nullToEmpty(password))) {
+                config.getLogin().setPassword(submittedPassword);
+                credentialChanged = true;
+            }
+            config.setLoginConfigured(true);
+        }
+        // 用户名或密码确实发生改动时才轮换令牌，普通设置保存不能使已登录会话失效。
+        if (credentialChanged) {
+            config.setTokenId(UUID.randomUUID().toString());
         }
         // 初始化状态由服务端维护；只有确实存在凭据时才标记完成，
         // 避免空凭据的配置通过保存接口绕过首次初始化。
-        Login newLogin = config.getLogin();
-        if (StrUtil.isNotBlank(newLogin.getUsername()) && StrUtil.isNotBlank(newLogin.getPassword())) {
+        Login currentLogin = config.getLogin();
+        if (StrUtil.isNotBlank(currentLogin.getUsername()) && StrUtil.isNotBlank(currentLogin.getPassword())) {
             config.setLoginConfigured(true);
         }
 

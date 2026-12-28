@@ -115,7 +115,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 
 | 接口 | 方法 | 说明 |
 | --- | --- | --- |
-| `/api/config` | POST | 获取完整设置；返回前清空登录密码、下载器密码与 `jwtKey` |
+| `/api/config` | POST | 获取完整设置；返回前清空登录密码、下载器密码、`jwtKey` 与 `tokenId` |
 | `/api/setConfig` | POST | 保存完整设置；密码类字段留空表示不修改 |
 | `/api/config/sections` | POST | 获取配置分块清单，返回 `id`、`keys` 与 `writable` |
 | `/api/config/section?section=` | POST | 按分块读取设置；仅返回该分块字段并清空密码类字段 |
