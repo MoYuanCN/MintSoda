@@ -177,6 +177,8 @@ import * as http from "@/js/http.js"
 
 const props = defineProps({config: {type: Object, required: true}})
 
+const testPathTemplate = path => /\${[A-Za-z]+\}/.test(path || '')
+
 const testRenameTemplate = template => ['S${season}E${episode}', 'S${seasonFormat}E${episodeFormat}']
     .some(pattern => (template || '').includes(pattern))
 
