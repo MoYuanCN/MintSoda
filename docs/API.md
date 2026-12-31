@@ -194,7 +194,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | 接口 | 方法 | 说明 |
 | --- | --- | --- |
 | `/api/exportBackup` | GET | 导出设置备份（含插件与插件私有数据，不含 `installed.json`） |
-| `/api/importBackup` | POST | 导入备份（`multipart/form-data`，字段 `file`） |
+| `/api/importBackup` | POST | 导入备份（`multipart/form-data`，字段 `file`；导入前先备份当前设置） |
 | `/api/webui/upload` | POST | 上传自定义 WebUI 包 |
 | `/api/webui/delete` | POST | 删除自定义 WebUI |
 | `/api/webui/getUpdate` | POST | 检查 WebUI 更新 |

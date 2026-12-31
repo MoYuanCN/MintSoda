@@ -25,6 +25,9 @@ public class CronConfig {
 
     @Scheduled(cron = "0 0 0 * * *")
     public void backupConfig() {
+        if (!Boolean.TRUE.equals(CONFIG.getConfigBackup())) {
+            return;
+        }
         backupService.backup();
     }
 

@@ -19,7 +19,7 @@
 | `config/config.json` | 设置（本文的 `Config`） |
 | `data/subscriptions.json` | 订阅列表 |
 | `data/passkeys.json` | Passkey 通行密钥凭证（公钥、传输方式与计数器） |
-| `data/backups/YYYY-MM-DD.zip` | 开启“设置备份”后每日生成的压缩包，保留 `configBackupDay` 天 |
+| `data/backups/yyyyMMddHHmmss.zip` | 开启“设置备份”后每日生成的压缩包，以及每次导入备份前自动生成的快照，保留 `configBackupDay` 天 |
 | `data/plugins/installed.json` | 插件安装记录，不进入备份 |
 | `data/fonts/` | 用户上传的字体文件 |
 
@@ -27,7 +27,7 @@
 
 加载顺序：先由 `DefaultConfigFactory` 生成完整默认值，再把磁盘上的 JSON 覆盖上去（`null` 不覆盖），最后由 `ConfigUtil#format` 补齐缺失字段并做范围校正。
 
-自动备份的内容是 `data/images/covers/`、`data/torrents/`、`data/images/assets/`、`data/fonts/`、`data/subscriptions.json`、`data/passkeys.json`、`config/config.json` 与整个插件目录（含私有 `data/`，不含 `installed.json`），可用 `/api/importBackup` 或设置页导入恢复；导入只接受 `data/` 与 `config.json`、`subscriptions.json` 条目。
+自动备份的内容是 `data/images/covers/`、`data/torrents/`、`data/images/assets/`、`data/fonts/`、`data/subscriptions.json`、`data/passkeys.json`、`config/config.json` 与整个插件目录（含私有 `data/`，不含 `installed.json`），可用 `/api/importBackup` 或设置页导入恢复；导入只接受 `data/` 与 `config.json`、`subscriptions.json` 条目，导入前会先自动备份当前设置，便于误导入后回退。
 
 ## 字段清单
 

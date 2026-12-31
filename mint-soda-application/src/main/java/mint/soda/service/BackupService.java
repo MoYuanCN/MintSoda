@@ -40,16 +40,11 @@ public class BackupService {
      * 备份
      */
     public synchronized void backup() {
-        Boolean configBackup = CONFIG.getConfigBackup();
-        if (!configBackup) {
-            return;
-        }
-
         clearBackup();
 
         File backupDir = StoragePaths.backupsDir();
 
-        String date = DateUtil.format(new Date(), DatePattern.NORM_DATE_PATTERN);
+        String date = DateUtil.format(new Date(), DatePattern.PURE_DATETIME_PATTERN);
         File backupFile = new File(backupDir, date + ".zip");
 
         if (backupFile.exists()) {
@@ -185,15 +180,25 @@ public class BackupService {
             }
             String mainName = FileUtil.mainName(file);
             try {
-                long time = DateUtil.parse(mainName, DatePattern.NORM_DATE_PATTERN).getTime();
+                long time = parseBackupTime(mainName);
                 if (time > expirationTime) {
                     continue;
                 }
                 log.info("{} 备份已过期, 自动删除", file.getName());
                 FileUtil.del(file);
             } catch (Exception e) {
-                log.error(e.getMessage(), e);
+                log.warn("无法解析备份文件名，跳过清理 {}: {}", file.getName(), e.getMessage());
             }
         }
+    }
+
+    /**
+     * 解析备份文件名中的时间，兼容旧的日期命名与新的日期时间命名。
+     */
+    private static long parseBackupTime(String mainName) {
+        if (mainName.length() == DatePattern.PURE_DATETIME_PATTERN.length()) {
+            return DateUtil.parse(mainName, DatePattern.PURE_DATETIME_PATTERN).getTime();
+        }
+        return DateUtil.parse(mainName, DatePattern.NORM_DATE_PATTERN).getTime();
     }
 }

@@ -72,6 +72,9 @@ public class BackupController extends BaseController {
         String extName = FileUtil.extName(originalFilename);
         Assert.isTrue("zip".equals(extName), "导入格式异常");
 
+        // 导入前先备份当前设置，误导入时仍可从 data/backups 回退。
+        backupService.backup();
+
         File configDir = ConfigUtil.getConfigDir();
 
         @Cleanup

@@ -2,7 +2,6 @@ package mint.soda.config;
 
 import mint.soda.commons.ExceptionUtils;
 import mint.soda.commons.MavenUtils;
-import mint.soda.service.BackupService;
 import mint.soda.service.TaskService;
 import mint.soda.util.other.AniUtil;
 import mint.soda.util.other.ConfigUtil;
@@ -26,9 +25,6 @@ import java.util.concurrent.Executors;
 public class Runner implements ApplicationRunner {
 
     @Resource
-    private BackupService backupService;
-
-    @Resource
     private TaskService taskService;
 
     @Resource
@@ -42,7 +38,6 @@ public class Runner implements ApplicationRunner {
         try {
             ConfigUtil.load();
             LoginBootstrapUtil.init(port);
-            backupService.backup();
 
             AniUtil.load();
             PasskeyUtil.load();
