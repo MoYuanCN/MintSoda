@@ -39,6 +39,7 @@ import java.util.function.Function;
 @Slf4j
 public class AuthUtil {
     private static final Config CONFIG = ConfigUtil.CONFIG;
+    private static final String LIMIT_LOGIN_ATTEMPTS_PREFIX = "LimitLoginAttempts#";
     private static final Map<String, Function<HttpServletRequest, Boolean>> MAP = new ConcurrentHashMap<>();
     private static volatile String SESSION_ID = "-";
 
@@ -337,7 +338,7 @@ public class AuthUtil {
             return;
         }
         String ip = AuthUtil.getIp();
-        String key = "LimitLoginAttempts#" + ip;
+        String key = LIMIT_LOGIN_ATTEMPTS_PREFIX + ip;
 
         // 1 天内将不再允许尝试
         long timeout = TimeUnit.DAYS.toMillis(1);
@@ -374,6 +375,23 @@ public class AuthUtil {
                 .setMessage(StrFormatter.format("失败次数过多, 已限制登录 {}", ip))
                 .setCode(ResultCode.HTTP_FORBIDDEN);
         throw new ResultException(result);
+    }
+
+    /**
+     * 清除当前请求 IP 的登录失败计数
+     */
+    public static void clearLimitLoginAttempts() {
+        clearLimitLoginAttempts(getIp());
+    }
+
+    /**
+     * 清除指定 IP 的登录失败计数
+     */
+    public static void clearLimitLoginAttempts(String ip) {
+        if (StrUtil.isBlank(ip)) {
+            return;
+        }
+        CacheUtils.remove(LIMIT_LOGIN_ATTEMPTS_PREFIX + ip);
     }
 
 }

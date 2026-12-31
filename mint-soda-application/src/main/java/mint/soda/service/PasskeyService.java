@@ -389,7 +389,7 @@ public class PasskeyService {
         }
 
         String ip = AuthUtil.getIp();
-        CacheUtils.remove("LimitLoginAttempts#" + ip);
+        AuthUtil.clearLimitLoginAttempts(ip);
         String token = AuthUtil.getToken();
         log.info("Passkey 登录成功 [{}] ip: {}", saved.getName(), ip);
         return token;

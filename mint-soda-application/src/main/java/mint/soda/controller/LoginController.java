@@ -1,7 +1,6 @@
 package mint.soda.controller;
 
 import mint.soda.auth.AuthUtil;
-import mint.soda.cache.CacheUtils;
 import mint.soda.entity.Config;
 import mint.soda.entity.Login;
 import mint.soda.entity.web.Result;
@@ -49,7 +48,7 @@ public class LoginController extends BaseController {
 
         if (username.equals(myUsername) && password.equals(myPassword)) {
             AuthUtil.resetSessionId();
-            clearLimitLoginAttempts();
+            AuthUtil.clearLimitLoginAttempts();
             log.info("登录成功 {} ip: {}", username, ip);
             String s = AuthUtil.getToken();
             return new Result<String>()
@@ -93,16 +92,5 @@ public class LoginController extends BaseController {
         LoginBootstrapUtil.completeSetup(setupDTO.getUsername(), setupDTO.getPassword());
         log.info("首次启动已设置登录凭据 ip: {}", ip);
         return Result.success("初始化完成，请使用新账号登录");
-    }
-
-    /**
-     * 清除限制尝试次数
-     */
-    private void clearLimitLoginAttempts() {
-        String ip = AuthUtil.getIp();
-        String key = "LimitLoginAttempts#" + ip;
-        if (CacheUtils.containsKey(key)) {
-            CacheUtils.remove(key);
-        }
     }
 }
