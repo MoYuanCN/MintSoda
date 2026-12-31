@@ -39,7 +39,7 @@ export let configData = {
     "autoDisabled": false,
     "autoDisabledMode": "MAIN",
     "skip5": true,
-    "standbyRss": false,
+    "standbyRss": true,
     "coexist": false,
     "logsMax": 128,
     "debug": false,
