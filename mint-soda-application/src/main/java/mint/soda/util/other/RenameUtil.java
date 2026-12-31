@@ -10,6 +10,7 @@ import cn.hutool.core.text.StrFormatter;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.http.HtmlUtil;
 import lombok.extern.slf4j.Slf4j;
 import wushuo.tmdb.api.entity.TmdbEpisode;
 
@@ -368,6 +369,7 @@ public class RenameUtil {
             return "";
         }
 
+        s = HtmlUtil.unescape(s);
         s = s.replace("1/2", "½");
 
         Map<String, String> map = Map.of(
@@ -414,6 +416,8 @@ public class RenameUtil {
         if (StrUtil.isBlank(title)) {
             return "";
         }
+
+        title = HtmlUtil.unescape(title);
 
         if (!isConfig) {
             title = ReUtil.replaceAll(title, StringEnum.TMDB_ID_REG, "")

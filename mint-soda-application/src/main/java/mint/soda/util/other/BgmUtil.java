@@ -18,6 +18,7 @@ import cn.hutool.core.text.StrFormatter;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.*;
 import cn.hutool.extra.spring.SpringUtil;
+import cn.hutool.http.HtmlUtil;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
 import cn.hutool.json.JSONUtil;
@@ -27,6 +28,7 @@ import com.google.gson.JsonObject;
 import lombok.extern.slf4j.Slf4j;
 import wushuo.tmdb.api.entity.Tmdb;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -96,11 +98,12 @@ public class BgmUtil {
             return new ArrayList<>();
         }
 
+        name = HtmlUtil.unescape(name);
         name = name.replace("1/2", "½");
 
         String bgmApi = CONFIG.getBgmApi();
 
-        String url = UrlBuilder.of(bgmApi + "/search/subject/" + name)
+        String url = UrlBuilder.of(bgmApi + "/search/subject/" + URLUtil.encodeAll(name, StandardCharsets.UTF_8))
                 .addQuery("type", 2)
                 .addQuery("max_results", 25)
                 .addQuery("responseGroup", "small")
@@ -128,6 +131,8 @@ public class BgmUtil {
                     JsonArray list = jsonObject.getAsJsonArray("list");
                     List<BgmInfo> bgmInfos = GsonStatic.fromJsonList(list, BgmInfo.class);
                     for (BgmInfo bgmInfo : bgmInfos) {
+                        bgmInfo.setName(HtmlUtil.unescape(bgmInfo.getName()))
+                                .setNameCn(HtmlUtil.unescape(bgmInfo.getNameCn()));
                         Integer season = getSeasonByBgmInfo(bgmInfo);
                         bgmInfo.setSeason(season);
                     }

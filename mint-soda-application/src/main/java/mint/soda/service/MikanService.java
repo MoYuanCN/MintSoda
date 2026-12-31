@@ -11,6 +11,7 @@ import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.URLUtil;
+import cn.hutool.http.HtmlUtil;
 import cn.hutool.http.HttpUtil;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -59,6 +60,10 @@ public class MikanService {
         List<Mikan.Season> seasons = new ArrayList<>();
 
         String regex = "^id: (\\d+)$";
+
+        if (StrUtil.isNotBlank(text)) {
+            text = HtmlUtil.unescape(text);
+        }
 
         if (ReUtil.contains(regex, text)) {
             String mikanId = ReUtil.get(regex, text, 1);

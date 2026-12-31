@@ -86,21 +86,21 @@ export let update = () => api.post('api/update')
  * @param season 季度
  * @returns {Promise<unknown>}
  */
-export let mikan = (text, season) => api.post(`api/mikan?text=${text}`, season)
+export let mikan = (text, season) => api.post(`api/mikan?text=${encodeURIComponent(text ?? '')}`, season)
 
 /**
  * 获取Mikan番剧的字幕组列表
  * @param url 番剧url
  * @returns {Promise<unknown>}
  */
-export let mikanGroup = (url) => api.post(`api/mikanGroup?url=${url}`)
+export let mikanGroup = (url) => api.post(`api/mikanGroup?url=${encodeURIComponent(url)}`)
 
 /**
  * 获取AniBT番剧的字幕组列表
  * @param url 番剧url
  * @returns {Promise<unknown>}
  */
-export let aniBTGroup = (url) => api.post(`api/aniBTGroup?bgmId=${url}`)
+export let aniBTGroup = (url) => api.post(`api/aniBTGroup?bgmId=${encodeURIComponent(url)}`)
 
 /**
  * 刷新全部订阅
@@ -187,7 +187,7 @@ export let getBgmTitle = (ani) => api.post('api/getBgmTitle', ani)
  * @param name 关键词
  * @returns {Promise<unknown>}
  */
-export let searchBgm = (name) => api.post(`api/searchBgm?name=${name}`)
+export let searchBgm = (name) => api.post(`api/searchBgm?name=${encodeURIComponent(name ?? '')}`)
 
 /**
  * 代理测试
@@ -195,7 +195,7 @@ export let searchBgm = (name) => api.post(`api/searchBgm?name=${name}`)
  * @param config 设置
  * @returns {Promise<unknown>}
  */
-export let testProxy = (url, config) => api.post(`api/testProxy?url=${url}`, config)
+export let testProxy = (url, config) => api.post(`api/testProxy?url=${encodeURIComponent(url)}`, config)
 
 /**
  * 更新总集数
@@ -359,7 +359,7 @@ export let aniBT = (season, bgmUrl, text) => api.post('api/aniBT', {
  * @param hash 种子hash
  * @returns {Promise<unknown>}
  */
-export let deleteTorrent = (id, hash) => api.post(`api/deleteTorrent?id=${id}&hash=${hash}`)
+export let deleteTorrent = (id, hash) => api.post(`api/deleteTorrent?id=${encodeURIComponent(id)}&hash=${encodeURIComponent(hash)}`)
 
 export let ping = () => api.get("api/ping")
 

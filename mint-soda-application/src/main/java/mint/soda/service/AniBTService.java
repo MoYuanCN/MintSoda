@@ -13,6 +13,7 @@ import mint.soda.util.other.AniUtil;
 import mint.soda.util.other.BgmUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.http.HtmlUtil;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import org.springframework.stereotype.Service;
@@ -26,7 +27,8 @@ public class AniBTService {
     private static final String COVER_VARIANT = "/v4/w360.webp";
 
     public AniBT list(AniBTQueryDTO dto) {
-        String title = dto.getTitle();
+        String rawTitle = dto.getTitle();
+        String title = StrUtil.isNotBlank(rawTitle) ? HtmlUtil.unescape(rawTitle) : rawTitle;
 
         List<String> bgmIdList = AniUtil.ANI_LIST
                 .stream()
