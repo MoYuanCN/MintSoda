@@ -351,6 +351,7 @@ public class ItemsUtil {
 
             infoHash = URLUtil.decode(infoHash.toLowerCase());
             infoHash = FileUtil.cleanInvalid(infoHash);
+            if (StrUtil.isBlank(infoHash)) continue;
 
             try {
                 length = StrUtil.nullToDefault(length, "0");

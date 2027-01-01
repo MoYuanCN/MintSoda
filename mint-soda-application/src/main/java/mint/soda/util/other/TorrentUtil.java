@@ -1,7 +1,8 @@
 package mint.soda.util.other;
 
-import mint.soda.commons.ExceptionUtils;
+import mint.soda.commons.FileUtils;
 import mint.soda.commons.StoragePaths;
+import mint.soda.commons.URLUtils;
 import mint.soda.download.BaseDownload;
 import mint.soda.download.qBittorrent;
 import mint.soda.entity.Ani;
@@ -23,10 +24,13 @@ import cn.hutool.extra.spring.SpringUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * 管理下载器的调用与种子存取
@@ -34,6 +38,7 @@ import java.util.Objects;
 @Slf4j
 public class TorrentUtil {
     private static final Config CONFIG = ConfigUtil.CONFIG;
+    private static final Pattern SUBSCRIPTION_ID = Pattern.compile("[a-zA-Z0-9_-][a-zA-Z0-9_.-]*");
     private static BaseDownload DOWNLOAD;
 
     /**
@@ -111,11 +116,12 @@ public class TorrentUtil {
     public static File getTorrentDir(Ani ani) {
         String id = StrUtil.blankToDefault(ani.getId(), "_");
 
-        File torrentsRoot = StoragePaths.torrentsDir();
-
-        String fastId = id.substring(0, 1);
-
-        return new File(torrentsRoot, fastId + File.separator + id);
+        if (!SUBSCRIPTION_ID.matcher(id).matches()) {
+            throw new IllegalArgumentException("订阅标识无效");
+        }
+        File dir = StoragePaths.resolveInside(StoragePaths.torrentsDir(), id.charAt(0) + "/" + id);
+        if (dir == null) throw new IllegalArgumentException("种子目录无效");
+        return dir;
     }
 
     /**
@@ -130,8 +136,12 @@ public class TorrentUtil {
         File torrents = getTorrentDir(ani);
         String torrent = item.getTorrent();
 
-        File txtFile = new File(torrents, infoHash + ".txt");
-        File torrentFile = new File(torrents, infoHash + ".torrent");
+        if (StrUtil.isBlank(infoHash) || StrUtil.containsAny(infoHash, "/", "\\", ":")) {
+            throw new IllegalArgumentException("种子标识无效");
+        }
+        File txtFile = StoragePaths.resolveInside(torrents, infoHash + ".txt");
+        File torrentFile = StoragePaths.resolveInside(torrents, infoHash + ".torrent");
+        if (txtFile == null || torrentFile == null) throw new IllegalArgumentException("种子路径无效");
 
         if (txtFile.exists()) {
             return txtFile;
@@ -172,7 +182,7 @@ public class TorrentUtil {
                 } else {
                     torrent = StrUtil.removeSuffix(customUrl, "/") + "/" + normalizedHash;
                 }
-                log.debug("使用自定义种子获取地址 {}", torrent);
+                log.debug("使用自定义种子获取地址 {}", HttpReq.safeUrl(torrent));
             }
         }
 
@@ -182,39 +192,30 @@ public class TorrentUtil {
             return saveTorrentFile;
         }
 
+        File temp = null;
         try {
-            if (ReUtil.contains(StringEnum.MAGNET_REG, torrent)) {
-                FileUtil.writeUtf8String(torrent, saveTorrentFile);
-                log.info("种子下载完成 {}", reName);
-                return saveTorrentFile;
-            }
-
-            if (ReUtil.contains(StringEnum.ED2K_REG, torrent)) {
-                FileUtil.writeUtf8String(torrent, saveTorrentFile);
-                log.info("种子下载完成 {}", reName);
-                return saveTorrentFile;
-            }
-
-            return HttpReq.get(torrent)
-                    .thenFunction(res -> {
-                        int status = res.getStatus();
-                        if (status == 404) {
-                            // 如果为 404 则写入空文件 已在 getMagnet 处理过
-                            FileUtil.writeUtf8String("", saveTorrentFile);
-                            log.info("种子下载完成 {}", reName);
-                            return saveTorrentFile;
-                        }
+            Path dir = Files.createDirectories(saveTorrentFile.toPath().getParent());
+            File staging = Files.createTempFile(dir, "torrent-", ".tmp").toFile();
+            temp = staging;
+            if (ReUtil.contains(StringEnum.MAGNET_REG, torrent) || ReUtil.contains(StringEnum.ED2K_REG, torrent)) {
+                FileUtil.writeUtf8String(torrent, staging);
+            } else {
+                URLUtils.verify(torrent);
+                HttpReq.verifiedGet(HttpReq.get(torrent), res -> {
+                    // 404 保留空文件，后续由 getMagnet 处理。
+                    if (res.getStatus() != 404) {
                         HttpReq.assertStatus(res);
-                        FileUtil.writeFromStream(res.bodyStream(), saveTorrentFile, true);
-                        log.info("种子下载完成 {}", reName);
-                        return saveTorrentFile;
-                    });
+                        HttpReq.saveLimited(res, staging, 32L * 1024 * 1024);
+                    }
+                    return null;
+                });
+            }
+            FileUtils.move(staging.toPath(), saveTorrentFile.toPath());
+            log.info("种子下载完成 {}", reName);
         } catch (Exception e) {
-            String message = ExceptionUtils.getMessage(e);
-            log.error("下载种子时出现问题 {}", message);
-            log.error(message, e);
-            // 种子未下载异常，删除
-            FileUtil.del(saveTorrentFile);
+            log.error("下载种子失败 {} {}", HttpReq.safeUrl(torrent), e.getClass().getSimpleName());
+        } finally {
+            if (temp != null) FileUtil.del(temp);
         }
         return saveTorrentFile;
     }

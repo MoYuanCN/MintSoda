@@ -88,7 +88,7 @@ MintSoda 是自托管的番剧订阅与下载服务，通常部署在家庭网�
 
 - 图片代理（`ProxyImageController`）在请求前调用 `commons/URLUtils#verify`，拒绝 `http`/`https` 之外的协议、`localhost`、`127.0.0.1` 与内网 IPv4 字面地址。
 - 更新包与自定义 WebUI 更新必须校验 `size` 与 `sha256` 后才落盘，落盘后才执行替换。
-- 自定义种子地址（实验性功能）只校验 `http`/`https` 前缀，属于管理员功能。
+- 自定义种子地址在保存模板时和替换哈希后分别校验。按实际读取字节数限制 RSS（8 MiB）、图片（10 MiB）和种子（32 MiB），不只依赖 `Content-Length`。
 - 代理、镜像地址、通知目标都由管理员配置，属于可信输入。
 
 ## 上传与文件访问

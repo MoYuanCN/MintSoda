@@ -239,7 +239,7 @@
 | --- | --- | --- | --- |
 | `pluginMarketUrl` | `String` | 空 | 插件市场地址 |
 | `developerOptionsEnabled` | `Boolean` | `true` | 实验性功能总开关，默认开启 |
-| `customTorrentUrl` | `String` | 空 | 自定义种子下载地址，留空使用来源站默认 |
+| `customTorrentUrl` | `String` | 空 | 自定义种子下载地址，留空使用来源站默认；保存模板和实际请求时均校验地址 |
 | `customUserAgent` | `String` | 空 | 自定义 User-Agent |
 | `devHttpTrace` | `Boolean` | `false` | 实验性功能开启时记录出站方法、站点、状态码与耗时 |
 | `githubToken` | `String` | 空 | GitHub Token，用于提高 GitHub 接口限额 |
