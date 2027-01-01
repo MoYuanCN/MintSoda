@@ -20,23 +20,44 @@ import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 public class AniBTService {
     private static final String HOST = "https://anibt.net";
     private static final String COVER_VARIANT = "/v4/w360.webp";
 
+    private static final Pattern SEASON = Pattern.compile("(\\d{4})[\\s-]*(\\p{L}+)");
+
+    private static int seasonOrder(String value) {
+        Matcher matcher = SEASON.matcher(StrUtil.trimToEmpty(value));
+        if (!matcher.matches()) {
+            return -1;
+        }
+        int quarter = switch (matcher.group(2).toLowerCase(Locale.ROOT)) {
+            case "冬", "winter" -> 1;
+            case "春", "spring" -> 2;
+            case "夏", "summer" -> 3;
+            case "秋", "fall", "autumn" -> 4;
+            default -> 0;
+        };
+        return quarter == 0 ? -1 : Integer.parseInt(matcher.group(1)) * 10 + quarter;
+    }
+
     public AniBT list(AniBTQueryDTO dto) {
         String rawTitle = dto.getTitle();
         String title = StrUtil.isNotBlank(rawTitle) ? HtmlUtil.unescape(rawTitle) : rawTitle;
 
-        List<String> bgmIdList = AniUtil.ANI_LIST
+        Set<String> bgmIds = AniUtil.ANI_LIST
                 .stream()
                 .map(Ani::getBgmUrl)
                 .filter(StrUtil::isNotBlank)
                 .map(BgmUtil::getSubjectId)
-                .distinct()
-                .toList();
+                .collect(Collectors.toSet());
 
         String bgmUrl = dto.getBgmUrl();
         String season = dto.getSeason();
@@ -51,17 +72,19 @@ public class AniBTService {
             bgmId = "";
         }
 
-        AniBT aniBT = HttpReq.get(HOST + "/api/seasons/anime")
+        AniBT aniBT = HttpReq.verifiedGet(HttpReq.get(HOST + "/api/seasons/anime")
                 .form("season", season)
                 .form("bgmId", bgmId)
-                .form("query", title)
-                .thenFunction(res -> {
+                .form("query", title), res -> {
                     HttpReq.assertStatus(res);
-                    JsonObject jsonObject = GsonStatic.fromJson(res.body(), JsonObject.class);
+                    JsonObject jsonObject = GsonStatic.fromJson(HttpReq.readText(res, 8 * 1024 * 1024), JsonObject.class);
                     JsonObject data = jsonObject.getAsJsonObject("data");
                     return GsonStatic.fromJson(data, AniBT.class);
                 });
 
+        if (aniBT.getAvailableSeasons() != null) {
+            aniBT.getAvailableSeasons().sort(Comparator.comparingInt(AniBTService::seasonOrder).reversed());
+        }
         List<AniBT.ByWeekday> byWeekday = aniBT.getByWeekday();
 
         for (AniBT.ByWeekday weekday : byWeekday) {
@@ -76,7 +99,7 @@ public class AniBTService {
                     .sorted(Comparator.comparing(anime -> anime.getTitle().getPrimary(),
                             Comparator.nullsLast(String::compareToIgnoreCase)))
                     .peek(anime -> {
-                        boolean exists = bgmIdList.contains(anime.getBgmId());
+                        boolean exists = bgmIds.contains(anime.getBgmId());
                         anime.setExists(exists);
                         anime.setCover(coverUrl(anime.getCover()));
                     })
@@ -114,11 +137,10 @@ public class AniBTService {
     }
 
     public List<AniBT.Group> getGroups(String bgmId) {
-        return HttpReq.get(HOST + "/api/anime/groups")
-                .form("bgmId", bgmId)
-                .thenFunction(res -> {
+        return HttpReq.verifiedGet(HttpReq.get(HOST + "/api/anime/groups")
+                .form("bgmId", bgmId), res -> {
                     HttpReq.assertStatus(res);
-                    JsonObject jsonObject = GsonStatic.fromJson(res.body(), JsonObject.class);
+                    JsonObject jsonObject = GsonStatic.fromJson(HttpReq.readText(res, 8 * 1024 * 1024), JsonObject.class);
                     JsonArray groups = jsonObject.getAsJsonObject("data")
                             .getAsJsonArray("groups");
                     List<AniBT.Group> groupList = GsonStatic.fromJsonList(groups, AniBT.Group.class);
