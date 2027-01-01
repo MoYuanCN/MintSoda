@@ -49,7 +49,7 @@ public class GsonStatic {
             return GSON.fromJson(body, tClass);
         } catch (Exception e) {
             // 不输出完整响应体，避免配置、令牌等敏感内容写入日志。
-            log.error("JSON 解析失败 {}: {}", tClass.getSimpleName(), e.getMessage());
+            log.error("JSON 解析失败 {}: {}", tClass.getSimpleName(), e.getClass().getSimpleName());
             throw e;
         }
     }

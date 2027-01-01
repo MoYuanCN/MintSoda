@@ -131,7 +131,6 @@ public class HttpReq {
         boolean proxy = Boolean.TRUE.equals(config.getProxy());
         if (!proxy) {
             req.setProxy(Proxy.NO_PROXY);
-            log.debug("代理未开启 {}", url);
             return;
         }
 
@@ -146,15 +145,14 @@ public class HttpReq {
         Proxy.Type proxyType = config.getProxyType() == null ? Proxy.Type.HTTP : config.getProxyType();
         if (StrUtil.isBlank(proxyHost) || Objects.isNull(proxyPort)) {
             req.setProxy(Proxy.NO_PROXY);
-            log.debug("代理参数不全 {}", url);
+            log.debug("代理参数不全");
             return;
         }
         try {
             req.setProxy(new Proxy(proxyType, new InetSocketAddress(proxyHost, proxyPort)));
-            log.debug("使用代理 {} ({})", url, proxyType);
+            log.debug("使用代理 ({})", proxyType);
         } catch (Exception e) {
-            log.error("设置代理出现问题 {}", url);
-            log.error(e.getMessage(), e);
+            log.error("设置代理出现问题 {}", e.getClass().getSimpleName());
         }
     }
 
@@ -163,26 +161,26 @@ public class HttpReq {
         return url.toString();
     }
 
-    /**
-     * 生成可用于日志与异常信息的地址：去掉查询串并遮蔽路径中的 Bot Token。
-     */
+    /** 路径、用户信息与参数都可能包含凭据，只保留来源站点。 */
     public static String safeUrl(String url) {
         if (StrUtil.isBlank(url)) {
             return "";
         }
-        String value = url;
-        int query = value.indexOf('?');
-        if (query >= 0) {
-            value = value.substring(0, query);
+        try {
+            URI uri = URI.create(url);
+            if (uri.getHost() != null && ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) {
+                return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() < 0 ? "" : ":" + uri.getPort());
+            }
+        } catch (IllegalArgumentException ignored) {
+            // 解析失败也不能回显原始地址。
         }
-        return value.replaceAll("(?i)/bot[^/]+/", "/bot***/");
+        return "[URL]";
     }
 
     public static void assertStatus(HttpResponse response) {
-        boolean ok = response.isOk();
-        int status = response.getStatus();
-        String url = safeUrl(getUrl(response));
-        Assert.isTrue(ok, "url: {}, status: {}", url, status);
+        if (!response.isOk()) {
+            throw new IllegalStateException(StrUtil.format("url: {}, status: {}", safeUrl(getUrl(response)), response.getStatus()));
+        }
     }
 
     public static void assertXml(HttpResponse response) {
@@ -194,7 +192,7 @@ public class HttpReq {
                 contentType.startsWith("application/rss+xml") ||
                 contentType.startsWith("text/xml");
 
-        Assert.isTrue(isXML, "非 XML 链接, {} {}", url, contentType);
+        Assert.isTrue(isXML, "非 XML 链接, {}", url);
     }
 
     /**

@@ -80,7 +80,7 @@ public class CustomRequestNotification implements BaseNotification {
             request.body(body, contentType);
         }
 
-        log.debug("自定义请求 {} {}", method, url);
+        log.debug("自定义请求 {} {}", method, HttpReq.safeUrl(url));
         return request.thenFunction(response -> {
             if (response.isOk()) {
                 return true;

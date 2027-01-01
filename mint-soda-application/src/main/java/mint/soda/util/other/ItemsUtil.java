@@ -105,7 +105,7 @@ public class ItemsUtil {
                         try {
                             RssFetcher.getForBatch(url, batch);
                         } catch (Exception e) {
-                            log.debug("预取 RSS 失败 {} {}", url, e.getMessage());
+                            log.debug("预取 RSS 失败 {} {}", HttpReq.safeUrl(url), e.getClass().getSimpleName());
                         }
                         return null;
                     });

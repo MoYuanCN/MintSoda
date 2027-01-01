@@ -102,9 +102,11 @@ public class CustomExceptionHandler {
      */
     @ExceptionHandler(Exception.class)
     public Result<Void> handleException(Exception e, HttpServletRequest request) {
-        // 未知异常保留请求上下文与完整堆栈，便于定位服务端错误。
-        log.error("请求处理异常 {}", requestContext(request, e), e);
-        return Result.error(errorMessage(e));
+        // 反序列化与底层客户端异常可能回显请求体或认证信息，不记录原始异常链。
+        StackTraceElement[] trace = e.getStackTrace();
+        log.error("请求处理异常 method={} path={} exception={} at={}", request.getMethod(),
+                sanitize(request.getRequestURI()), e.getClass().getSimpleName(), trace.length == 0 ? "-" : trace[0]);
+        return Result.error("请求处理失败，请检查请求参数或服务端日志");
     }
 
     /**

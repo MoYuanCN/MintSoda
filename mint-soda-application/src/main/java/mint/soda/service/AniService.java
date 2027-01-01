@@ -2,6 +2,7 @@ package mint.soda.service;
 
 import mint.soda.commons.AiringUtils;
 import mint.soda.commons.ExceptionUtils;
+import mint.soda.util.basic.HttpReq;
 import mint.soda.commons.FileUtils;
 import mint.soda.commons.PinyinUtils;
 import mint.soda.comparator.WeekComparator;
@@ -103,7 +104,7 @@ public class AniService {
                 }
             });
         }
-        log.info("添加订阅 {} {} {}", title, ani.getUrl(), ani.getId());
+        log.info("添加订阅 {} {} {}", title, HttpReq.safeUrl(ani.getUrl()), ani.getId());
     }
 
     /**
@@ -176,7 +177,7 @@ public class AniService {
         AniUtil.sync();
         pluginHook.fire(PluginManager.SubscriptionEvent.UPDATED, first.get());
 
-        log.info("修改订阅 {} {} {}", ani.getTitle(), ani.getUrl(), ani.getId());
+        log.info("修改订阅 {} {} {}", ani.getTitle(), HttpReq.safeUrl(ani.getUrl()), ani.getId());
     }
 
     public void deleteAni(List<String> ids, Boolean deleteFiles) {
@@ -198,7 +199,7 @@ public class AniService {
                 File torrentDir = TorrentUtil.getTorrentDir(ani);
                 FileUtil.del(torrentDir);
                 clearService.clearDir(torrentDir);
-                log.info("删除订阅 {} {} {}", ani.getTitle(), ani.getUrl(), ani.getId());
+                log.info("删除订阅 {} {} {}", ani.getTitle(), HttpReq.safeUrl(ani.getUrl()), ani.getId());
             }
 
             if (deleteFiles) {
@@ -569,7 +570,7 @@ public class AniService {
 
         List<Integer> omitList = ItemsUtil.omitList(ani, items);
         if (items.isEmpty()) {
-            log.warn("预览未匹配到条目 {} {}", ani.getTitle(), ani.getUrl());
+            log.warn("预览未匹配到条目 {} {}", ani.getTitle(), HttpReq.safeUrl(ani.getUrl()));
         }
 
         return Map.of(

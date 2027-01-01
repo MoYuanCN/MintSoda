@@ -2,7 +2,6 @@ package mint.soda.service;
 
 import mint.soda.commons.ExceptionUtils;
 import mint.soda.commons.FileUtils;
-import mint.soda.commons.GsonStatic;
 import mint.soda.entity.Ani;
 import mint.soda.entity.Config;
 import mint.soda.entity.Item;
@@ -28,7 +27,6 @@ import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.json.JSONUtil;
 import jakarta.annotation.Resource;
 import lombok.Synchronized;
 import lombok.extern.slf4j.Slf4j;
@@ -130,10 +128,6 @@ public class DownloadService {
         }
 
         for (Item item : items) {
-            // 序列化整条资源开销很大，仅在开启 debug 日志时才格式化。
-            if (log.isDebugEnabled()) {
-                log.debug(JSONUtil.formatJsonStr(GsonStatic.toJson(item)));
-            }
             if (!PluginHooks.accepts(ani, item)) {
                 log.debug("插件已过滤 {}", item.getReName());
                 continue;

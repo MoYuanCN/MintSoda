@@ -1,6 +1,7 @@
 package mint.soda.util.basic;
 
 import mint.soda.commons.ExceptionUtils;
+import mint.soda.util.other.ConfigUtil;
 import cn.hutool.core.net.url.UrlBuilder;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
@@ -42,21 +43,26 @@ public class HttpRequestPlus extends HttpRequest {
 
     @Override
     public HttpResponse execute(boolean isAsync) {
-        String url = getUrl();
-        boolean trace = Boolean.TRUE.equals(mint.soda.util.other.ConfigUtil.CONFIG.getDevHttpTrace());
+        boolean trace = Boolean.TRUE.equals(ConfigUtil.CONFIG.getDeveloperOptionsEnabled())
+                && Boolean.TRUE.equals(ConfigUtil.CONFIG.getDevHttpTrace());
         long start = System.currentTimeMillis();
         try {
             HttpResponse response = super.execute(isAsync);
             if (trace) {
                 // 只记录方法、状态与耗时，不记录请求头或请求体，避免泄露凭据。
-                log.info("http {} {} {} {}ms", getMethod(), url, response.getStatus(),
+                log.info("http {} {} {} {}ms", getMethod(), HttpReq.safeUrl(getUrl()), response.getStatus(),
                         System.currentTimeMillis() - start);
             }
             return response;
         } catch (Exception e) {
-            String message = ExceptionUtils.getMessage(e);
-            log.error("url: {}, error: {}", url, message);
-            throw e;
+            // 底层异常可能带有完整 URL 或请求头，不向上层日志及接口透传。
+            Throwable cause = e;
+            for (int i = 0; i < 8 && cause.getCause() != null; i++) {
+                cause = cause.getCause();
+            }
+            String type = cause.getClass().getSimpleName();
+            String reason = ExceptionUtils.messageMap.getOrDefault(type, type);
+            throw new IllegalStateException("HTTP 请求失败 " + HttpReq.safeUrl(getUrl()) + ": " + reason);
         }
     }
 }

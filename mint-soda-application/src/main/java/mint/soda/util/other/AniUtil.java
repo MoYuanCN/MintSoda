@@ -1,7 +1,6 @@
 package mint.soda.util.other;
 
 import mint.soda.commons.FileUtils;
-import mint.soda.commons.GsonStatic;
 import mint.soda.commons.StoragePaths;
 import mint.soda.config.DefaultAniFactory;
 import mint.soda.entity.*;
@@ -29,7 +28,6 @@ import cn.hutool.core.util.URLUtil;
 import cn.hutool.crypto.SecureUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.hutool.http.HttpUtil;
-import cn.hutool.json.JSONUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
@@ -384,7 +382,7 @@ public class AniUtil {
 
         ani.setSubgroup(subgroup);
 
-        log.debug("获取到动漫信息 {}", JSONUtil.formatJsonStr(GsonStatic.toJson(ani)));
+        log.debug("获取到动漫信息 {}", ani.getTitle());
         if (ani.getOva()) {
             return ani;
         }

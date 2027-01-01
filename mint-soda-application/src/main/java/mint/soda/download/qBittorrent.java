@@ -629,7 +629,7 @@ public class qBittorrent implements BaseDownload {
                 .thenFunction(res -> {
                     boolean ok = res.isOk();
                     if (!ok) {
-                        log.error(res.body());
+                        log.error("qBittorrent 添加标签失败，状态码 {}", res.getStatus());
                     }
                     return ok;
                 });
