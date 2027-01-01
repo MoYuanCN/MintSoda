@@ -1,5 +1,6 @@
 package mint.soda.util.other;
 
+import mint.soda.commons.URLUtils;
 import mint.soda.entity.Config;
 import mint.soda.util.basic.HttpReq;
 import cn.hutool.core.collection.ConcurrentHashSet;
@@ -11,9 +12,7 @@ import cn.hutool.http.Header;
 import cn.hutool.http.HttpRequest;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -34,11 +33,6 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class RssFetcher {
 
     private static final Config CONFIG = ConfigUtil.CONFIG;
-
-    /**
-     * RSS 地址到最近一次响应体的缓存，用于同一轮任务中复用相同地址的结果。
-     */
-    private static final Map<String, Fetch> CACHE = new ConcurrentHashMap<>();
 
     /**
      * 同一地址正在进行的请求，并发调用方等待同一个结果，避免重复 HTTP 请求。
@@ -64,7 +58,7 @@ public final class RssFetcher {
     /**
      * 各地址最近一次成功的响应，用于条件请求与请求失败时的兜底。
      */
-    private static final Map<String, Fetch> LAST_GOOD = new ConcurrentHashMap<>();
+    private static final LinkedHashMap<String, Fetch> LAST_GOOD = new LinkedHashMap<>(128, 0.75f, true);
 
     /**
      * 请求失败后的退避截止时间，避免短间隔轮询持续压垮异常站点。
@@ -90,31 +84,27 @@ public final class RssFetcher {
      * 上次成功响应正文的堆内存预算。RSS 正文随订阅数累积，仅按条数限制仍可能占满堆。
      */
     private static final long MAX_LAST_GOOD_BYTES = 64L * 1024 * 1024;
-    private static final AtomicLong LAST_GOOD_BYTES = new AtomicLong();
+    private static final int MAX_RSS_BYTES = 8 * 1024 * 1024;
+    private static long lastGoodBytes;
 
     private RssFetcher() {
     }
 
     /**
-     * 一次响应：正文、ETag 与获取时间。
+     * 本轮复用与条件请求共用一份有界缓存，批次号 0 表示非任务预览。
      */
-    private record Fetch(String xml, String etag, long fetchedAt) {
+    private record Fetch(String xml, String etag, long fetchedAt, long batch) {
     }
 
     /**
      * 开始一轮任务，清理上一轮的响应缓存。
      */
-    public static void beginBatch() {
-        CACHE.clear();
+    public static synchronized void beginBatch() {
         FAILED_THIS_PASS.clear();
         long now = System.currentTimeMillis();
         // 清理已过期的退避记录与对应提示标记
         BACKOFF_UNTIL.entrySet().removeIf(entry -> entry.getValue() == null || entry.getValue() <= now);
         BACKOFF_LOGGED.removeIf(url -> !BACKOFF_UNTIL.containsKey(url));
-        // 订阅被删除后 ETag 与退避记录没有入口清理，超过阈值时按时间淘汰最旧的一部分。
-        if (LAST_GOOD.size() > MAX_TRACKED_URLS || LAST_GOOD_BYTES.get() > MAX_LAST_GOOD_BYTES) {
-            evictLastGood();
-        }
         if (BACKOFF_UNTIL.size() > MAX_TRACKED_URLS) {
             BACKOFF_UNTIL.clear();
             BACKOFF_LOGGED.clear();
@@ -132,11 +122,22 @@ public final class RssFetcher {
         return currentBatch;
     }
 
-    private static void putLastGood(String url, Fetch fetch) {
-        Fetch previous = LAST_GOOD.put(url, fetch);
-        LAST_GOOD_BYTES.addAndGet(sizeOf(fetch) - sizeOf(previous));
-        if (LAST_GOOD.size() > MAX_TRACKED_URLS || LAST_GOOD_BYTES.get() > MAX_LAST_GOOD_BYTES) {
-            evictLastGood();
+    private static synchronized Fetch lastGood(String url) {
+        return LAST_GOOD.get(url);
+    }
+
+    /** 仅在更新缓存与计数时加锁，网络请求不占用锁。 */
+    private static synchronized void remember(String url, Fetch fetch, long batch) {
+        if (batch != (batchActive ? currentBatch : 0L)) {
+            return;
+        }
+        Fetch previous = LAST_GOOD.put(url, new Fetch(fetch.xml(), fetch.etag(), System.currentTimeMillis(), batch));
+        lastGoodBytes += sizeOf(fetch) - sizeOf(previous);
+        while (LAST_GOOD.size() > MAX_TRACKED_URLS || lastGoodBytes > MAX_LAST_GOOD_BYTES) {
+            Map.Entry<String, Fetch> oldest = LAST_GOOD.pollFirstEntry();
+            lastGoodBytes -= sizeOf(oldest.getValue());
+            BACKOFF_UNTIL.remove(oldest.getKey());
+            BACKOFF_LOGGED.remove(oldest.getKey());
         }
     }
 
@@ -145,33 +146,9 @@ public final class RssFetcher {
     }
 
     /**
-     * 按获取时间淘汰最旧的条目，直到条数与正文堆占用同时回落到预算内。
-     */
-    private static void evictLastGood() {
-        List<Map.Entry<String, Fetch>> entries = new ArrayList<>(LAST_GOOD.entrySet());
-        entries.sort(Comparator.comparingLong(entry ->
-                entry.getValue() == null ? 0L : entry.getValue().fetchedAt()));
-        int size = LAST_GOOD.size();
-        long bytes = LAST_GOOD_BYTES.get();
-        int targetSize = MAX_TRACKED_URLS * 3 / 4;
-        long targetBytes = MAX_LAST_GOOD_BYTES * 3 / 4;
-        for (Map.Entry<String, Fetch> entry : entries) {
-            if (size <= targetSize && bytes <= targetBytes) {
-                break;
-            }
-            if (LAST_GOOD.remove(entry.getKey(), entry.getValue())) {
-                size--;
-                bytes = Math.max(0L, bytes - sizeOf(entry.getValue()));
-            }
-        }
-        LAST_GOOD_BYTES.set(bytes);
-    }
-
-    /**
      * 结束一轮任务。
      */
-    public static void endBatch() {
-        CACHE.clear();
+    public static synchronized void endBatch() {
         FAILED_THIS_PASS.clear();
         batchActive = false;
     }
@@ -208,9 +185,9 @@ public final class RssFetcher {
         return fetchShared(url, batch);
     }
 
-    private static Fetch validCached(String url) {
-        Fetch cached = CACHE.get(url);
-        if (cached == null) {
+    private static synchronized Fetch validCached(String url) {
+        Fetch cached = LAST_GOOD.get(url);
+        if (cached == null || cached.batch() != (batchActive ? currentBatch : 0L)) {
             return null;
         }
         if (batchActive || System.currentTimeMillis() - cached.fetchedAt() < PASSIVE_CACHE_TTL) {
@@ -241,11 +218,9 @@ public final class RssFetcher {
                 mine.complete(cached.xml());
                 return cached.xml();
             }
-            String xml = fetch(url, batch);
-            boolean duringBatch = batchActive && (batch == 0L ? currentBatch : batch) == currentBatch;
-            if (duringBatch || (!batchActive && batch == 0L)) {
-                CACHE.put(url, new Fetch(xml, null, System.currentTimeMillis()));
-            }
+            Fetch result = fetch(url, batch);
+            remember(url, result, batch);
+            String xml = result.xml();
             mine.complete(xml);
             return xml;
         } catch (Throwable e) {
@@ -261,7 +236,7 @@ public final class RssFetcher {
             return future.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException(StrFormatter.format("RSS 请求被中断 {}", url));
+            throw new IllegalStateException(StrFormatter.format("RSS 请求被中断 {}", HttpReq.safeUrl(url)));
         } catch (ExecutionException e) {
             throw propagate(e.getCause());
         }
@@ -283,58 +258,56 @@ public final class RssFetcher {
      * 命中 ETag 时服务端返回 304，直接复用上次内容；请求异常时若存在上次成功的响应，
      * 会在退避期内继续使用旧内容，避免短间隔轮询反复失败并中断下载流程。
      */
-    private static String fetch(String url, long batch) {
+    private static Fetch fetch(String url, long batch) {
         long now = System.currentTimeMillis();
         Long backoffUntil = BACKOFF_UNTIL.get(url);
-        Fetch lastGood = LAST_GOOD.get(url);
+        Fetch lastGood = lastGood(url);
         if (backoffUntil != null && backoffUntil > now) {
             if (lastGood != null) {
-                return lastGood.xml();
+                return lastGood;
             }
-            throw new IllegalStateException(StrFormatter.format("RSS 请求处于退避期 {}", url));
+            throw new IllegalStateException(StrFormatter.format("RSS 请求处于退避期 {}", HttpReq.safeUrl(url)));
         }
 
         boolean duringBatch = batchActive && batch != 0L && batch == currentBatch;
         if (duringBatch && FAILED_THIS_PASS.contains(url)) {
-            throw new IllegalStateException(StrFormatter.format("RSS 本轮已失败，跳过 {}", url));
+            throw new IllegalStateException(StrFormatter.format("RSS 本轮已失败，跳过 {}", HttpReq.safeUrl(url)));
         }
 
         int timeout = Math.max(1, ObjectUtil.defaultIfNull(CONFIG.getRssTimeout(), 20)) * 1000;
         try {
-            HttpRequest request = HttpReq.get(url).timeout(timeout);
+            URLUtils.verify(url);
+            HttpRequest request = HttpReq.get(url);
             if (lastGood != null && StrUtil.isNotBlank(lastGood.etag())) {
                 request.header("If-None-Match", lastGood.etag());
             }
-            String xml = request.thenFunction(res -> {
+            Fetch result = HttpReq.verifiedGet(request, req -> req.timeout(timeout), res -> {
                 if (res.getStatus() == 304 && lastGood != null) {
-                    return lastGood.xml();
+                    return lastGood;
                 }
                 HttpReq.assertStatus(res);
                 HttpReq.assertXml(res);
-                String body = res.body();
+                String body = HttpReq.readText(res, MAX_RSS_BYTES);
                 Assert.notBlank(body, "xml is blank");
+                Assert.isFalse(body.contains("<!DOCTYPE"), "RSS 不支持文档类型声明");
                 Assert.isTrue(StrUtil.startWith(StrUtil.trim(body), '<'), "xml error");
-                putLastGood(url, new Fetch(body, res.header(Header.ETAG), System.currentTimeMillis()));
-                return body;
+                return new Fetch(body, res.header(Header.ETAG), System.currentTimeMillis(), batch);
             });
-
-            Assert.notBlank(xml, "xml is blank");
-            Assert.isTrue(StrUtil.startWith(StrUtil.trim(xml), '<'), "xml error");
             BACKOFF_UNTIL.remove(url);
             BACKOFF_LOGGED.remove(url);
             FAILED_THIS_PASS.remove(url);
-            return xml;
+            return result;
         } catch (Exception e) {
             if (lastGood != null) {
                 long backoff = Math.max(30_000L, Math.min(300_000L,
                         Math.max(1, ObjectUtil.defaultIfNull(CONFIG.getRssSleepSeconds(), 900)) * 3_000L));
                 BACKOFF_UNTIL.put(url, System.currentTimeMillis() + backoff);
                 if (BACKOFF_LOGGED.add(url)) {
-                    log.warn("RSS 请求失败，暂时使用上次内容 {} {}", url, e.getMessage());
+                    log.warn("RSS 请求失败，暂时使用上次内容 {} {}", HttpReq.safeUrl(url), e.getClass().getSimpleName());
                 }
-                return lastGood.xml();
+                return lastGood;
             }
-            if (duringBatch) {
+            if (duringBatch && batchActive && currentBatch == batch) {
                 FAILED_THIS_PASS.add(url);
             }
             throw e;

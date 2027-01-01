@@ -238,6 +238,7 @@ public class ItemsUtil {
 
         Document document = XmlUtil.readXML(xml);
         Node channel = document.getElementsByTagName("channel").item(0);
+        if (channel == null) throw new IllegalArgumentException("RSS 缺少 channel 节点");
         NodeList childNodes = channel.getChildNodes();
 
         // 反匹配命中的条目与目标字幕组，等解析出集数后再写入路由记录。
