@@ -92,7 +92,7 @@ const loadMe = async () => {
 
 const load = async (code) => {
   loading.value = true
-  api.post(`api/bgm/oauth/callback?code=${code}`)
+  api.post('api/bgm/oauth/callback', new URLSearchParams({code}))
       .then(async res => {
         let {code, message} = res
         type.value = code === 200 ? 'success' : 'error'
@@ -102,6 +102,10 @@ const load = async (code) => {
         }
 
         text.value = message
+      })
+      .catch(error => {
+        type.value = 'error'
+        text.value = error.message
       })
       .finally(() => {
         loading.value = false
@@ -116,6 +120,8 @@ onMounted(() => {
     text.value = t('missingcode')
     return
   }
+  url.searchParams.delete('code')
+  history.replaceState(history.state, '', url)
   load(code)
 })
 

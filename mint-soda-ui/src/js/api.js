@@ -23,12 +23,13 @@ let fetch_ = async (url, method, body, options = {}) => {
     if (authorization.value) {
         headers['Authorization'] = authorization.value
     }
-    if (body) {
+    const isForm = body instanceof URLSearchParams
+    if (body && !isForm) {
         headers['Content-Type'] = 'application/json'
     }
     return await fetch(url, {
         method: method,
-        body: body ? JSON.stringify(body) : null,
+        body: isForm ? body : (body ? JSON.stringify(body) : null),
         headers: headers
     })
         .then(res => res.json())

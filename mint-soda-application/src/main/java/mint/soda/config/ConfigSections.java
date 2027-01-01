@@ -3,6 +3,7 @@ package mint.soda.config;
 import mint.soda.commons.GsonStatic;
 import mint.soda.entity.Config;
 import mint.soda.entity.Login;
+import mint.soda.enums.BgmTokenTypeEnum;
 import cn.hutool.core.util.ReflectUtil;
 import cn.hutool.core.util.StrUtil;
 
@@ -118,7 +119,7 @@ public final class ConfigSections {
 
     /** WebUI 与现有全量接口一致：密码留空表示不修改。 */
     private static final Set<String> WEB_UI_BLANK_KEYS = Set.of(
-            "downloadToolPassword", "qbPassword", "proxyPassword");
+            "downloadToolPassword", "qbPassword", "proxyPassword", "bgmRefreshToken");
 
     /** 插件只读快照额外遮蔽的凭据字段。 */
     private static final Set<String> PLUGIN_REDACTED_KEYS = Set.of(
@@ -204,7 +205,7 @@ public final class ConfigSections {
                 loginView.put("username", StrUtil.nullToEmpty(login == null ? "" : login.getUsername()));
                 loginView.put("password", "");
                 value = loginView;
-            } else if (blankKeys.contains(key)) {
+            } else if (blankKeys.contains(key) || ("bgmToken".equals(key) && source.getBgmTokenType() == BgmTokenTypeEnum.AUTO)) {
                 value = "";
             } else {
                 value = ReflectUtil.getFieldValue(source, key);

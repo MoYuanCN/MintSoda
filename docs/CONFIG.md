@@ -171,10 +171,10 @@
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `bgmTokenType` | `BgmTokenTypeEnum` | `INPUT` | BGM Token 类型 |
-| `bgmToken` | `String` | 空 | BGM Token |
+| `bgmToken` | `String` | 空 | 手动模式可填写或清空；自动模式由回调与续期维护，不回显 |
 | `bgmAppID` | `String` | 空 | BGM App ID |
 | `bgmAppSecret` | `String` | 空 | BGM App Secret |
-| `bgmRefreshToken` | `String` | 空 | BGM Refresh Token |
+| `bgmRefreshToken` | `String` | 空 | 仅由服务端写入，不回显；切换到手动模式时清空 |
 | `bgmRedirectUri` | `String` | 空 | BGM Redirect URI |
 
 ### 代理
@@ -279,7 +279,7 @@
 | `ipWhitelist`、`ipWhitelistStr`、`innerIP` | 访问控制，默认关闭，启用后行为不得削弱 |
 | `allowCors` | 默认 `false`，不要为方便调试长期开启 |
 
-`POST /api/config` 返回前会把 `login.password`、`downloadToolPassword`、`qbPassword`、`jwtKey`、`tokenId` 置空，并附带运行时的 `version` 与 `gitInfo`；`apiKey` 与 `bgmToken` 等需要回显的字段仍会返回，因此该接口必须保持登录鉴权。保存时密码类字段传空表示“不修改”；只有提交的新用户名或新密码与当前值不同时才轮换 `tokenId`，保存其他设置不会使已登录会话失效。
+`POST /api/config` 返回前会把 `login.password`、`downloadToolPassword`、`qbPassword`、`proxyPassword`、`bgmRefreshToken`、`jwtKey`、`tokenId` 置空，并附带运行时的 `version` 与 `gitInfo`；`apiKey` 与手动输入模式的 `bgmToken` 仍会返回，因此该接口必须保持登录鉴权。保存时密码类字段传空表示“不修改”；只有登录用户名、密码或 MintSoda API Key 实际改变时才轮换 `tokenId`，保存其他设置不会使已登录会话失效。
 
 设置页按分块读取与保存（`POST /api/config/sections`、`/api/config/section?section=`、`/api/setConfig/section?section=`）。分块由 `ConfigSections` 白名单定义，与设置页导航一一对应；`jwtKey`、`tokenId` 属于服务端内部字段，不进入任何分块，插件通过 `CONFIG_READ` 读取分块时会额外遮蔽全部凭据字段。旧的全量接口继续保留兼容。详见[安全说明](SECURITY.md)。
 

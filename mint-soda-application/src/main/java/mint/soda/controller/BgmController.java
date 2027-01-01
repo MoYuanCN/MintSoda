@@ -1,17 +1,13 @@
 package mint.soda.controller;
 
 import mint.soda.annotation.Auth;
-import mint.soda.commons.GsonStatic;
 import mint.soda.entity.Ani;
 import mint.soda.entity.BgmInfo;
 import mint.soda.entity.BgmMe;
-import mint.soda.entity.Config;
 import mint.soda.entity.web.Result;
-import mint.soda.util.basic.HttpReq;
 import mint.soda.util.other.AniUtil;
 import mint.soda.util.other.BgmUtil;
-import mint.soda.util.other.ConfigUtil;
-import com.google.gson.JsonObject;
+import mint.soda.util.other.BgmAuth;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,7 +16,6 @@ import org.springframework.web.bind.annotation.RestController;
 import wushuo.tmdb.api.entity.Tmdb;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 public class BgmController extends BaseController {
@@ -68,29 +63,7 @@ public class BgmController extends BaseController {
     @Operation(summary = "BGM授权回调")
     @PostMapping("/bgm/oauth/callback")
     public Result<Void> callback(@RequestParam("code") String code) {
-        Config config = ConfigUtil.CONFIG;
-        String bgmAppID = config.getBgmAppID();
-        String bgmAppSecret = config.getBgmAppSecret();
-        String bgmRedirectUri = config.getBgmRedirectUri();
-
-        Map<String, String> bodyMap = Map.of(
-                "grant_type", "authorization_code",
-                "client_id", bgmAppID,
-                "client_secret", bgmAppSecret,
-                "code", code,
-                "redirect_uri", bgmRedirectUri
-        );
-
-        HttpReq.post("https://bgm.tv/oauth/access_token", bodyMap)
-                .then(res -> {
-                    HttpReq.assertStatus(res);
-                    JsonObject jsonObject = GsonStatic.fromJson(res.body(), JsonObject.class);
-                    String accessToken = jsonObject.get("access_token").getAsString();
-                    String refreshToken = jsonObject.get("refresh_token").getAsString();
-                    config.setBgmToken(accessToken)
-                            .setBgmRefreshToken(refreshToken);
-                });
-        ConfigUtil.sync();
+        BgmAuth.authorize(code);
         return Result.success("授权成功, 现在你可以关闭此窗口");
     }
 }

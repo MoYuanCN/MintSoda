@@ -8,6 +8,7 @@ import mint.soda.entity.Config;
 import mint.soda.entity.GitInfo;
 import mint.soda.entity.Login;
 import mint.soda.entity.ProxyTest;
+import mint.soda.enums.BgmTokenTypeEnum;
 import mint.soda.commons.URLUtils;
 import mint.soda.commons.CredentialUtils;
 import mint.soda.auth.AuthUtil;
@@ -48,6 +49,10 @@ public class ConfigService {
         Config config;
         synchronized (ConfigUtil.class) {
             config = ObjectUtil.clone(ConfigUtil.CONFIG);
+        }
+        config.setBgmRefreshToken("");
+        if (config.getBgmTokenType() == BgmTokenTypeEnum.AUTO) {
+            config.setBgmToken("");
         }
         config.getLogin().setPassword("");
         config.setDownloadToolPassword("").setQbPassword("").setProxyPassword("");
@@ -164,6 +169,17 @@ public class ConfigService {
         if (StrUtil.isBlank(patch.getDownloadToolPassword())) patch.setDownloadToolPassword(null);
         if (StrUtil.isBlank(patch.getQbPassword())) patch.setQbPassword(null);
         if (StrUtil.isBlank(patch.getProxyPassword())) patch.setProxyPassword(null);
+        // 旧页面提交的 OAuth 令牌不能覆盖回调或续期刚写入的值。
+        BgmTokenTypeEnum mode = ObjectUtil.defaultIfNull(patch.getBgmTokenType(), current.getBgmTokenType());
+        patch.setBgmRefreshToken(null);
+        if (mode == BgmTokenTypeEnum.AUTO) {
+            patch.setBgmToken(current.getBgmTokenType() == BgmTokenTypeEnum.AUTO ? null : "");
+        } else if (patch.getBgmTokenType() == BgmTokenTypeEnum.INPUT) {
+            patch.setBgmRefreshToken("");
+            if (current.getBgmTokenType() == BgmTokenTypeEnum.AUTO && patch.getBgmToken() == null) {
+                patch.setBgmToken("");
+            }
+        }
         BeanUtil.copyProperties(patch, current, CopyOptions.create().setIgnoreNullValue(true)
                 .setIgnoreProperties("login", "jwtKey", "tokenId", "loginConfigured", "uuid", "version", "gitInfo", "cacheLastClearTime"));
         if (rename) login.setUsername(username);

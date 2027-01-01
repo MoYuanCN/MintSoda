@@ -15,7 +15,6 @@ import cn.hutool.http.HttpRequest;
 import com.google.gson.JsonObject;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -92,6 +91,7 @@ public final class BgmAuth {
             return 0;
         }
         long expires = HttpReq.post("https://bgm.tv/oauth/token_status")
+                .setFollowRedirects(false)
                 .form("access_token", bgmToken)
                 .thenFunction(res -> {
                     HttpReq.assertStatus(res);
@@ -112,40 +112,56 @@ public final class BgmAuth {
      * 仅在模式为 AUTO、剩余不足 3 天且 App 凭据齐全时刷新，避免无意义请求。
      */
     public static void refreshToken() {
-        if (CONFIG.getBgmTokenType() != BgmTokenTypeEnum.AUTO) {
-            return;
-        }
-        if (StrUtil.isBlank(CONFIG.getBgmToken())) {
-            return;
-        }
-        if (getExpiresDays() >= 3) {
-            return;
-        }
-        String appId = CONFIG.getBgmAppID();
-        String appSecret = CONFIG.getBgmAppSecret();
-        String refreshToken = CONFIG.getBgmRefreshToken();
-        String redirectUri = CONFIG.getBgmRedirectUri();
-        if (List.of(appId, appSecret, refreshToken, redirectUri).stream().anyMatch(StrUtil::isBlank)) {
-            return;
-        }
+        exchange(null);
+    }
 
-        Map<String, String> bodyMap = Map.of(
-                "grant_type", "refresh_token",
+    public static void authorize(String code) {
+        exchange(Assert.notBlank(code, "缺少 Bangumi 授权码"));
+    }
+
+    private static void exchange(String code) {
+        boolean refresh = code == null;
+        String appId, appSecret, redirectUri, refreshToken;
+        synchronized (ConfigUtil.class) {
+            appId = CONFIG.getBgmAppID();
+            appSecret = CONFIG.getBgmAppSecret();
+            redirectUri = CONFIG.getBgmRedirectUri();
+            refreshToken = CONFIG.getBgmRefreshToken();
+            if (CONFIG.getBgmTokenType() != BgmTokenTypeEnum.AUTO || StrUtil.hasBlank(appId, appSecret, redirectUri)) {
+                if (refresh) return;
+                throw new IllegalStateException("请先保存 Bangumi 自动授权设置");
+            }
+            if (refresh && StrUtil.hasBlank(CONFIG.getBgmToken(), refreshToken)) return;
+        }
+        if (refresh && getExpiresDays() >= 3) return;
+
+        Map<String, String> body = Map.of(
+                "grant_type", refresh ? "refresh_token" : "authorization_code",
                 "client_id", appId,
                 "client_secret", appSecret,
-                "refresh_token", refreshToken,
+                refresh ? "refresh_token" : "code", refresh ? refreshToken : code,
                 "redirect_uri", redirectUri
         );
-
-        HttpReq.post("https://bgm.tv/oauth/access_token", bodyMap)
-                .then(res -> {
+        JsonObject result = HttpReq.post("https://bgm.tv/oauth/access_token", body)
+                .setFollowRedirects(false).thenFunction(res -> {
                     HttpReq.assertStatus(res);
-                    JsonObject jsonObject = GsonStatic.fromJson(res.body(), JsonObject.class);
-                    CONFIG.setBgmToken(jsonObject.get("access_token").getAsString())
-                            .setBgmRefreshToken(jsonObject.get("refresh_token").getAsString());
+                    return GsonStatic.fromJson(res.body(), JsonObject.class);
                 });
-
-        ConfigUtil.sync();
-        log.info("BgmToken 已自动刷新");
+        if (result == null || !result.has("access_token") || !result.has("refresh_token")
+                || !result.get("access_token").isJsonPrimitive() || !result.get("refresh_token").isJsonPrimitive()) {
+            throw new IllegalStateException("Bangumi 授权响应不完整");
+        }
+        String access = Assert.notBlank(result.get("access_token").getAsString(), "未获取到 Bangumi 令牌");
+        String nextRefresh = Assert.notBlank(result.get("refresh_token").getAsString(), "未获取到 Bangumi 刷新令牌");
+        // 网络请求期间可能已切换模式、应用或重新授权，过期的续期结果不得写回。
+        synchronized (ConfigUtil.class) {
+            Assert.isTrue(CONFIG.getBgmTokenType() == BgmTokenTypeEnum.AUTO
+                    && appId.equals(CONFIG.getBgmAppID()) && appSecret.equals(CONFIG.getBgmAppSecret())
+                    && redirectUri.equals(CONFIG.getBgmRedirectUri()), "Bangumi 授权设置已变更，请重新授权");
+            if (refresh && !Objects.equals(refreshToken, CONFIG.getBgmRefreshToken())) return;
+            CONFIG.setBgmToken(access).setBgmRefreshToken(nextRefresh);
+            ConfigUtil.sync();
+        }
+        if (refresh) log.info("BgmToken 已自动刷新");
     }
 }

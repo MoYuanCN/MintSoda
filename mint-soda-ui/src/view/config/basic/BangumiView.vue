@@ -93,7 +93,7 @@ import SettingsItem from "@/view/custom/SettingsItem.vue";
 import {ElMessageBox, ElText} from "element-plus";
 import BangumiMeView from "./BangumiMeView.vue";
 import {computed, ref} from "vue";
-import {setConfig} from "@/js/http.js";
+import {setConfigSection} from "@/js/http.js";
 import {getBaseUrl} from "@/js/global.js";
 const {t} = useI18n()
 let bangumiMeRef = ref()
@@ -122,16 +122,14 @@ let start = async () => {
   if (!props.config['bgmRedirectUri']) {
     setRedirectUri()
   }
-  setConfig(props.config)
-      .then(async res => {
-        let redirect = window.encodeURI(props.config['bgmRedirectUri'])
-        let url = `https://bgm.tv/oauth/authorize?client_id=${props.config['bgmAppID']}&response_type=code&redirect_uri=${redirect}`
-        window.open(url)
-        location.reload()
-      })
-      .finally(() => {
-        loading.value = false;
-      })
+  const {bgmTokenType, bgmAppID, bgmAppSecret, bgmRedirectUri} = props.config
+  try {
+    await setConfigSection('metadata', {bgmTokenType, bgmAppID, bgmAppSecret, bgmRedirectUri})
+    const params = new URLSearchParams({client_id: bgmAppID, response_type: 'code', redirect_uri: bgmRedirectUri})
+    window.open(`https://bgm.tv/oauth/authorize?${params}`, '_blank', 'noopener,noreferrer')
+  } finally {
+    loading.value = false
+  }
 }
 
 </script>

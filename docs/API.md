@@ -115,8 +115,8 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 
 | 接口 | 方法 | 说明 |
 | --- | --- | --- |
-| `/api/config` | POST | 获取完整设置；返回前清空登录密码、下载器密码、`jwtKey` 与 `tokenId` |
-| `/api/setConfig` | POST | 保存完整设置；密码类字段留空表示不修改 |
+| `/api/config` | POST | 获取完整设置；清空登录、下载器、代理密码及 `jwtKey`、`tokenId`、`bgmRefreshToken` 和自动模式的 `bgmToken` |
+| `/api/setConfig` | POST | 保存完整设置；密码留空表示不修改，自动授权令牌不接受客户端写入；登录凭据或 API Key 变更会使旧会话失效 |
 | `/api/config/sections` | POST | 获取配置分块清单，返回 `id`、`keys` 与 `writable` |
 | `/api/config/section?section=` | POST | 按分块读取设置；仅返回该分块字段并清空密码类字段 |
 | `/api/setConfig/section?section=` | POST | 按分块保存设置，请求体只需包含该分块字段；仅写入该分块白名单，返回保存后的分块快照 |
@@ -158,7 +158,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | `/api/getAniBySubjectId` | POST | 按 Bangumi 条目 ID 生成订阅（`?id=`） |
 | `/api/getBgmTitle` | POST | 获取 Bangumi 标题 |
 | `/api/meBgm` | POST | 当前 Bangumi 账号信息与 Token 有效期 |
-| `/api/bgm/oauth/callback` | POST | Bangumi 授权回调（`?code=`） |
+| `/api/bgm/oauth/callback` | POST | Bangumi 自动授权回调（表单字段 `code`，兼容查询参数） |
 | `/api/getThemoviedbName` | POST | 查询 TMDB 标题（请求体 `tmdbId` / `title` / `ova`） |
 | `/api/getThemoviedbGroup` | POST | 查询 TMDB 剧集组 |
 

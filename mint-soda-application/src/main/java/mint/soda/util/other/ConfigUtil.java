@@ -11,6 +11,7 @@ import mint.soda.entity.NotificationConfig;
 import mint.soda.entity.NotificationStatusStyle;
 import mint.soda.entity.NotificationTemplate;
 import mint.soda.enums.NotificationTypeEnum;
+import mint.soda.enums.BgmTokenTypeEnum;
 import mint.soda.handle.JsonReader;
 import mint.soda.handle.JsonWriter;
 import mint.soda.util.basic.LogUtil;
@@ -237,6 +238,7 @@ public class ConfigUtil {
         if (config.getQbAuthType() == null) {
             config.setQbAuthType(StrUtil.startWith(config.getDownloadToolPassword(), "qbt_") ? "API_KEY" : "USER_PASSWORD");
         }
+        if (config.getBgmTokenType() == null) config.setBgmTokenType(BgmTokenTypeEnum.INPUT);
         if (config.getQbUsername() == null) config.setQbUsername("");
         if (config.getQbPassword() == null) config.setQbPassword("");
         if (config.getCustomTorrentUrl() == null) config.setCustomTorrentUrl("");
