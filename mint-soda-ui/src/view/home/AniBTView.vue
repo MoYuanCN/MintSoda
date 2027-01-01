@@ -71,7 +71,7 @@
                                          v-slot="{ item: anime }"
                                          @toggle="togglePoster"
                                          @open="open">
-                  <RssSourceGroupList :groups="groups[anime.id]" :loading="groupLoading === anime.id"
+                  <RssSourceGroupList :groups="groups.get(anime.id)" :loading="pending.has(anime.id)"
                                       name-key="name"
                                       :group-date="group => group['lastUpdatedAt'] ? fromNow(group['lastUpdatedAt'], 'MM/DD/YYYY') : ''"
                                       :item-date="ti => ti['publishedAt'] ? formatDate(ti['publishedAt']) : ''"
@@ -96,8 +96,8 @@
                           </div>
                         </div>
                       </template>
-                      <RssSourceGroupList v-if="selectName === anime.bgmId" :groups="groups[anime.bgmId]"
-                                          :loading="groupLoading === anime.bgmId"
+                      <RssSourceGroupList v-if="selectName === anime.bgmId" :groups="groups.get(anime.bgmId)"
+                                          :loading="pending.has(anime.bgmId)"
                                           name-key="name"
                                           :group-date="group => group['lastUpdatedAt'] ? fromNow(group['lastUpdatedAt'], 'MM/DD/YYYY') : ''"
                                           :item-date="ti => ti['publishedAt'] ? formatDate(ti['publishedAt']) : ''"
@@ -123,6 +123,7 @@ import {ElMessage} from "element-plus";
 import {Grid, List} from "@element-plus/icons-vue";
 import {useLocalStorage} from "@vueuse/core";
 import * as http from "@/js/http.js";
+import {subscriptionSource, useRssGroups} from "@/js/rss-source.js"
 import BatchAdditionView from './BatchAdditionView.vue'
 import RssSourceGroupList from './RssSourceGroupList.vue'
 import RssSourcePosterGridView from './RssSourcePosterGridView.vue'
@@ -144,7 +145,8 @@ const viewMode = useLocalStorage('rss-source-view-mode', 'list')
 let rssList = ref([]);
 let batchAdditionItems = ref([])
 
-let groupLoading = ref('')
+const {groups, pending, loadGroups, resetGroups} = useRssGroups(http.aniBTGroup)
+let listRequest = 0
 let activeName = ref("")
 let dialogVisible = ref(false)
 let loading = ref(false)
@@ -158,7 +160,7 @@ let season = ref('')
 let show = (bgmUrl = '') => {
   dialogVisible.value = true
   selectName.value = ''
-  groups.value = {}
+  resetGroups()
   data.value = {
     'seasons': [],
     'items': []
@@ -172,10 +174,12 @@ let title = ref('')
 let searchLoading = ref(false)
 
 let search = async (bgmUrl = '') => {
+  const request = ++listRequest
   loading.value = true
   searchLoading.value = true
   return http.aniBT(season.value, bgmUrl, title.value)
       .then(res => {
+        if (request !== listRequest) return
         let {requestedSeason, availableSeasons, byWeekday} = res.data;
 
         season.value = requestedSeason
@@ -187,6 +191,7 @@ let search = async (bgmUrl = '') => {
         }
       })
       .finally(() => {
+        if (request !== listRequest) return
         loading.value = false
         searchLoading.value = false
       });
@@ -200,23 +205,6 @@ let change = (v) => {
 }
 
 let selectName = ref('')
-let groups = ref({})
-
-let loadGroups = id => {
-  if (!id || groups.value[id]) {
-    return
-  }
-  groupLoading.value = id
-  http.aniBTGroup(id)
-      .then(res => {
-        groups.value[id] = res.data || []
-      })
-      .finally(() => {
-        if (groupLoading.value === id) {
-          groupLoading.value = ''
-        }
-      })
-}
 
 let collapseChange = (v) => {
   if (!v) {
@@ -263,14 +251,13 @@ let selectedMatchGroup = ref(null)
 
 let callback = v => {
   let {bgmId, rss, name} = v
-  regexList.value = JSON.parse(JSON.stringify(v.groupRegex.regexList))
+  regexList.value = [...v.groupRegex.regexList, []]
 
   addAni.value.bgmUrl = `https://bgm.tv/subject/${bgmId}`
   addAni.value.url = rss
   addAni.value.subgroup = name
   addAni.value.match = '[]'
 
-  regexList.value.push([])
   selectedMatchGroup.value = v
   batchMatchGroup.value = null
   matchDialogVisible.value = true
@@ -288,15 +275,14 @@ let batchGroupChange = (checked, group) => {
 
 let confirmMatch = () => {
   if (batchMatchGroup.value) {
-    batchMatchMap.value[batchMatchGroup.value.rss] = JSON.parse(addAni.value.match)
+    batchMatchMap.value[batchMatchGroup.value.rss] = subscriptionSource(batchMatchGroup.value, JSON.parse(addAni.value.match))
   } else if (props.fillMode) {
     // 编辑场景将选中的 RSS、字幕组和规则回填给父组件。
     emit('callback', addAni.value)
     dialogVisible.value = false
   } else {
     // 新增场景继续进入统一添加弹窗，保留正常的订阅确认流程。
-    const source = {...selectedMatchGroup.value, match: JSON.parse(addAni.value.match)}
-    batchAdditionItems.value = [JSON.stringify(source)]
+    batchAdditionItems.value = [subscriptionSource(selectedMatchGroup.value, JSON.parse(addAni.value.match))]
     batchAdditionDialogVisible.value = true
     batchAdditionRef.value?.open(batchAdditionItems.value)
   }
@@ -306,7 +292,7 @@ let confirmMatch = () => {
 
 let cancelBatchMatch = () => {
   if (!batchMatchGroup.value) return
-  const value = JSON.stringify(batchMatchGroup.value)
+  const value = batchMatchGroup.value.rss
   rssList.value = rssList.value.filter(item => item !== value)
   delete batchMatchMap.value[batchMatchGroup.value.rss]
   batchMatchGroup.value = null
@@ -325,11 +311,7 @@ let batchAdditionDialogVisible = ref(false)
 let batchAdditionRef = ref()
 
 let batchAddition = async () => {
-  batchAdditionItems.value = rssList.value.map(value => {
-    const source = JSON.parse(value)
-    source.match = batchMatchMap.value[source.rss] || []
-    return JSON.stringify(source)
-  })
+  batchAdditionItems.value = rssList.value.map(rss => batchMatchMap.value[rss]).filter(Boolean)
   batchAdditionDialogVisible.value = true
   await batchAdditionRef.value?.open(batchAdditionItems.value)
 }

@@ -13,12 +13,12 @@
       </template>
     </el-skeleton>
     <template v-else-if="groups && groups.length">
-      <el-collapse accordion class="group-collapse">
-        <el-collapse-item v-for="group in groups" :key="group.rss" class="group-item">
+      <el-collapse v-model="expanded" accordion class="group-collapse">
+        <el-collapse-item v-for="group in groups" :key="group.rss" :name="group.rss" class="group-item">
           <template #title>
             <div class="group-title-row">
               <span class="group-check" @click.stop>
-                <el-checkbox :value="JSON.stringify(group)" @click.stop
+                <el-checkbox :value="group.rss" @click.stop
                              @change="checked => emit('check', checked, group)"/>
               </span>
               <span class="group-label">
@@ -35,7 +35,7 @@
               </span>
             </div>
           </template>
-          <div class="torrent-list">
+          <div v-if="expanded === group.rss" class="torrent-list">
             <div v-for="(ti, idx) in group.items || []" :key="idx" class="torrent-card">
               <div class="torrent-title">{{ ti.title }}</div>
               <div class="torrent-meta-row">
@@ -66,8 +66,10 @@
 </template>
 
 <script setup>
+import {ref} from "vue"
 import {DocumentCopy, Download as DownloadIcon} from "@element-plus/icons-vue";
 
+const expanded = ref('')
 const props = defineProps({
   groups: {type: Array, default: () => []},
   loading: {type: Boolean, default: false},
