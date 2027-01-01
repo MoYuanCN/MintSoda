@@ -211,10 +211,10 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | `/api/font/list` | POST | 已上传字体列表 |
 | `/api/font/file` | GET | 读取上传字体，路径限定在 `data/fonts`，按真实格式返回 `Content-Type` |
 | `/api/font/delete` | POST | 删除上传字体 |
-| `/api/upload` | POST | 通用上传，按内容摘要命名 |
+| `/api/upload` | POST | 封面上传，校验 PNG、JPEG、WebP、GIF 扩展名和文件头，按内容摘要命名 |
 | `/api/uploadAndRead` | POST | 上传并返回 UTF-8 文本 |
 | `/api/uploadAndReadToBase64` | POST | 上传并返回 Base64 |
-| `/api/proxyImage` | GET | 图片代理，`imgUrl` 为 Base64 编码地址，经 SSRF 校验 |
+| `/api/proxyImage` | GET | 图片代理，`imgUrl` 为 Base64 编码地址；逐跳校验，最多 10 MiB，按图片头返回类型 |
 | `/api/calendar.ics` | GET | 订阅日历 |
 
 ### 插件

@@ -94,7 +94,7 @@ MintSoda 是自托管的番剧订阅与下载服务，通常部署在家庭网�
 ## 上传与文件访问
 
 - 外观图片上传（`/api/uiAsset/upload`）只接受 `png`/`jpg`/`jpeg`/`webp`/`gif`，并校验文件头魔数；读取时限定在 `data/images/assets` 内。
-- 通用上传（`/api/upload`）只要求登录，按内容摘要命名保存；读取端 `/api/file` 限定图片扩展名。
+- 封面上传（`/api/upload`）与外观图片使用同一扩展名和文件头校验。封面和代理图片按文件头决定响应类型并设置 `nosniff`，不提供 SVG。
 - 备份导入（`/api/importBackup`）与 WebUI 上传/更新（`/api/webui/*`）会解压到配置目录，改动这些流程时必须确认解压实现能阻止路径穿越（zip-slip），并对条目路径做规范化校验。
 
 ## 插件

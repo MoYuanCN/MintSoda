@@ -8,6 +8,8 @@ import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -31,6 +33,7 @@ public class FileUtils {
      * 图片格式
      */
     private static final Set<String> IMAGE_FORMAT = Set.of("png", "jpg", "jpeg", "webp", "svg");
+    private static final Set<String> RASTER_FORMAT = Set.of("png", "jpg", "jpeg", "webp", "gif");
 
     /**
      * 判断文件名是否为视频
@@ -60,6 +63,29 @@ public class FileUtils {
      */
     public static Boolean isImageFormat(String filename) {
         return isFormat(filename, IMAGE_FORMAT);
+    }
+
+    public static boolean isRasterImage(String filename) {
+        return StrUtil.isNotBlank(filename) && RASTER_FORMAT.contains(FileUtil.extName(filename).toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** 按文件头识别实际图片类型，代理地址的扩展名不一定与响应一致。 */
+    public static String imageType(File file) {
+        byte[] h;
+        try (InputStream input = Files.newInputStream(file.toPath())) {
+            h = input.readNBytes(12);
+        } catch (IOException e) {
+            throw new IllegalStateException("图片读取失败");
+        }
+        if (h.length < 12) return "";
+        if ((h[0] & 255) == 0x89 && h[1] == 'P' && h[2] == 'N' && h[3] == 'G'
+                && h[4] == 13 && h[5] == 10 && h[6] == 26 && h[7] == 10) return "png";
+        if ((h[0] & 255) == 255 && (h[1] & 255) == 216 && (h[2] & 255) == 255) return "jpeg";
+        if (h[0] == 'G' && h[1] == 'I' && h[2] == 'F' && h[3] == '8'
+                && (h[4] == '7' || h[4] == '9') && h[5] == 'a') return "gif";
+        if (h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F'
+                && h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P') return "webp";
+        return "";
     }
 
     public static Boolean isFormat(String filename, Set<String> extNames) {

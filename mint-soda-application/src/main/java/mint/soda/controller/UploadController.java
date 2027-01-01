@@ -2,7 +2,7 @@ package mint.soda.controller;
 
 import mint.soda.annotation.Auth;
 import mint.soda.entity.web.Result;
-import mint.soda.entity.web.ResultCode;
+import mint.soda.commons.FileUtils;
 import mint.soda.commons.StoragePaths;
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.io.FileUtil;
@@ -19,6 +19,8 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.util.Locale;
 
 @RestController
 public class UploadController extends BaseController {
@@ -26,61 +28,42 @@ public class UploadController extends BaseController {
     @Operation(summary = "上传 WebUI 外观图片")
     @PostMapping(value = "/uiAsset/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Result<String> uploadUiAsset(@RequestParam("file") MultipartFile file) throws IOException {
-        String extension = FileUtil.extName(file.getOriginalFilename()).toLowerCase();
-        if (!java.util.Set.of("png", "jpg", "jpeg", "webp", "gif").contains(extension)) {
-            throw new IllegalArgumentException("仅支持 PNG、JPG、WEBP 或 GIF 图片");
-        }
-        File tempFile = FileUtil.createTempFile();
-        try (InputStream inputStream = file.getInputStream()) {
-            FileUtil.writeFromStream(inputStream, tempFile);
-        }
-        if (!isSupportedImage(tempFile, extension)) {
-            FileUtil.del(tempFile);
-            throw new IllegalArgumentException("图片内容与文件格式不匹配");
-        }
-        String saveName = SecureUtil.md5(tempFile) + "." + extension;
-        File assetDir = StoragePaths.assetsDir();
-        FileUtil.mkdir(assetDir);
-        FileUtil.move(tempFile, new File(assetDir, saveName), true);
-        return Result.<String>success("上传完成").setData(saveName);
-    }
-
-    private static boolean isSupportedImage(File file, String extension) throws IOException {
-        byte[] header = new byte[12];
-        try (InputStream inputStream = FileUtil.getInputStream(file)) {
-            if (inputStream.read(header) < 8) return false;
-        }
-        return switch (extension) {
-            case "png" -> (header[0] & 255) == 0x89 && header[1] == 'P' && header[2] == 'N' && header[3] == 'G';
-            case "jpg", "jpeg" -> (header[0] & 255) == 0xFF && (header[1] & 255) == 0xD8 && (header[2] & 255) == 0xFF;
-            case "gif" -> header[0] == 'G' && header[1] == 'I' && header[2] == 'F';
-            case "webp" -> header[0] == 'R' && header[1] == 'I' && header[2] == 'F' && header[3] == 'F'
-                    && header[8] == 'W' && header[9] == 'E' && header[10] == 'B' && header[11] == 'P';
-            default -> false;
-        };
+        return saveImage(file, StoragePaths.assetsDir(), false);
     }
 
     @Auth
-    @Operation(summary = "上传文件")
+    @Operation(summary = "上传封面图片")
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public Result<Object> upload(@RequestParam("file") MultipartFile file) throws IOException {
-        @Cleanup
-        InputStream inputStream = file.getInputStream();
+    public Result<String> upload(@RequestParam("file") MultipartFile file) throws IOException {
+        return saveImage(file, StoragePaths.coversDir(), true);
+    }
 
-        File tempFile = FileUtil.createTempFile();
-        FileUtil.writeFromStream(inputStream, tempFile);
-
-        String s = SecureUtil.md5(tempFile);
-        String fileName = file.getOriginalFilename();
-        String saveName = s + "." + FileUtil.extName(fileName);
-
-        File dir = new File(StoragePaths.coversDir(), s.substring(0, 1));
-        File saveFile = new File(dir, saveName);
-        FileUtil.move(tempFile, saveFile, true);
-        return new Result<>()
-                .setCode(ResultCode.HTTP_OK)
-                .setMessage("上传完成")
-                .setData(s.charAt(0) + "/" + saveName);
+    private static Result<String> saveImage(MultipartFile file, File root, boolean shard) throws IOException {
+        String filename = file.getOriginalFilename();
+        if (!FileUtils.isRasterImage(filename)) {
+            throw new IllegalArgumentException("仅支持 PNG、JPG、WEBP 或 GIF 图片");
+        }
+        String extension = FileUtil.extName(filename).toLowerCase(Locale.ROOT);
+        Files.createDirectories(root.toPath());
+        File temp = Files.createTempFile(root.toPath(), "image-", ".tmp").toFile();
+        try {
+            try (InputStream input = file.getInputStream()) {
+                FileUtil.writeFromStream(input, temp);
+            }
+            String expected = "jpg".equals(extension) ? "jpeg" : extension;
+            if (!expected.equals(FileUtils.imageType(temp))) {
+                throw new IllegalArgumentException("图片内容与文件格式不匹配");
+            }
+            String digest = SecureUtil.md5(temp);
+            String name = (shard ? digest.charAt(0) + "/" : "") + digest + "." + extension;
+            File target = StoragePaths.resolveInside(root, name);
+            if (target == null) throw new IllegalArgumentException("图片路径无效");
+            Files.createDirectories(target.toPath().getParent());
+            FileUtils.move(temp.toPath(), target.toPath());
+            return Result.<String>success("上传完成").setData(name);
+        } finally {
+            FileUtil.del(temp);
+        }
     }
 
     @Auth

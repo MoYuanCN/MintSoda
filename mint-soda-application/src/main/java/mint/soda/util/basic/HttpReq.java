@@ -1,5 +1,6 @@
 package mint.soda.util.basic;
 
+import mint.soda.commons.FileUtils;
 import mint.soda.commons.GsonStatic;
 import mint.soda.commons.MavenUtils;
 import mint.soda.commons.URLUtils;
@@ -237,6 +238,24 @@ public class HttpReq {
             }
         } catch (IOException e) {
             throw new IllegalStateException("文件下载失败");
+        }
+    }
+
+    /** 预览与订阅封面统一限量写入同目录临时文件；验证失败时保留旧缓存。 */
+    public static void downloadImage(String url, File target) throws IOException {
+        URLUtils.verify(url);
+        var dir = Files.createDirectories(target.toPath().getParent());
+        var temp = Files.createTempFile(dir, "image-", ".tmp");
+        try {
+            verifiedGet(get(url), response -> {
+                assertStatus(response);
+                saveLimited(response, temp.toFile(), 10L * 1024 * 1024);
+                return null;
+            });
+            Assert.notBlank(FileUtils.imageType(temp.toFile()), "不支持的图片格式");
+            FileUtils.move(temp, target.toPath());
+        } finally {
+            Files.deleteIfExists(temp);
         }
     }
 

@@ -86,7 +86,7 @@ public class FileController extends BaseController {
 
         Assert.notBlank(extName, "不允许访问");
 
-        Assert.isTrue(FileUtils.isImageFormat(filename), "不允许访问");
+        Assert.isTrue(FileUtils.isRasterImage(filename), "不允许访问");
     }
 
     /**
@@ -98,7 +98,12 @@ public class FileController extends BaseController {
         HttpServletResponse response = Global.RESPONSE.get();
 
         long fileLength = file.length();
-        String contentType = getContentType(file.getName());
+        String type = FileUtils.imageType(file);
+        if (type.isEmpty()) {
+            writeNotFound();
+            return;
+        }
+        response.setHeader("X-Content-Type-Options", "nosniff");
 
         response.setHeader(Header.CONTENT_DISPOSITION, StrFormatter.format("inline; filename=\"{}\"", URLUtil.encode(file.getName())));
         long maxAge = 0;
@@ -109,7 +114,7 @@ public class FileController extends BaseController {
             maxAge = 86400 * 30;
         }
         setCacheControl(response, maxAge);
-        response.setContentType(contentType);
+        response.setContentType("image/" + type);
 
         try {
             response.setContentLengthLong(fileLength);

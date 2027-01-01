@@ -124,11 +124,17 @@ public class AniUtil {
         if (StrUtil.isBlank(coverUrl)) {
             return ensureDefaultCover();
         }
-        String extName = FileUtil.extName(URLUtil.getPath(coverUrl));
-        String filename = SecureUtil.md5(coverUrl) + "." + extName;
-        String relativePath = filename.charAt(0) + "/" + filename;
-        File file = new File(StoragePaths.coversDir(), relativePath);
-        return file.exists() ? relativePath : null;
+        String path = coverPath(coverUrl);
+        File file = StoragePaths.resolveInside(StoragePaths.coversDir(), path);
+        return file != null && file.isFile() ? path : null;
+    }
+
+    private static String coverPath(String url) {
+        String digest = SecureUtil.md5(url);
+        String path = URLUtil.getPath(url);
+        // 无扩展名的 CDN 地址也可缓存，读取时依据图片头返回实际 MIME 类型。
+        String extension = FileUtils.isRasterImage(path) ? FileUtil.extName(path) : "jpg";
+        return digest.charAt(0) + "/" + digest + "." + extension;
     }
 
     /**
@@ -454,30 +460,18 @@ public class AniUtil {
             return cover;
         }
 
-        File filesDir = StoragePaths.coversDir();
-
-        String extName = FileUtil.extName(URLUtil.getPath(coverUrl));
-        // 取url的md5作为文件名, 避免重复下载
-        String filename = SecureUtil.md5(coverUrl) + "." + extName;
-
-        File dir = new File(filesDir, String.valueOf(filename.charAt(0)));
-
-        FileUtil.mkdir(dir);
-        File file = new File(dir, filename);
-        if (file.exists() && !isOverride) {
-            return filename.charAt(0) + "/" + filename;
-        }
-        FileUtil.del(file);
+        String path = coverPath(coverUrl);
+        File file = StoragePaths.resolveInside(StoragePaths.coversDir(), path);
+        if (file == null) return cover;
+        if (file.isFile() && !Boolean.TRUE.equals(isOverride)) return path;
         try {
-            HttpReq.get(coverUrl)
-                    .then(res -> FileUtil.writeFromStream(res.bodyStream(), file));
-            return filename.charAt(0) + "/" + filename;
+            HttpReq.downloadImage(coverUrl, file);
+            return path;
         } catch (Exception e) {
-            log.error(e.getMessage(), e);
-            return cover;
+            log.warn("下载封面失败 {} {}", HttpReq.safeUrl(coverUrl), e.getClass().getSimpleName());
+            return file.isFile() ? path : cover;
         }
     }
-
 
     /**
      * 从蜜柑 RSS 地址的查询参数中提取作品 ID。
