@@ -124,7 +124,9 @@ public final class ConfigSections {
     /** 插件只读快照额外遮蔽的凭据字段。 */
     private static final Set<String> PLUGIN_REDACTED_KEYS = Set.of(
             "downloadToolPassword", "qbPassword", "proxyPassword", "apiKey",
-            "tmdbApiKey", "bgmToken", "bgmAppSecret", "bgmRefreshToken", "githubToken");
+            "tmdbApiKey", "bgmToken", "bgmAppSecret", "bgmRefreshToken", "githubToken",
+            "customJs", "customCss", "customTorrentUrl", "customUserAgent", "pluginMarketUrl",
+            "qbUsername", "proxyUsername");
 
     static {
         Set<String> assigned = new LinkedHashSet<>(INTERNAL_KEYS);
@@ -189,10 +191,27 @@ public final class ConfigSections {
             }.getType();
 
     public static Map<String, Object> pluginSnapshot(Config source, Section section) {
-        // 序列化后再反序列化，得到与内存 Config 完全脱离的原生对象，
-        // 避免插件（含脚本沙箱）通过嵌套集合反向修改宿主配置。
-        String json = GsonStatic.toJson(read(source, section, PLUGIN_REDACTED_KEYS));
-        return Collections.unmodifiableMap(GsonStatic.fromJson(json, MAP_TYPE));
+        Map<String, Object> view = new LinkedHashMap<>(read(source, section, PLUGIN_REDACTED_KEYS));
+        if (section == Section.NOTIFICATION) {
+            // 仅暴露渠道与模板元数据，不把嵌套凭据、请求头、模板正文或自定义插件选项带进快照。
+            view.put("notificationConfigList", metadata(source.getNotificationConfigList(),
+                    "enable", "notificationType", "notificationTemplateId", "pluginChannelId", "statusList", "sort"));
+            view.put("notificationTemplateList", metadata(source.getNotificationTemplateList(), "id", "name", "type"));
+        }
+        // 深拷贝为原生对象，避免插件通过嵌套集合修改宿主配置。
+        return Collections.unmodifiableMap(GsonStatic.GSON.fromJson(GsonStatic.GSON.toJsonTree(view), MAP_TYPE));
+    }
+
+    private static List<Map<String, Object>> metadata(List<?> entries, String... keys) {
+        if (entries == null) return List.of();
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Object entry : entries) {
+            if (entry == null) continue;
+            Map<String, Object> item = new LinkedHashMap<>();
+            for (String key : keys) item.put(key, ReflectUtil.getFieldValue(entry, key));
+            result.add(item);
+        }
+        return result;
     }
 
     private static Map<String, Object> read(Config source, Section section, Set<String> blankKeys) {

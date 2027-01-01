@@ -473,7 +473,7 @@ context.registerConfigChangeListener(new ConfigChangeListener() {
 });
 ```
 
-- 快照按分块白名单提取，密码、令牌与会话密钥一律清空，不会把 `jwtKey` 或 `tokenId` 交给插件。
+- 快照按分块白名单提取，密码、令牌与会话密钥一律清空，不会把 `jwtKey` 或 `tokenId` 交给插件。通知配置仅保留启用状态、类型、模板关联、插件渠道 ID、状态列表和顺序，模板只保留 `id`、`name`、`type`；不提供自定义脚本、样式、种子地址、User-Agent 或插件市场地址。
 - 监听在保存成功后异步分发，并发投递有上限；单个监听器异常只记录日志，不影响配置保存与其他监听器。
 - 分块标识与字段清单可通过 `POST /api/config/sections` 查询，如 `appearance`、`subscription`、`download`、`match`、`notification`、`metadata`、`network`、`security`、`system`、`developer`、`about`。
 - 脚本插件可用 `__api.appConfigSection(section)`（Lua 为 `api.app_config_section(section)`）读取快照；变更监听目前仅 Java 插件支持。

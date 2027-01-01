@@ -106,7 +106,7 @@ MintSoda 是自托管的番剧订阅与下载服务，通常部署在家庭网�
 - 插件包内的 `plugin.json` 只用于确定入口类与版本；不得据此执行插件目录之外的代码。
 - 插件声明的设置字段只按白名单类型（文本、密码、数字、开关、选择）渲染，前端不得把插件字段当作 HTML 注入。
 - 插件接口版本不兼容时拒绝加载，不得为兼容旧插件而放宽校验。
-- 插件日志不得输出用户在渠道字段里填写的令牌、密码或完整响应体。
+- 插件日志不得输出用户在渠道字段里填写的令牌、密码或完整响应体。配置查询和变更事件中的通知渠道、模板只提供白名单元数据，不下发渠道凭据、请求头、模板正文或插件选项。
 - JavaScript 插件运行在沙箱中：`ClassShutter` 拒绝一切 Java 类，标准库使用 `initSafeStandardObjects`（无 `Packages`），单次调用按 5 秒超时中断。不得为提高兼容性放开类访问或移除超时。
 - Lua 插件只装载 `BaseLib`、`StringLib`、`TableLib`、`MathLib`、`Bit32Lib`、`CoroutineLib` 与编译器，不装载 `IoLib`、`OsLib`、`DebugLib` 的用户接口或 `luajava`；隐藏 `dofile`、`loadfile`、`require`、`package.loadlib` 并清空 `package.path`，单次调用同样按 5 秒中断。不得为兼容追加库或恢复文件加载入口。
 - 插件权限由宿主在注册阶段强制校验（`PluginContextImpl#require`）：未授予的扩展点不会注册。不得把权限校验下放到插件脚本自检，也不得让 Java 插件绕过校验注册扩展点。
