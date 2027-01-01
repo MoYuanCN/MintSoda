@@ -35,7 +35,7 @@
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `mikanHost` | `String` | `https://mikanani.me` | Mikan Host |
+| `mikanHost` | `String` | `https://mikanani.me` | Mikan 站点，季度、详情与资源查询需支持 API v1 |
 | `tmdbApi` | `String` | `https://api.themoviedb.org` | TMDB API |
 | `tmdbApiKey` | `String` | 空 | TMDB API Key |
 | `tmdbImage` | `String` | `https://image.tmdb.org` | TMDB IMAGE |

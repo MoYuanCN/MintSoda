@@ -150,8 +150,8 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 
 | 接口 | 方法 | 说明 |
 | --- | --- | --- |
-| `/api/mikan` | POST | Mikan 番剧列表（`?text=` + 季度对象） |
-| `/api/mikanGroup` | POST | Mikan 字幕组列表（`?url=`） |
+| `/api/mikan` | POST | Mikan 番剧列表（`?text=` + 季度对象，支持 `id: 123`；`totalItem` 为过滤后总数） |
+| `/api/mikanGroup` | POST | Mikan 字幕组列表（`?url=` 传详情页地址或数字 ID，仅提取编号，按配置站点查询；最多 100 页，每页 100 条） |
 | `/api/aniBT` | POST | AniBT 番剧列表（请求体 `season`、`bgmUrl`、`title`） |
 | `/api/aniBTGroup` | POST | AniBT 字幕组列表（`?bgmId=`） |
 | `/api/searchBgm` | POST | 搜索 Bangumi 条目（`?name=`） |

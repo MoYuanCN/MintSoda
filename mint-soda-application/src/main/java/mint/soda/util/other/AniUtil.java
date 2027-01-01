@@ -485,7 +485,10 @@ public class AniUtil {
             return "";
         }
         Map<String, String> decodeParamMap = HttpUtil.decodeParamMap(url, StandardCharsets.UTF_8);
-        return decodeParamMap.get("bangumiId");
+        for (Map.Entry<String, String> entry : decodeParamMap.entrySet()) {
+            if ("bangumiId".equalsIgnoreCase(entry.getKey())) return entry.getValue();
+        }
+        return null;
     }
 
 

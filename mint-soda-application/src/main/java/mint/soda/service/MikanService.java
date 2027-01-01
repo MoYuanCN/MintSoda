@@ -1,407 +1,140 @@
 package mint.soda.service;
 
 import mint.soda.commons.GroupRegexUtils;
-import mint.soda.entity.*;
-import mint.soda.util.basic.HttpReq;
+import mint.soda.entity.Ani;
+import mint.soda.entity.Mikan;
+import mint.soda.entity.MikanInfo;
 import mint.soda.util.other.AniUtil;
-import mint.soda.util.other.BgmUtil;
 import mint.soda.util.other.ConfigUtil;
-import cn.hutool.core.date.DateUtil;
-import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.core.util.URLUtil;
 import cn.hutool.http.HtmlUtil;
 import cn.hutool.http.HttpUtil;
-import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
-import org.jsoup.Jsoup;
-import org.jsoup.nodes.Document;
-import org.jsoup.nodes.Element;
-import org.jsoup.select.Elements;
 import org.springframework.stereotype.Service;
 
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
-import java.util.function.Function;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
-@Slf4j
 @Service
 public class MikanService {
+    private static final int FIRST_YEAR = 2020;
+    private static final List<String> SEASONS = List.of("冬", "春", "夏", "秋");
 
     public static String getMikanHost() {
-        Config config = ConfigUtil.CONFIG;
-        String mikanHost = config.getMikanHost();
-        mikanHost = StrUtil.blankToDefault(mikanHost, "https://mikanani.me");
-        return mikanHost;
+        String host = StrUtil.blankToDefault(ConfigUtil.CONFIG.getMikanHost(), "https://mikanani.me");
+        return StrUtil.removeSuffix(host.trim(), "/");
     }
 
-    /**
-     * 搜索mikan番剧列表
-     *
-     * @param text   关键字
-     * @param season 集度
-     * @return Mikan
-     */
     public Mikan list(String text, Mikan.Season season) {
         return search(text, season);
     }
 
+    /** 从下一季度倒序生成至 2020 年冬季，默认仍选中当前季度。 */
+    static List<Mikan.Season> buildSeasons(YearMonth now, Mikan.Season requested) {
+        boolean useCurrent = requested == null || requested.getYear() == null || StrUtil.isBlank(requested.getSeason());
+        List<Mikan.Season> seasons = new ArrayList<>();
+        // 提前开放下一季度，秋季时自动跨年到次年冬季。
+        for (YearMonth month = now.plusMonths(3); month.getYear() >= FIRST_YEAR; month = month.minusMonths(3)) {
+            // 一月冬、四月春、七月夏、十月秋。
+            int year = month.getYear();
+            String name = SEASONS.get((month.getMonthValue() - 1) / 3);
+            boolean selected = useCurrent ? month.equals(now)
+                    : requested.getYear() == year && name.equals(requested.getSeason());
+            seasons.add(new Mikan.Season()
+                    .setYear(year)
+                    .setSeason(name)
+                    .setSeasonLabel(year + " " + name)
+                    .setSelect(selected));
+        }
+        return seasons;
+    }
+
+    /** 关键词和精确 ID 搜索不限制季度，清空搜索时仍可回到之前选择的季度。 */
     public Mikan search(String text, Mikan.Season season) {
-        Set<String> bangumiIdSet = AniUtil.ANI_LIST.stream()
+        MikanClient client = new MikanClient(getMikanHost());
+        List<Mikan.Season> seasons = buildSeasons(YearMonth.now(MikanClient.SITE_ZONE), season);
+        List<Mikan.Week> weeks;
+        if (StrUtil.isBlank(text)) {
+            // 下拉框仅展示 2020 年起的季度，仍允许调用方显式查询更早的年份。
+            Mikan.Season selected = seasons.stream().filter(Mikan.Season::getSelect).findFirst().orElse(season);
+            weeks = client.listSeason(selected);
+        } else {
+            String keyword = HtmlUtil.unescape(text).trim();
+            String id = ReUtil.get("^id:\\s*([1-9]\\d*)$", keyword, 1);
+            List<MikanInfo> results = new ArrayList<>();
+            if (id != null) {
+                // 只过滤搜索结果，已有订阅仍可通过详情接口补全元数据。
+                MikanInfo detail = client.getDetail(id);
+                if (!detail.getGroups().isEmpty()) {
+                    results.add(detail);
+                }
+            } else {
+                results = client.searchTitles(keyword);
+            }
+            weeks = results.isEmpty() ? List.of() : List.of(new Mikan.Week().setWeekLabel("Search").setItems(results));
+        }
+
+        // 按蜜柑 RSS 中的番剧编号识别已订阅项。
+        Set<String> ids = AniUtil.ANI_LIST.stream()
                 .map(AniUtil::getBangumiId)
                 .filter(StrUtil::isNotBlank)
                 .collect(Collectors.toSet());
-
-        Mikan mikan = new Mikan();
-        List<Mikan.Week> weeks = new ArrayList<>();
-        List<Mikan.Season> seasons = new ArrayList<>();
-
-        String regex = "^id: (\\d+)$";
-
-        if (StrUtil.isNotBlank(text)) {
-            text = HtmlUtil.unescape(text);
-        }
-
-        if (ReUtil.contains(regex, text)) {
-            String mikanId = ReUtil.get(regex, text, 1);
-
-            MikanInfo mikanInfo = getMikanInfo(mikanId);
-
-            weeks.add(
-                    new Mikan.Week()
-                            .setWeekLabel("Search")
-                            .setItems(Collections.singletonList(mikanInfo))
-            );
-
-            return mikan
-                    .setTotalItem(1)
-                    .setWeeks(weeks)
-                    .setSeasons(seasons);
-        }
-
-        String url = getMikanHost();
-        if (StrUtil.isNotBlank(text)) {
-            url = url + "/Home/Search?searchstr=" + URLUtil.encodeBlank(text);
-        } else {
-            Integer year = season.getYear();
-            String seasonStr = season.getSeason();
-            if (Objects.nonNull(year) && StrUtil.isNotBlank(seasonStr)) {
-                url = StrUtil.format(
-                        "{}/Home/BangumiCoverFlowByDayOfWeek?year={}&seasonStr={}",
-                        url, year, seasonStr
-                );
+        int total = 0;
+        for (Mikan.Week week : weeks) {
+            total += week.getItems().size();
+            for (MikanInfo info : week.getItems()) {
+                info.setExists(ids.contains(MikanClient.bangumiId(info.getUrl())));
             }
         }
-
-        HttpReq.get(url)
-                .then(res -> {
-                    Document document = Jsoup.parse(res.body());
-                    Elements dateSelects = document.select(".date-select");
-                    if (!dateSelects.isEmpty()) {
-                        Element dateSelect = dateSelects.get(0);
-                        String dateText = dateSelects.get(0).select(".date-text").text().trim();
-                        Element dropdownMenu = dateSelect.selectFirst(".dropdown-menu");
-                        for (Element child : dropdownMenu.children()) {
-                            Elements seasonItems = child.select("li");
-                            for (Element seasonItem : seasonItems.subList(1, seasonItems.size())) {
-                                Element a = seasonItem.selectFirst("a");
-                                String dataYear = a.attr("data-year");
-                                String dataSeason = a.attr("data-season");
-                                String selectLabel = StrUtil.format("{} {}", dataYear, dataSeason);
-                                seasons.add(
-                                        new Mikan.Season()
-                                                .setYear(Integer.parseInt(dataYear))
-                                                .setSeason(dataSeason)
-                                                .setSeasonLabel(selectLabel)
-                                                .setSelect(dateText.startsWith(selectLabel))
-                                );
-                            }
-                        }
-                    }
-
-                    Function<Element, List<MikanInfo>> get = (el) -> {
-                        List<MikanInfo> mikanInfos = new ArrayList<>();
-                        if (Objects.isNull(el)) {
-                            return mikanInfos;
-                        }
-                        Elements lis = el.select("li");
-                        for (Element li : lis) {
-                            // 列表缩略图尺寸较小，统一请求海报比例缩略图，保证海报墙清晰且体积可控
-                            String img = getMikanHost() + li.selectFirst("span")
-                                    .attr("data-src");
-                            img = StrUtil.subBefore(img, "?", false) + "?width=460&height=640&format=webp";
-                            Elements aa = li.select("a");
-                            if (aa.isEmpty()) {
-                                continue;
-                            }
-                            String href = getMikanHost() + aa.get(0).attr("href");
-                            String title = aa.get(0).text();
-
-                            String id = ReUtil.get("\\d+(/)?$", href, 0);
-                            id = StrUtil.blankToDefault(id, "");
-                            mikanInfos.add(
-                                    new MikanInfo()
-                                            .setCover(img)
-                                            .setTitle(title)
-                                            .setUrl(href)
-                                            .setScore(0.0)
-                                            .setExists(bangumiIdSet.contains(id))
-                            );
-                        }
-                        return mikanInfos;
-                    };
-
-                    Elements skBangumis = document.select(".sk-bangumi");
-
-                    if (skBangumis.isEmpty()) {
-                        List<MikanInfo> mikanInfos = get.apply(document.selectFirst(".an-ul"));
-
-                        Mikan.Week item = new Mikan.Week();
-                        item.setItems(mikanInfos)
-                                .setWeekLabel("Search");
-
-                        weeks.add(item);
-                    } else {
-                        for (Element skBangumi : skBangumis) {
-                            List<MikanInfo> mikanInfos = get.apply(skBangumi);
-                            if (mikanInfos.isEmpty()) {
-                                // 番剧为空
-                                continue;
-                            }
-
-                            // 星期
-                            String label = skBangumi.children().get(0).text().trim();
-
-                            Mikan.Week week = new Mikan.Week();
-                            week.setWeekLabel(label)
-                                    .setItems(mikanInfos);
-                            weeks.add(week);
-                        }
-                    }
-                });
-
-        int totalItems = weeks
-                .stream()
-                .mapToInt(it -> it.getItems().size())
-                .sum();
-
-        return mikan
-                .setWeeks(weeks)
-                .setTotalItem(totalItems)
-                .setSeasons(seasons);
+        return new Mikan().setWeeks(weeks).setTotalItem(total).setSeasons(seasons);
     }
 
-    /**
-     * 获取番剧字幕组
-     *
-     * @param url 链接
-     * @return 字幕组列表
-     */
+    /** 全部资源分页合并后再生成字幕组匹配规则，避免漏掉后续页中的版本。 */
     public List<Mikan.Group> getGroups(String url) {
-        List<Mikan.Group> groupList = HttpReq.get(url)
-                .thenFunction(res -> {
-                    Document document = Jsoup.parse(res.body());
-                    List<Mikan.Group> groups = new ArrayList<>();
-
-                    String bgmUrl = "";
-                    Elements bangumiInfos = document.select(".bangumi-info");
-                    for (Element bangumiInfo : bangumiInfos) {
-                        String string = bangumiInfo.ownText();
-                        if (string.equals("Bangumi番组计划链接：")) {
-                            bgmUrl = bangumiInfo.selectFirst("a")
-                                    .attr("href");
-                        }
-                    }
-
-                    Elements subgroupTitles = document.select(".leftbar-item");
-
-                    for (Element subgroupText : subgroupTitles) {
-                        Mikan.Group group = new Mikan.Group();
-                        List<Mikan.Item> items = new ArrayList<>();
-                        group.setItems(items)
-                                .setBgmUrl(bgmUrl);
-                        String label = subgroupText.select("a.subgroup-name").text().trim();
-                        // id锚点，例如 #213
-                        String id = subgroupText.select("a.subgroup-name").attr("data-anchor");
-                        String attr = document.selectFirst(id).selectFirst(".mikan-rss").attr("href");
-                        group.setLabel(label)
-                                .setRss(getMikanHost() + attr);
-                        groups.add(group);
-                        // 字幕组更新日期
-                        String day = subgroupText.select(".date").text().trim();
-                        group.setUpdateDay(day);
-
-                        Element table = document.selectFirst(id).nextElementSibling();
-                        Element tbody = table.selectFirst("tbody");
-                        for (Element tr : tbody.children()) {
-                            String title = tr.select("a").get(0).ownText();
-                            String magnet = tr.select("a").get(1).attr("data-clipboard-text");
-                            String formatSize = tr.select("td").get(2).text().trim();
-                            String dateStr = tr.select("td").get(3).text().trim();
-
-                            String torrent = tr.select("a").get(2).attr("href");
-
-                            String mikanHost = getMikanHost();
-
-                            items.add(
-                                    new Mikan.Item()
-                                            .setTitle(title)
-                                            .setMagnet(magnet)
-                                            .setFormatSize(formatSize)
-                                            .setCreatedAt(DateUtil.parse(dateStr))
-                                            .setTorrent(mikanHost + torrent)
-                            );
-                        }
-                    }
-
-                    return groups;
-                });
-
-
-        for (Mikan.Group group : groupList) {
-            List<Mikan.Item> items = group.getItems();
-            GroupRegex groupRegx = GroupRegexUtils.toGroupRegx(items, Mikan.Item::getTitle);
-
-            group.setGroupRegex(groupRegx);
+        MikanClient client = new MikanClient(getMikanHost());
+        List<Mikan.Group> groups = client.listGroups(MikanClient.bangumiId(url));
+        for (Mikan.Group group : groups) {
+            group.setGroupRegex(GroupRegexUtils.toGroupRegx(group.getItems(), Mikan.Item::getTitle));
         }
-
-        return groupList;
+        return groups;
     }
 
+    /** 按蜜柑编号获取番剧详情和字幕组元数据。 */
     public static MikanInfo getMikanInfo(String bangumiId) {
-        URI host = URLUtil.getHost(URLUtil.url(getMikanHost()));
-        String url = host + "/Home/Bangumi/" + bangumiId;
-        return HttpReq.get(url)
-                .thenFunction(res -> {
-                    MikanInfo mikanInfo = new MikanInfo();
-
-                    mikanInfo.setUrl(url);
-
-                    Document html = Jsoup.parse(res.body());
-
-                    Element cover = html.selectFirst(".content > img");
-                    if (Objects.nonNull(cover)) {
-                        mikanInfo.setCover(host + cover.attr("src"));
-                    }
-
-                    Element bangumiTitle = html.selectFirst(".bangumi-title");
-                    if (Objects.nonNull(bangumiTitle)) {
-                        mikanInfo.setTitle(bangumiTitle.text().trim());
-                    }
-
-                    Elements bangumiInfos = html.select(".bangumi-info");
-                    for (Element bangumiInfo : bangumiInfos) {
-                        String string = bangumiInfo.ownText();
-                        if (string.equals("Bangumi番组计划链接：")) {
-                            String bgmUrl = bangumiInfo.selectFirst("a")
-                                    .attr("href");
-                            mikanInfo.setBgmUrl(bgmUrl);
-                        }
-                    }
-
-                    // 获取字幕组
-                    List<Mikan.Group> groups = new ArrayList<>();
-
-                    Elements subgroupTitles = html.select(".leftbar-item");
-
-                    for (Element subgroupText : subgroupTitles) {
-                        Mikan.Group group = new Mikan.Group();
-                        groups.add(group);
-
-                        List<Mikan.Item> items = new ArrayList<>();
-                        group.setItems(items);
-
-                        String label = subgroupText.select("a.subgroup-name").text().trim();
-
-                        // id锚点，例如 #213
-                        String id = subgroupText.select("a.subgroup-name").attr("data-anchor");
-
-                        String attr = html.selectFirst(id)
-                                .selectFirst(".mikan-rss")
-                                .attr("href");
-
-                        group.setLabel(label)
-                                .setSubgroupId(id.replace("#", "").trim())
-                                .setRss(getMikanHost() + attr);
-
-                        // 字幕组更新日期
-                        String day = subgroupText.select(".date").text().trim();
-
-                        group.setUpdateDay(day);
-
-                        Element table = html.selectFirst(id).nextElementSibling();
-                        Element tbody = table.selectFirst("tbody");
-                        for (Element tr : tbody.children()) {
-                            String title = tr.select("a").get(0).ownText();
-                            String magnet = tr.select("a").get(1).attr("data-clipboard-text");
-                            String formatSize = tr.select("td").get(2).text().trim();
-                            String dateStr = tr.select("td").get(3).text().trim();
-
-                            String torrent = tr.select("a").get(2).attr("href");
-
-                            String mikanHost = getMikanHost();
-
-                            items.add(
-                                    new Mikan.Item()
-                                            .setTitle(title)
-                                            .setMagnet(magnet)
-                                            .setFormatSize(formatSize)
-                                            .setCreatedAt(DateUtil.parse(dateStr))
-                                            .setTorrent(mikanHost + torrent)
-                            );
-                        }
-                    }
-
-                    mikanInfo.setGroups(groups);
-                    return mikanInfo;
-                });
+        return new MikanClient(getMikanHost()).getDetail(MikanClient.bangumiId(bangumiId));
     }
 
+    /** 从现有 RSS 地址补全蜜柑标题、Bangumi 链接和指定字幕组名称。 */
     public static void getMikanInfo(Ani ani, String subgroupId) {
         String bangumiId = AniUtil.getBangumiId(ani);
         if (StrUtil.isBlank(bangumiId)) {
             return;
         }
-
-        MikanInfo mikanInfo = getMikanInfo(bangumiId);
-        Assert.notNull(mikanInfo, "未获取到 Mikan 信息");
-
-        String title = mikanInfo.getTitle();
-        String bgmUrl = mikanInfo.getBgmUrl();
-        List<Mikan.Group> groups = mikanInfo.getGroups();
-
-        ani
-                .setMikanTitle(title)
-                .setBgmUrl(bgmUrl);
-
-        for (Mikan.Group group : groups) {
-            String id = group.getSubgroupId();
-            String label = group.getLabel();
-            if (subgroupId.equals(id)) {
-                ani.setSubgroup(label);
+        MikanInfo info = getMikanInfo(bangumiId);
+        ani.setMikanTitle(info.getTitle());
+        if (StrUtil.isNotBlank(info.getBgmUrl())) ani.setBgmUrl(info.getBgmUrl());
+        for (Mikan.Group group : info.getGroups()) {
+            if (Objects.equals(subgroupId, group.getSubgroupId())) {
+                ani.setSubgroup(group.getLabel());
+                break;
             }
         }
     }
 
-    /**
-     * 从rss中获得字幕组id
-     *
-     * @param url 链接
-     * @return 字幕组id
-     */
+    /** 从 RSS 地址提取字幕组编号，兼容不同大小写的参数名。 */
     public static String getSubgroupId(String url) {
-        Map<String, String> decodeParamMap = HttpUtil.decodeParamMap(url, StandardCharsets.UTF_8);
-
-        for (String k : decodeParamMap.keySet()) {
-            String v = decodeParamMap.get(k);
-            if (k.equalsIgnoreCase("subgroupid")) {
-                return v;
+        Map<String, String> params = HttpUtil.decodeParamMap(url, StandardCharsets.UTF_8);
+        for (Map.Entry<String, String> entry : params.entrySet()) {
+            if ("subgroupid".equalsIgnoreCase(entry.getKey())) {
+                return entry.getValue();
             }
         }
         return "";
     }
-
 }

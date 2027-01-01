@@ -212,12 +212,12 @@ let search = () => {
 let list = async (text, body) => {
   loading.value = true
   text = text ? text : ''
-  body = body ? body : {}
+  body = body || data.value.seasons.find(item => item.seasonLabel === seasonSelect.value) || {}
   return http.mikan(text, body)
       .then(res => {
-        let {seasons, weeks, totalItems} = res.data;
+        let {seasons, weeks, totalItem} = res.data;
 
-        if (totalItems < 1) {
+        if (totalItem < 1) {
           ElMessage.warning(t("noresults"))
         }
 
