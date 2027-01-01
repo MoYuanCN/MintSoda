@@ -227,7 +227,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | `/api/plugin/enable` / `disable` / `reload` / `uninstall` | POST | 启停、重载与卸载，请求体 `{"id":"..."}` |
 | `/api/plugin/saveConfig` | POST | 保存插件配置，请求体 `{"id":"...","config":"<JSON 字符串>"}` |
 | `/api/plugin/upload` | POST | 上传安装插件（`multipart/form-data`，可选 `sha256`） |
-| `/api/plugin/install` | POST | 链接安装，请求体 `url`、`sha256`、`size` |
+| `/api/plugin/install` | POST | 链接安装，`url`、64 位十六进制 `sha256` 和字节数 `size` 均必填，最大 64 MiB |
 | `/api/plugin/permissions` | POST | 可授予的权限清单 |
 | `/api/plugin/setPermissions` | POST | 保存权限，请求体 `{"id":"...","permissions":["ITEM_FILTER", ...]}` |
 | `/api/plugin/market` | POST | 获取市场索引，请求体 `{"url":"..."}`，留空使用已保存地址 |

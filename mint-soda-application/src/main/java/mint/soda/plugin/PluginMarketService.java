@@ -34,7 +34,7 @@ public class PluginMarketService {
         String marketUrl = resolveUrl(url);
         Assert.notBlank(marketUrl, "未配置插件市场地址");
         URLUtils.verify(marketUrl);
-        String body = HttpReq.get(marketUrl).execute().body();
+        String body = readIndex(marketUrl);
         return GsonStatic.fromJson(body, PluginMarketIndex.class);
     }
 
@@ -60,7 +60,7 @@ public class PluginMarketService {
             return Optional.empty();
         }
         URLUtils.verify(updateUrl);
-        String body = HttpReq.get(updateUrl).execute().body();
+        String body = readIndex(updateUrl);
         return Optional.ofNullable(GsonStatic.fromJson(body, PluginMarketIndex.MarketEntry.class));
     }
 
@@ -75,6 +75,13 @@ public class PluginMarketService {
         return selfEntry(pluginManager.describe(id).updateUrl())
                 .map(PluginMarketIndex.MarketEntry::downloadUrl)
                 .orElse("");
+    }
+
+    private static String readIndex(String url) {
+        return HttpReq.verifiedGet(HttpReq.get(url), response -> {
+            HttpReq.assertStatus(response);
+            return HttpReq.readText(response, 4 * 1024 * 1024);
+        });
     }
 
     public String resolveUrl(String url) {

@@ -16,9 +16,9 @@ public class PluginInstallDTO implements Serializable {
     @Schema(description = "插件包地址")
     private String url;
 
-    @Schema(description = "插件包 sha256，可空")
+    @Schema(description = "插件包 sha256，必填")
     private String sha256;
 
-    @Schema(description = "插件包字节数，可空")
+    @Schema(description = "插件包字节数，必填")
     private String size;
 }
