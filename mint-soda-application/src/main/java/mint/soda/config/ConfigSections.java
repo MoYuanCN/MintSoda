@@ -118,7 +118,7 @@ public final class ConfigSections {
 
     /** WebUI 与现有全量接口一致：密码留空表示不修改。 */
     private static final Set<String> WEB_UI_BLANK_KEYS = Set.of(
-            "downloadToolPassword", "qbPassword");
+            "downloadToolPassword", "qbPassword", "proxyPassword");
 
     /** 插件只读快照额外遮蔽的凭据字段。 */
     private static final Set<String> PLUGIN_REDACTED_KEYS = Set.of(

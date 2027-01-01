@@ -9,14 +9,14 @@ import mint.soda.entity.GitInfo;
 import mint.soda.entity.Login;
 import mint.soda.entity.ProxyTest;
 import mint.soda.commons.URLUtils;
+import mint.soda.commons.CredentialUtils;
+import mint.soda.auth.AuthUtil;
 import mint.soda.start.BaseStart;
 import mint.soda.util.basic.HttpReq;
 import mint.soda.util.other.ConfigUtil;
-import mint.soda.util.other.TorrentUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.bean.copier.CopyOptions;
 import cn.hutool.core.codec.Base64;
-import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
@@ -26,7 +26,6 @@ import org.jsoup.Jsoup;
 import org.springframework.boot.info.GitProperties;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -46,9 +45,12 @@ public class ConfigService {
 
     public Config config() {
         String version = MavenUtils.getVersion();
-        Config config = ObjectUtil.clone(ConfigUtil.CONFIG);
+        Config config;
+        synchronized (ConfigUtil.class) {
+            config = ObjectUtil.clone(ConfigUtil.CONFIG);
+        }
         config.getLogin().setPassword("");
-        config.setDownloadToolPassword("").setQbPassword("");
+        config.setDownloadToolPassword("").setQbPassword("").setProxyPassword("");
         config.setVersion(version)
                 .setGitInfo(getGitInfo()).setJwtKey("").setTokenId("");
         return config;
@@ -65,7 +67,9 @@ public class ConfigService {
      * 按分块读取配置；敏感字段留空表示不修改。
      */
     public Map<String, Object> configSection(String sectionId) {
-        return ConfigSections.snapshot(ConfigUtil.CONFIG, ConfigSections.of(sectionId));
+        synchronized (ConfigUtil.class) {
+            return ConfigSections.snapshot(ConfigUtil.CONFIG, ConfigSections.of(sectionId));
+        }
     }
 
     /**
@@ -81,7 +85,7 @@ public class ConfigService {
             throw new IllegalArgumentException("提交的配置分块为空");
         }
         applyConfig(delta, section);
-        return ConfigSections.snapshot(ConfigUtil.CONFIG, section);
+        return configSection(sectionId);
     }
 
     public void setConfig(Config newConfig) {
@@ -90,88 +94,13 @@ public class ConfigService {
 
     private synchronized void applyConfig(Config newConfig, ConfigSections.Section section) {
         Config config = ConfigUtil.CONFIG;
-        if (newConfig.getCustomTorrentUrl() != null) {
-            String customTorrentUrl = StrUtil.trimToEmpty(newConfig.getCustomTorrentUrl());
-            if (StrUtil.isNotBlank(customTorrentUrl)
-                    && !(customTorrentUrl.startsWith("http://") || customTorrentUrl.startsWith("https://"))) {
-                throw new IllegalArgumentException("自定义种子地址必须以 http:// 或 https:// 开头");
-            }
-            newConfig.setCustomTorrentUrl(customTorrentUrl);
-        }
-        Login login = config.getLogin();
-        String username = login.getUsername();
-        String password = login.getPassword();
         Integer renameSleepSeconds = config.getRenameSleepSeconds();
         Integer sleep = config.getRssSleepSeconds();
         Boolean autoStart = config.getAutoStart();
-
-        if (StrUtil.isBlank(newConfig.getDownloadToolPassword())) {
-            newConfig.setDownloadToolPassword(config.getDownloadToolPassword());
+        synchronized (ConfigUtil.class) {
+            mergeSettings(config, newConfig);
+            ConfigUtil.sync();
         }
-        if (StrUtil.isBlank(newConfig.getQbPassword())) {
-            newConfig.setQbPassword(config.getQbPassword());
-        }
-
-        // 凭据只按本次提交的内容判断是否变化，不能读取合并后的旧密码摘要。
-        Login submittedLogin = newConfig.getLogin();
-        String submittedUsername = submittedLogin == null ? null : submittedLogin.getUsername();
-        String submittedPassword = submittedLogin == null ? null : submittedLogin.getPassword();
-
-        newConfig.setJwtKey(null);
-        newConfig.setTokenId(null);
-        newConfig.setLogin(null);
-
-        CopyOptions copyOptions = CopyOptions
-                .create()
-                .setIgnoreNullValue(true);
-
-        BeanUtil.copyProperties(
-                newConfig,
-                config,
-                copyOptions
-        );
-
-        boolean credentialChanged = false;
-        if (StrUtil.isNotBlank(submittedUsername) && !submittedUsername.equals(username)) {
-            String usernameError = mint.soda.commons.CredentialUtils.checkUsername(submittedUsername);
-            if (usernameError != null) {
-                throw new IllegalArgumentException(usernameError);
-            }
-            config.getLogin().setUsername(submittedUsername);
-            credentialChanged = true;
-        }
-        if (StrUtil.isNotBlank(submittedPassword)) {
-            // 前端传的是明文摘要，这里无法还原明文，只拦下明显的弱口令摘要。
-            if (mint.soda.commons.CredentialUtils.md5("admin").equalsIgnoreCase(submittedPassword)) {
-                throw new IllegalArgumentException("不能使用 admin 作为密码");
-            }
-            if (!submittedPassword.equalsIgnoreCase(StrUtil.nullToEmpty(password))) {
-                config.getLogin().setPassword(submittedPassword);
-                credentialChanged = true;
-            }
-            config.setLoginConfigured(true);
-        }
-        // 用户名或密码确实发生改动时才轮换令牌，普通设置保存不能使已登录会话失效。
-        if (credentialChanged) {
-            config.setTokenId(UUID.randomUUID().toString());
-        }
-        // 初始化状态由服务端维护；只有确实存在凭据时才标记完成，
-        // 避免空凭据的配置通过保存接口绕过首次初始化。
-        Login currentLogin = config.getLogin();
-        if (StrUtil.isNotBlank(currentLogin.getUsername()) && StrUtil.isNotBlank(currentLogin.getPassword())) {
-            config.setLoginConfigured(true);
-        }
-
-        Boolean proxy = config.getProxy();
-        if (proxy) {
-            String proxyHost = config.getProxyHost();
-            Integer proxyPort = config.getProxyPort();
-            if (StrUtil.isBlank(proxyHost) || Objects.isNull(proxyPort)) {
-                throw new IllegalArgumentException("代理参数不完整");
-            }
-        }
-
-        ConfigUtil.sync();
         Integer newRenameSleepSeconds = config.getRenameSleepSeconds();
         Integer newSleep = config.getRssSleepSeconds();
         Boolean newAutoStart = config.getAutoStart();
@@ -193,6 +122,58 @@ public class ConfigService {
         if (section != null) {
             mint.soda.plugin.PluginHooks.configChanged(
                     section.id(), ConfigSections.pluginSnapshot(config, section));
+        }
+    }
+
+    /** 全量与分块走相同的预校验，任何校验失败都不能改动正在使用的配置。 */
+    private static void mergeSettings(Config current, Config patch) {
+        if (patch.getCustomTorrentUrl() != null) {
+            String template = patch.getCustomTorrentUrl().trim();
+            if (!template.isEmpty()) {
+                URLUtils.verify(template.replace("<info_hash>", "0").replace("${info_hash}", "0"));
+            }
+            patch.setCustomTorrentUrl(template);
+        }
+        if (StrUtil.isNotBlank(patch.getMikanHost())) {
+            URLUtils.verify(URLUtils.getUrlStr(patch.getMikanHost().trim()));
+        }
+        if (Boolean.TRUE.equals(ObjectUtil.defaultIfNull(patch.getProxy(), current.getProxy()))) {
+            String host = ObjectUtil.defaultIfNull(patch.getProxyHost(), current.getProxyHost());
+            Integer port = ObjectUtil.defaultIfNull(patch.getProxyPort(), current.getProxyPort());
+            if (StrUtil.isBlank(host) || port == null || port < 1 || port > 65535) {
+                throw new IllegalArgumentException("代理参数不完整或端口无效");
+            }
+        }
+        Login login = current.getLogin();
+        Login submitted = patch.getLogin();
+        String username = submitted == null ? null : submitted.getUsername();
+        String password = submitted == null ? null : submitted.getPassword();
+        boolean rename = StrUtil.isNotBlank(username) && !username.equals(login.getUsername());
+        boolean changePassword = StrUtil.isNotBlank(password) && !password.equalsIgnoreCase(login.getPassword());
+        boolean changeKey = patch.getApiKey() != null && !patch.getApiKey().equals(current.getApiKey());
+        if (rename) {
+            String error = CredentialUtils.checkUsername(username);
+            if (error != null) {
+                throw new IllegalArgumentException(error);
+            }
+        }
+        if (changePassword && CredentialUtils.md5("admin").equalsIgnoreCase(password)) {
+            throw new IllegalArgumentException("不能使用 admin 作为密码");
+        }
+
+        if (StrUtil.isBlank(patch.getDownloadToolPassword())) patch.setDownloadToolPassword(null);
+        if (StrUtil.isBlank(patch.getQbPassword())) patch.setQbPassword(null);
+        if (StrUtil.isBlank(patch.getProxyPassword())) patch.setProxyPassword(null);
+        BeanUtil.copyProperties(patch, current, CopyOptions.create().setIgnoreNullValue(true)
+                .setIgnoreProperties("login", "jwtKey", "tokenId", "loginConfigured", "uuid", "version", "gitInfo", "cacheLastClearTime"));
+        if (rename) login.setUsername(username);
+        if (changePassword) login.setPassword(password);
+        if (rename || changePassword || changeKey) {
+            current.setTokenId(UUID.randomUUID().toString());
+            AuthUtil.resetSessionId();
+        }
+        if (StrUtil.isAllNotBlank(login.getUsername(), login.getPassword())) {
+            current.setLoginConfigured(true);
         }
     }
 

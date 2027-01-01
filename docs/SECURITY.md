@@ -48,7 +48,7 @@ MintSoda 是自托管的番剧订阅与下载服务，通常部署在家庭网�
 
 - 除登录与少量公开接口外，所有 `/api` 接口都通过 `@Auth` 鉴权，支持四种方式：JWT 请求头、表单/查询参数 `s`、API Key、IP 白名单。
 - JWT 使用 HS256，签名密钥为随机 32 字节并保存在配置中；有效期由 `loginEffectiveHours` 控制，`0` 表示不过期，默认 3 小时。
-- 修改用户名或密码会轮换 `tokenId`，使既有令牌失效；`multiLoginForbidden` 默认开启，新登录会顶掉旧会话。
+- 修改登录用户名、密码或 MintSoda API Key 会轮换 `tokenId`，使既有令牌失效；`multiLoginForbidden` 默认开启，新登录会顶掉旧会话。
 - Passkey（WebAuthn）只接受 HTTPS 域名或 `localhost`，拒绝纯 IP 来源；挑战一次性消费、5 分钟过期，校验 Origin、RP ID、签名与 UP 标志，并在登录成功后更新签名计数器。凭证公钥保存在 `data/passkeys.json`，不包含任何可导出私钥。
 - `verifyLoginIp` 可选地将会话绑定到登录 IP；`limitLoginAttempts` 默认开启，同一 IP 累计失败 30 次后当日拒绝登录。
 - `innerIP` 开启后仅允许内网 IPv4 访问；`reverseProxyTrustIpListEnabled` 开启后只信任名单内代理转发的 `X-Forwarded-For`。

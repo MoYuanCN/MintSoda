@@ -153,7 +153,7 @@
 | `loginConfigured` | `Boolean` | 按已有凭据推断 | 是否已完成首次登录凭据配置 |
 | `multiLoginForbidden` | `Boolean` | `true` | 禁止多端登录 |
 | `loginEffectiveHours` | `Integer` | `3` | 登录有效时间(小时) |
-| `apiKey` | `String` | 随机 64 位字符串 | API Key |
+| `apiKey` | `String` | 随机 64 位字符串 | 修改后旧登录会话失效 |
 | `verifyLoginIp` | `Boolean` | `false` | 校验登录 IP |
 | `ipWhitelist` | `Boolean` | `false` | 开启 IP 白名单 |
 | `ipWhitelistStr` | `String` | 空 | IP 白名单 |
@@ -186,7 +186,7 @@
 | `proxyPort` | `Integer` | `8080` | 代理端口 |
 | `proxyType` | `Proxy.Type` | `HTTP` | 代理类型：`HTTP` 或 `SOCKS` |
 | `proxyUsername` | `String` | 空 | 代理用户名 |
-| `proxyPassword` | `String` | 空 | 代理密码 |
+| `proxyPassword` | `String` | 空 | 代理密码，不回显，保存时留空表示保留 |
 | `proxyList` | `String` | 内置常用站点列表 | 代理列表 |
 
 ### 外观
@@ -274,7 +274,7 @@
 | --- | --- |
 | `login.password` | 口令摘要，不返回前端；留空表示不修改 |
 | `apiKey` | 生成后可用于接口鉴权，视为敏感值 |
-| `jwtKey`、`tokenId` | 签名与会话标识，修改密码或 API Key 后必须轮换 |
+| `jwtKey`、`tokenId` | 签名密钥与会话标识，由服务端维护；凭据变更时轮换 `tokenId` |
 | `qbPassword`、`bgmAppSecret`、`bgmRefreshToken`、`githubToken` | 第三方凭据，不写入日志与错误响应 |
 | `ipWhitelist`、`ipWhitelistStr`、`innerIP` | 访问控制，默认关闭，启用后行为不得削弱 |
 | `allowCors` | 默认 `false`，不要为方便调试长期开启 |
