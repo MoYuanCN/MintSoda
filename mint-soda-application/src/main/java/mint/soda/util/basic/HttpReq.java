@@ -2,6 +2,8 @@ package mint.soda.util.basic;
 
 import mint.soda.commons.GsonStatic;
 import mint.soda.commons.MavenUtils;
+import mint.soda.commons.URLUtils;
+import cn.hutool.core.io.IoUtil;
 import mint.soda.entity.Config;
 import mint.soda.entity.web.Header;
 import mint.soda.util.other.ConfigUtil;
@@ -16,9 +18,16 @@ import cn.hutool.http.HttpResponse;
 import cn.hutool.http.cookie.GlobalCookieManager;
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.net.*;
+import java.nio.charset.Charset;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 @Slf4j
 public class HttpReq {
@@ -175,6 +184,60 @@ public class HttpReq {
             // 解析失败也不能回显原始地址。
         }
         return "[URL]";
+    }
+
+    /** 外部资源逐跳校验后再连接。跳转时重新选择代理，不转发原始参数、Cookie 与请求头。 */
+    public static <T> T verifiedGet(HttpRequest request, Function<HttpResponse, T> reader) {
+        return verifiedGet(request, null, reader);
+    }
+
+    public static <T> T verifiedGet(HttpRequest request, Consumer<HttpRequest> configure, Function<HttpResponse, T> reader) {
+        for (int redirects = 0; ; redirects++) {
+            URLUtils.verify(request.getUrl());
+            if (configure != null) configure.accept(request);
+            try (HttpResponse response = request.setFollowRedirects(false).disableCookie().executeAsync()) {
+                int status = response.getStatus();
+                if (status != 301 && status != 302 && status != 303 && status != 307 && status != 308) {
+                    return reader.apply(response);
+                }
+                Assert.isTrue(redirects < 5, "重定向次数过多");
+                String location = Assert.notBlank(response.header("Location"), "重定向地址为空");
+                String next;
+                try {
+                    next = URI.create(getUrl(response)).resolve(location).toString();
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException("重定向地址无效");
+                }
+                URLUtils.verify(next);
+                request = get(next);
+            }
+        }
+    }
+
+    /** 限制解压后的实际字节数，不能只依赖响应头声明的大小。 */
+    public static String readText(HttpResponse response, int limit) {
+        Assert.isTrue(response.contentLength() <= limit, "响应内容过大");
+        try {
+            byte[] bytes = response.bodyStream().readNBytes(limit + 1);
+            Assert.isTrue(bytes.length <= limit, "响应内容过大");
+            return new String(bytes, Charset.forName(response.charset()));
+        } catch (IOException e) {
+            throw new IllegalStateException("读取响应失败");
+        }
+    }
+
+    public static void saveLimited(HttpResponse response, File target, long limit) {
+        long length = response.contentLength();
+        Assert.isTrue(length <= limit, "下载文件过大");
+        try (OutputStream output = Files.newOutputStream(target.toPath())) {
+            long written = IoUtil.copy(response.bodyStream(), output, 8192, limit + 1, null);
+            Assert.isTrue(written > 0 && written <= limit, "下载文件大小异常");
+            if (length >= 0 && !response.isGzip() && !response.isDeflate()) {
+                Assert.isTrue(written == length, "下载文件不完整");
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("文件下载失败");
+        }
     }
 
     public static void assertStatus(HttpResponse response) {

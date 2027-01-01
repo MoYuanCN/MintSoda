@@ -8,8 +8,7 @@ import mint.soda.entity.Config;
 import mint.soda.entity.GitInfo;
 import mint.soda.entity.Login;
 import mint.soda.entity.ProxyTest;
-import mint.soda.entity.web.Result;
-import mint.soda.entity.web.ResultCode;
+import mint.soda.commons.URLUtils;
 import mint.soda.start.BaseStart;
 import mint.soda.util.basic.HttpReq;
 import mint.soda.util.other.ConfigUtil;
@@ -17,14 +16,12 @@ import mint.soda.util.other.TorrentUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.bean.copier.CopyOptions;
 import cn.hutool.core.codec.Base64;
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.hutool.http.HttpRequest;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
 import org.springframework.boot.info.GitProperties;
 import org.springframework.stereotype.Service;
@@ -35,7 +32,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-@Slf4j
 @Service
 public class ConfigService {
 
@@ -209,33 +205,13 @@ public class ConfigService {
     public ProxyTest testProxy(String url, Config config) {
         url = Base64.decodeStr(url);
 
-        log.debug("代理测试 {}", url);
-
-        HttpRequest httpRequest = HttpReq.get(url);
-        HttpReq.setProxy(httpRequest, config);
-
-        ProxyTest proxyTest = new ProxyTest();
-        Result<ProxyTest> result = Result.success(proxyTest);
-
-        long start = LocalDateTimeUtil.toEpochMilli(LocalDateTimeUtil.now());
-        try {
-            httpRequest
-                    .then(res -> {
-                        int status = res.getStatus();
-                        proxyTest.setStatus(status);
-
-                        String title = Jsoup.parse(res.body())
-                                .title();
-                        proxyTest.setTitle(title);
-                    });
-        } catch (Exception e) {
-            result.setMessage(e.getMessage())
-                    .setCode(ResultCode.HTTP_INTERNAL_ERROR);
-        }
-
-        long end = LocalDateTimeUtil.toEpochMilli(LocalDateTimeUtil.now());
-        proxyTest.setTime(end - start);
-        return proxyTest;
+        URLUtils.verify(url);
+        HttpRequest request = HttpReq.get(url);
+        long start = System.nanoTime();
+        ProxyTest result = HttpReq.verifiedGet(request, req -> HttpReq.setProxy(req, config), response -> new ProxyTest()
+                .setStatus(response.getStatus())
+                .setTitle(Jsoup.parse(HttpReq.readText(response, 2 * 1024 * 1024)).title()));
+        return result.setTime((System.nanoTime() - start) / 1_000_000L);
     }
 
     public Boolean downloadLoginTest(Config config) {

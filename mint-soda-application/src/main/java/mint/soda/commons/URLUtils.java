@@ -43,7 +43,13 @@ public class URLUtils {
 
         Assert.isTrue(ReUtil.contains(regex, s), "错误的链接");
 
-        URL url = URLUtil.url(s);
+        URL url;
+        try {
+            url = URLUtil.url(s);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("错误的链接");
+        }
+        Assert.isTrue(url.getUserInfo() == null, "链接不能包含认证信息");
 
         String host = url.getHost();
         Assert.notBlank(host, "错误的链接");

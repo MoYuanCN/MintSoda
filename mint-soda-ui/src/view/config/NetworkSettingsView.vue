@@ -142,7 +142,8 @@ const test = () => {
   testError.value = ''
   url.value = target
   testedUrl.value = target
-  testProxy(base64Encode(target), props.config)
+  const {proxy, proxyType, proxyHost, proxyPort, proxyList} = props.config
+  testProxy(base64Encode(target), {proxy, proxyType, proxyHost, proxyPort, proxyList})
       .then(res => {
         testResult.value = res.data || {}
         if (resultOk.value) {
