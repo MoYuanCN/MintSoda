@@ -2,7 +2,7 @@
   <el-dialog append-to-body v-model="visible" :title="$t('batchaddsubscriptions')" width="min(860px, calc(100vw - 24px))" align-center
              :close-on-click-modal="false" :close-on-press-escape="false">
     <el-tabs v-model="activeName" type="card" @tab-remove="closeItemById">
-      <el-tab-pane v-for="item in entries" :key="item.id" :name="item.id" closable>
+      <el-tab-pane v-for="item in entries" :key="item.id" :name="item.id" lazy closable>
         <template #label>
           <span class="batch-tab-label" :title="tabTitle(item)">
             <img v-if="tabCover(item)" class="batch-tab-cover" :src="tabCover(item)" alt="" @error="onTabCoverError($event)"/>
@@ -28,7 +28,7 @@
 
 <script setup>
 import {useI18n} from "vue-i18n"
-import {computed, ref} from 'vue'
+import {computed, nextTick, ref} from 'vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import * as http from '@/js/http.js'
 import AniView from './AniView.vue'
@@ -79,7 +79,7 @@ const onTabCoverError = event => {
   event.target.style.display = 'none'
 }
 
-// 所有条目并发解析，失败只影响当前 tab，其余任务继续执行。
+// 失败只影响当前 tab，其余任务继续执行。
 const load = async item => {
   item.status = 'loading'
   item.error = ''
@@ -101,6 +101,20 @@ const load = async item => {
   }
 }
 
+// 限制同时解析的订阅数，关闭或重新打开弹窗后不再分发旧队列。
+const loadEntries = async () => {
+  const queue = [...entries.value]
+  await nextTick()
+  let next = 0
+  const worker = async () => {
+    while (next < queue.length && visible.value) {
+      const item = queue[next++]
+      if (entries.value.includes(item)) await load(item)
+    }
+  }
+  await Promise.all(Array.from({length: Math.min(4, queue.length)}, worker))
+}
+
 const open = async (items = props.items) => {
   const grouped = new Map()
   items.forEach(value => {
@@ -119,7 +133,7 @@ const open = async (items = props.items) => {
     error: ''
   }))
   activeName.value = entries.value[0]?.id || ''
-  await Promise.allSettled(entries.value.map(load))
+  await loadEntries()
 }
 
 // 手动或单条添加直接传入 RssToAniDTO，并复用相同的加载与确认流程。
@@ -134,7 +148,7 @@ const openRequests = async requests => {
     error: ''
   }))
   activeName.value = entries.value[0]?.id || ''
-  await Promise.allSettled(entries.value.map(load))
+  await loadEntries()
 }
 
 const retry = item => load(item)
