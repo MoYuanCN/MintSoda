@@ -43,14 +43,16 @@ failed=0
 while IFS= read -r sha; do
     [ -n "$sha" ] || continue
     short="${sha:0:8}"
-    while IFS= read -r path; do
-        if printf '%s\n' "$path" | grep -Eq -- "$forbidden_regex"; then
-            printf '提交 %s 包含禁止提交的文件：%s\n' "$short" "$path" >&2
+    while IFS= read -r -d '' path; do
+        if [[ "$path" =~ $forbidden_regex ]]; then
+            printf '提交 %s 包含禁止提交的文件：%q\n' "$short" "$path" >&2
             failed=$((failed + 1))
         fi
-    done < <(git diff-tree --no-commit-id --name-only --diff-filter=ACMR -r "$sha" | grep -E -- "$forbidden_regex" || true)
+    done < <(git diff-tree --root -z --no-commit-id --name-only --diff-filter=ACMR -r "$sha")
 
-    if git show --format= --unified=0 "$sha" | grep '^+' | grep -v '^+++ ' | grep -Eq -- "$secret_regex"; then
+    # 读完整个 diff，避免 grep -q 提前退出造成上游 SIGPIPE，使 pipefail 把命中误判为通过。
+    if git show --no-ext-diff --format= --unified=0 "$sha" | LC_ALL=C grep '^+' | LC_ALL=C grep -v '^+++ ' \
+        | LC_ALL=C grep -E -- "$secret_regex" >/dev/null; then
         printf '提交 %s 的新增内容疑似包含凭据，请移除后重做提交\n' "$short" >&2
         failed=$((failed + 1))
     fi
