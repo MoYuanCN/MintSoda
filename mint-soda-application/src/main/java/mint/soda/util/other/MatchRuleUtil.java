@@ -148,6 +148,22 @@ public final class MatchRuleUtil {
                 && hash.equalsIgnoreCase(record.getInfoHash()) && group.equals(record.getSubgroup()));
     }
 
+    /** 只在实际提交的主组上绑定任务，不改选种键，也不把同一种子的次组当成下载组。 */
+    public static void rememberDownload(Ani ani, Item item, String subgroup) {
+        if (!isReverseHit(ani, item) || StrUtil.hasBlank(item.getInfoHash(), item.getDownloadHash())) return;
+        String primary = item.getReverseMatchSubgroups().getFirst();
+        Set<Double> episodes = new HashSet<>(ItemsUtil.episodeValues(item));
+        synchronized (ani) {
+            if (ani.getReverseMatchAssignments() == null) return;
+            for (ReverseMatchAssignment record : ani.getReverseMatchAssignments()) {
+                if (record != null && primary.equals(record.getSubgroup()) && episodes.contains(record.getEpisode())
+                        && item.getInfoHash().equalsIgnoreCase(record.getInfoHash())) {
+                    record.setDownloadHash(item.getDownloadHash()).setDownloadSubgroup(subgroup);
+                }
+            }
+        }
+    }
+
     /** RSS 和合集共用同一路由；插件按实际字幕组过滤，一个资源只改写和重命名一次。 */
     public static boolean route(Ani ani, Item item, Evaluation result) {
         item.setReverseMatchSubgroups(null).setRevisionV2(false);
@@ -181,6 +197,7 @@ public final class MatchRuleUtil {
                 // 重新建立索引而不是原地修改，避免偏移 +1 时覆盖相邻集的记忆。
                 if (original != current || record.getSubgroupOffset() == null) {
                     record = new ReverseMatchAssignment().setEpisode(episode).setSubgroup(group).setSubgroupOffset(current)
+                            .setDownloadHash(record.getDownloadHash()).setDownloadSubgroup(record.getDownloadSubgroup())
                             .setTitle(record.getTitle()).setInfoHash(record.getInfoHash()).setUpdatedAt(record.getUpdatedAt());
                 }
                 records.put(new AssignmentKey(episode, group), record);
@@ -208,6 +225,7 @@ public final class MatchRuleUtil {
             boolean upgrade = StrUtil.isNotBlank(value.getInfoHash()) && RenameUtil.isV2Release(value.getTitle())
                     && !RenameUtil.isV2Release(current.getTitle());
             boolean reset = "".equals(value.getInfoHash()) && Objects.equals(value.getUpdatedAt(), current.getUpdatedAt());
+            if (reset) value.setDownloadHash(null).setDownloadSubgroup(null);
             if (upgrade || reset) records.putLast(key, value);
         });
         updateAssignments(draft, records);

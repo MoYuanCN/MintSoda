@@ -40,6 +40,10 @@ public class Item implements Serializable {
     @Schema(description = "infoHash")
     private String infoHash;
 
+    /** 下载器确认的任务哈希，RSS 的种子标识可能只是文件名或链接摘要。 */
+    @Schema(hidden = true)
+    private transient String downloadHash;
+
     /**
      * 集数
      */

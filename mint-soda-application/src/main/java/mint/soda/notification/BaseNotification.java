@@ -11,7 +11,6 @@ import mint.soda.util.other.ConfigUtil;
 import mint.soda.util.other.ItemsUtil;
 import mint.soda.util.other.RenameUtil;
 import mint.soda.util.other.NotificationStatusUtil;
-import mint.soda.util.other.TemplateVariables;
 import cn.hutool.core.lang.Opt;
 import cn.hutool.core.lang.func.Func1;
 import cn.hutool.core.text.StrFormatter;
@@ -121,7 +120,7 @@ public interface BaseNotification {
         );
 
         // 标题、字幕组、季、TMDB 与日期由统一模板变量处理。
-        notificationTemplate = TemplateVariables.from(ani).apply(notificationTemplate);
+        notificationTemplate = NotificationStatusUtil.variables(ani).apply(notificationTemplate);
 
         notificationTemplate = RenameUtil.replaceField(notificationTemplate, ani, list);
 

@@ -310,8 +310,9 @@ public class DownloadService {
                 settledItems, submittedItems, torrentListAvailable);
         if (isCompleted(ani, items, completion, autoDisabledMode, totalEpisodeNumber)) {
             log.info("{} 第 {} 季 共 {} 集 已全部下载完成, 自动停止订阅", title, season, totalEpisodeNumber);
-            NotificationUtil.send(CONFIG, ani,
-                    NotificationStatusUtil.text(NotificationStatusEnum.COMPLETED, ani, title, ""),
+            Ani summary = NotificationStatusUtil.summary(ani, items);
+            NotificationUtil.send(CONFIG, summary,
+                    NotificationStatusUtil.text(NotificationStatusEnum.COMPLETED, summary, title, ""),
                     NotificationStatusEnum.COMPLETED);
             ani.setEnable(false);
             AniUtil.sync();
@@ -627,13 +628,13 @@ public class DownloadService {
     /**
      * 下载
      *
-     * @param ani         订阅
+     * @param subscription 订阅
      * @param item        资源项
      * @param savePath    保存位置
      * @param torrentFile 种子文件
      */
-    public void download(Ani ani, Item item, String savePath, File torrentFile) {
-        ani = ObjectUtil.clone(ani);
+    public void download(Ani subscription, Item item, String savePath, File torrentFile) {
+        Ani ani = ObjectUtil.clone(subscription);
 
         String name = item.getReName();
         Boolean master = item.getMaster();
@@ -665,14 +666,17 @@ public class DownloadService {
         name = intercept.name();
 
         // 事件文案由设置中的状态模板决定，未自定义时使用默认文案。
-        String text = NotificationStatusUtil.text(NotificationStatusEnum.DOWNLOAD_START, ani,
+        Ani notification = MatchRuleUtil.isReverseEnabled(subscription)
+                ? NotificationStatusUtil.withSubgroup(subscription, subgroup) : ani;
+        String text = NotificationStatusUtil.text(NotificationStatusEnum.DOWNLOAD_START, notification,
                 name, master ? "" : "备用RSS");
-        NotificationUtil.send(CONFIG, ani, text, NotificationStatusEnum.DOWNLOAD_START);
+        NotificationUtil.send(CONFIG, notification, text, NotificationStatusEnum.DOWNLOAD_START);
 
         Integer downloadRetry = CONFIG.getDownloadRetry();
         for (int i = 1; i <= downloadRetry; i++) {
             try {
                 if (TorrentUtil.download(ani, item, savePath, torrentFile)) {
+                    MatchRuleUtil.rememberDownload(subscription, item, subgroup);
                     trackAddedTorrent(item, savePath, torrentFile);
                     PluginHooks.downloadEvent(PluginHook.DownloadEvent.ADDED, ani,
                             PluginHooks.downloadSnapshot(ani,
@@ -693,8 +697,8 @@ public class DownloadService {
         FileUtil.del(torrentFile);
 
         log.error("{} 添加失败，疑似为坏种", name);
-        NotificationUtil.send(CONFIG, ani,
-                NotificationStatusUtil.text(NotificationStatusEnum.ERROR, ani, name, ""),
+        NotificationUtil.send(CONFIG, notification,
+                NotificationStatusUtil.text(NotificationStatusEnum.ERROR, notification, name, ""),
                 NotificationStatusEnum.ERROR);
         PluginHooks.downloadEvent(PluginHook.DownloadEvent.FAILED, ani,
                 PluginHooks.downloadSnapshot(ani,

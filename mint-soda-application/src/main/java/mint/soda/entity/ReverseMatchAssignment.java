@@ -35,6 +35,12 @@ public class ReverseMatchAssignment implements Serializable {
     @Schema(description = "已选种子的 infoHash，旧记录缺失时在下次匹配补齐")
     private String infoHash;
 
+    @Schema(description = "实际提交的主组对应的 qBittorrent 任务哈希，仅供通知反查")
+    private String downloadHash;
+
+    @Schema(description = "下载时使用的字幕组，包含插件改写结果")
+    private String downloadSubgroup;
+
     /**
      * 命中时的标题
      */

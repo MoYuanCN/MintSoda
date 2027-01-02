@@ -105,6 +105,10 @@ public class Ani implements Serializable {
     @Schema(description = "字幕组")
     private String subgroup;
 
+    /** 仅供通知副本展示实际处理组，不参与匹配、路径解析或持久化。 */
+    @Schema(hidden = true)
+    private transient String notificationSubgroup;
+
     /**
      * 匹配
      */

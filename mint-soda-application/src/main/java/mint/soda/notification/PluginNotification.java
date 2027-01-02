@@ -67,7 +67,7 @@ public class PluginNotification implements BaseNotification {
                 status.name(),
                 NotificationStatusUtil.label(status),
                 StrUtil.nullToEmpty(ani.getTitle()),
-                StrUtil.nullToEmpty(ani.getSubgroup()),
+                NotificationStatusUtil.subgroup(ani),
                 StrUtil.nullToEmpty(text),
                 String.valueOf(ani.getCurrentEpisodeNumber()),
                 StrUtil.nullToEmpty(cover),

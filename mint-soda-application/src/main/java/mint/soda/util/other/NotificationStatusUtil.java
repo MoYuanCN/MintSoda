@@ -1,12 +1,16 @@
 package mint.soda.util.other;
 
 import mint.soda.entity.Ani;
+import mint.soda.entity.Item;
 import mint.soda.entity.NotificationStatusStyle;
 import mint.soda.enums.NotificationStatusEnum;
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.StrUtil;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 通知状态的展示取数。
@@ -18,6 +22,38 @@ import java.util.Map;
 public final class NotificationStatusUtil {
 
     private NotificationStatusUtil() {
+    }
+
+    /** 通知异步发送，保留原订阅组供下载路径模板使用。 */
+    public static Ani withSubgroup(Ani ani, String group) {
+        Ani snapshot = new Ani();
+        BeanUtil.copyProperties(ani, snapshot);
+        return snapshot.setNotificationSubgroup(group);
+    }
+
+    /** 缺集和订阅完结没有单独的下载任务，只汇总本轮选中条目的实际处理组。 */
+    public static Ani summary(Ani ani, List<Item> items) {
+        if (!MatchRuleUtil.isReverseEnabled(ani)) return ani;
+        String groups = items.stream()
+                .filter(item -> MatchRuleUtil.isReverseHit(ani, item))
+                .map(Item::getSubgroup)
+                .filter(group -> StrUtil.isNotBlank(group) && !MatchRuleUtil.isReverseMarker(group))
+                .distinct()
+                .collect(Collectors.joining("、"));
+        return withSubgroup(ani, StrUtil.blankToDefault(groups, subgroup(ani)));
+    }
+
+    public static String subgroup(Ani ani) {
+        if (StrUtil.isNotBlank(ani.getNotificationSubgroup())) return ani.getNotificationSubgroup();
+        return MatchRuleUtil.isReverseMarker(ani.getSubgroup()) ? "未知字幕组" : StrUtil.nullToEmpty(ani.getSubgroup());
+    }
+
+    public static TemplateVariables variables(Ani ani) {
+        TemplateVariables variables = TemplateVariables.from(ani);
+        if (ani != null && (ani.getNotificationSubgroup() != null || MatchRuleUtil.isReverseMarker(ani.getSubgroup()))) {
+            variables.put("subgroup", subgroup(ani));
+        }
+        return variables;
     }
 
     /**
@@ -98,7 +134,7 @@ public final class NotificationStatusUtil {
                 .replace("${name}", StrUtil.nullToEmpty(name))
                 .replace("${source}", prefix);
         if (ani != null) {
-            result = TemplateVariables.from(ani).apply(result);
+            result = variables(ani).apply(result);
         }
         return result.trim();
     }

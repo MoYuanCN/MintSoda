@@ -589,16 +589,17 @@ public class ItemsUtil {
         Integer season = ani.getSeason();
         String id = ani.getId();
 
+        Ani summary = NotificationStatusUtil.summary(ani, items);
         ArrayList<String> sList = new ArrayList<>();
 
         for (Integer ep : list) {
             String episodeLabel = StrFormatter.format("S{}E{}", String.format("%02d", season), String.format("%02d", ep));
-            String s = NotificationStatusUtil.text(NotificationStatusEnum.OMIT, ani, episodeLabel, "");
             String key = StrFormatter.format("omit:{}:ep-{}", id, ep);
             if (CacheUtils.containsKey(key)) {
                 // 一天内已经提醒过了
                 continue;
             }
+            String s = NotificationStatusUtil.text(NotificationStatusEnum.OMIT, summary, episodeLabel, "");
             log.info(s);
             // 缓存一天 不重复发送
             CacheUtils.put(key, s, TimeUnit.DAYS.toMillis(1));
@@ -609,7 +610,7 @@ public class ItemsUtil {
             return;
         }
 
-        NotificationUtil.send(CONFIG, ani, CollUtil.join(sList, "\n"), NotificationStatusEnum.OMIT);
+        NotificationUtil.send(CONFIG, summary, CollUtil.join(sList, "\n"), NotificationStatusEnum.OMIT);
     }
 
     public static int currentEpisodeNumber(Ani ani, List<Item> items) {

@@ -202,14 +202,17 @@ public class qBittorrent implements BaseDownload {
         // 轮询确认任务已出现在下载器中：命中即返回，避免固定等待。
         for (int i = 0; i < 10; i++) {
             List<TorrentsInfo> torrentsInfos = TorrentUtil.refreshTorrentsInfos();
-            Optional<TorrentsInfo> optionalTorrentsInfo = torrentsInfos
-                    .stream()
-                    .filter(torrentsInfo ->
-                            torrentsInfo.getHash().equals(hash) ||
-                                    torrentsInfo.getName().equals(name)
-                    )
-                    .findFirst();
-            if (optionalTorrentsInfo.isPresent()) {
+            if (torrentsInfos.stream().anyMatch(task -> hash.equalsIgnoreCase(task.getHash()))) {
+                item.setDownloadHash(hash);
+                return true;
+            }
+            List<TorrentsInfo> named = torrentsInfos.stream().filter(task -> name.equals(task.getName())).toList();
+            if (!named.isEmpty()) {
+                // 保留按名称确认添加的兼容行为，只有目录和组标签都能唯一对应时才记录实际哈希。
+                List<TorrentsInfo> matching = named.stream()
+                        .filter(task -> savePath.equals(task.getSavePath()) && task.getTagList().contains(item.getSubgroup()))
+                        .toList();
+                if (matching.size() == 1) item.setDownloadHash(matching.getFirst().getHash());
                 return true;
             }
             ThreadUtil.sleep(i < 2 ? 500 : 1000);
