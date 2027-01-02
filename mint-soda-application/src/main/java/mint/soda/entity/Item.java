@@ -88,6 +88,13 @@ public class Item implements Serializable {
     @Schema(description = "字幕组")
     private String subgroup;
 
+    @Schema(description = "反匹配命中的全部字幕组，按本地、全局规则顺序去重")
+    private List<String> reverseMatchSubgroups;
+
+    /** 单集反匹配修正版，下载判重时不得把普通版当成同一份文件。 */
+    @Schema(hidden = true)
+    private transient boolean reverseV2;
+
     /**
      * 发布该条目的 RSS 地址集合（主 RSS 与备用 RSS），仅用于按 RSS 判断完结。
      * 接口序列化走 Gson，transient 字段不会出现在预览结果中。

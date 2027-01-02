@@ -23,6 +23,10 @@ import java.util.regex.Pattern;
 @Slf4j
 public class RenameUtil {
     private static final Config CONFIG = ConfigUtil.CONFIG;
+    // 识别 01v2、[V2]、第01话 V2 等发布标记，排除 AV2、V20、V2.0 等非修订号。
+    private static final String V2_TOKEN = "(?i)(?<![a-z])v2(?=$|[\\s\\p{Punct}【】（）话話集])(?!\\.\\d)";
+    private static final Pattern RELEASE_V2 = Pattern.compile(V2_TOKEN);
+    private static final Pattern V2_EPISODE = Pattern.compile("(?:^|[\\s._\\[【(第-])(\\d{1,3}(?:\\.5)?)[\\s_]*" + V2_TOKEN);
     private static final Pattern TRAILING_HASH = Pattern.compile("\\[([A-Z]|\\d){8}]$");
     private static final Map<Class<?>, String> FIELD_PLACEHOLDERS = new ConcurrentHashMap<>();
     public static final String REG_STR = "(.*|\\[.*])(( - |Vol |[Ee][Pp]?)\\d+(\\.5)?( ?\\(\\d+\\))?|【\\d+(\\.5)?】|\\[\\d+(\\.5)?( ?\\(\\d+\\))?( ?[vV]\\d)?( ?END)?( ?完)?( ?FIN)?]|第\\d+(\\.5)?[话話集]( - END)?|^\\[TOC].* \\d+|^六四位元字幕组.*★\\d+(\\.5)?★)";
@@ -68,7 +72,9 @@ public class RenameUtil {
     }
 
     public static Boolean rename(Ani ani, Item item) {
-        int offset = ObjectUtil.defaultIfNull(ani.getOffset(), 0) + reverseSubgroupOffset(ani, item.getSubgroup());
+        boolean reverseHit = MatchRuleUtil.isReverseHit(ani, item);
+        int offset = ObjectUtil.defaultIfNull(ani.getOffset(), 0);
+        if (reverseHit) offset += reverseSubgroupOffset(ani, item.getSubgroup());
         int season = ObjectUtil.defaultIfNull(ani.getSeason(), 1);
         String title = ani.getTitle();
         Boolean ova = Boolean.TRUE.equals(ani.getOva());
@@ -106,6 +112,9 @@ public class RenameUtil {
             episodeRange = parseEpisodeRange(itemTitle);
             if (episodeRange == null) {
                 e = ReUtil.get(REG_STR, itemTitle, 2);
+                if (StrUtil.isBlank(e) && reverseHit) {
+                    e = ReUtil.get(V2_EPISODE, itemTitle, 1);
+                }
             }
         }
 
@@ -181,12 +190,28 @@ public class RenameUtil {
         return true;
     }
 
+    public static boolean isV2Release(String title) {
+        return title != null && RELEASE_V2.matcher(title).find();
+    }
+
+    /** 保留版本标记，避免旧任务占用同名目标。 */
+    static String v2FileName(String name) {
+        if (StrUtil.isBlank(name) || isV2Release(name)) return name;
+        String suffix = " [V2]";
+        int limit = ObjectUtil.defaultIfNull(CONFIG.getMaxFileNameBytes(), 0);
+        if (limit <= 0) return name + suffix;
+        if (limit <= suffix.length()) return truncateFileName("V2 " + name, limit);
+        return truncateFileName(name, limit - suffix.length()) + suffix;
+    }
+
     /**
      * 按 UTF-8 字节数截取主文件名，配置为空或小于等于 0 时不截断。
      */
     private static String truncateFileName(String name) {
-        Integer configured = CONFIG.getMaxFileNameBytes();
-        int limit = configured == null ? 0 : configured;
+        return truncateFileName(name, ObjectUtil.defaultIfNull(CONFIG.getMaxFileNameBytes(), 0));
+    }
+
+    private static String truncateFileName(String name, int limit) {
         if (limit <= 0 || name == null) {
             return name;
         }

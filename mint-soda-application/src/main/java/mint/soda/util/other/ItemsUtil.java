@@ -17,6 +17,7 @@ import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.text.StrFormatter;
 import cn.hutool.core.util.*;
+import cn.hutool.crypto.SecureUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.w3c.dom.*;
 
@@ -155,37 +156,34 @@ public class ItemsUtil {
     public static List<Item> getItems(Ani ani) {
         String url = ani.getUrl();
         String subgroup = StrUtil.blankToDefault(ani.getSubgroup(), "未知字幕组");
-        List<Item> items = new ArrayList<>(ItemsUtil.getItems(ani, url, subgroup));
-        for (Item item : items) {
-            item.setMaster(true)
-                    .setRssSources(new ArrayList<>(List.of(StrUtil.nullToEmpty(url))));
-        }
-
-        if (!Boolean.TRUE.equals(CONFIG.getStandbyRss())) {
-            items.sort(Comparator.comparingDouble(Item::getEpisode));
-            return items;
-        }
-
-        List<StandbyRss> standbyRssList = Optional.ofNullable(ani.getStandbyRssList()).orElseGet(List::of);
+        List<Item> items = new ArrayList<>(readSource(ani, url, subgroup, true));
+        List<StandbyRss> standbyRssList = Boolean.TRUE.equals(CONFIG.getStandbyRss())
+                ? Optional.ofNullable(ani.getStandbyRssList()).orElseGet(List::of) : List.of();
         for (StandbyRss rss : standbyRssList) {
             subgroup = StrUtil.blankToDefault(rss.getLabel(), "未知字幕组");
             // 只需替换集数偏移，浅拷贝避免每个备用 RSS 都序列化整个订阅对象。
             Ani clone = new Ani();
             BeanUtil.copyProperties(ani, clone);
             clone.setOffset(rss.getOffset());
-            List<Item> standbyItems = ItemsUtil.getItems(clone, rss.getUrl(), subgroup);
-            for (Item item : standbyItems) {
-                item.setMaster(false)
-                        .setRssSources(new ArrayList<>(List.of(StrUtil.nullToEmpty(rss.getUrl()))));
-            }
-            items.addAll(standbyItems);
+            items.addAll(readSource(clone, rss.getUrl(), subgroup, false));
         }
-        // 多字幕组共存模式
-        Boolean coexist = CONFIG.getCoexist();
-        if (coexist) {
-            items = mergeItems(items, Item::getReName);
-        } else {
-            items = mergeItems(items, it -> it.getEpisode().toString());
+        // 未命中后继续普通匹配或直接放行的条目不能参与选种。
+        List<Item> candidates = MatchRuleUtil.isReverseEnabled(ani)
+                ? items.stream().filter(item -> MatchRuleUtil.isReverseHit(ani, item)).toList() : List.of();
+        if (!candidates.isEmpty()) {
+            Set<Item> selected = Collections.newSetFromMap(new IdentityHashMap<>());
+            boolean changed;
+            synchronized (ani) {
+                var previous = ani.getReverseMatchAssignments();
+                selected.addAll(MatchRuleUtil.selectReverseTorrents(ani, candidates));
+                changed = previous != ani.getReverseMatchAssignments();
+            }
+            items.removeIf(item -> MatchRuleUtil.isReverseHit(ani, item) && !selected.contains(item));
+            if (changed && AniUtil.ANI_LIST.stream().anyMatch(it -> it == ani)) AniUtil.sync();
+        }
+        if (!candidates.isEmpty() || Boolean.TRUE.equals(CONFIG.getStandbyRss())) {
+            items = Boolean.TRUE.equals(CONFIG.getCoexist())
+                    ? mergeItems(items, Item::getReName) : mergeItems(items, Item::getEpisode);
         }
         items.sort(Comparator.comparingDouble(Item::getEpisode));
         return items;
@@ -229,6 +227,12 @@ public class ItemsUtil {
      * @return 视频列表
      */
     public static List<Item> getItems(Ani ani, String rssUrl, String subgroupName) {
+        // 推断字幕组和自动偏移时还不知道最终集数，不能写入种子记忆。
+        List<Item> items = readSource(ani, rssUrl, subgroupName, true);
+        return mergeItems(items, Item::getEpisode);
+    }
+
+    private static List<Item> readSource(Ani ani, String rssUrl, String subgroupName, boolean master) {
         String xml = getRss(rssUrl);
 
         List<Item> items = new ArrayList<>();
@@ -241,10 +245,6 @@ public class ItemsUtil {
         if (channel == null) throw new IllegalArgumentException("RSS 缺少 channel 节点");
         NodeList childNodes = channel.getChildNodes();
 
-        // 反匹配命中的条目与目标字幕组，等解析出集数后再写入路由记录。
-        Map<Item, String> reverseTargets = new IdentityHashMap<>();
-        // 本轮是否新增了反匹配路由记录，结束时统一写盘。
-        boolean assignmentChanged = false;
         for (int i = childNodes.getLength() - 1; i >= 0; i--) {
             Node item = childNodes.item(i);
             String nodeName = item.getNodeName();
@@ -345,11 +345,15 @@ public class ItemsUtil {
                 continue;
             }
 
-            if (StrUtil.isBlank(infoHash)) {
-                infoHash = FileUtil.mainName(torrent);
+            MatchRuleUtil.Evaluation match = MatchRuleUtil.evaluate(ani, itemTitle, subgroupName);
+            if (!match.accepted()) continue;
+            if (match.reverseMatched()) {
+                infoHash = reverseTorrentId(torrent, infoHash);
+            } else {
+                // 普通订阅沿用原来的种子缓存键，不因开启其他订阅的反匹配而改变。
+                if (StrUtil.isBlank(infoHash)) infoHash = FileUtil.mainName(torrent);
+                infoHash = URLUtil.decode(infoHash.toLowerCase());
             }
-
-            infoHash = URLUtil.decode(infoHash.toLowerCase());
             infoHash = FileUtil.cleanInvalid(infoHash);
             if (StrUtil.isBlank(infoHash)) continue;
 
@@ -374,22 +378,12 @@ public class ItemsUtil {
                     .setFormatSize(formatSize)
                     .setPubDate(pubDate);
 
-            MatchRuleUtil.Evaluation match = MatchRuleUtil.evaluate(ani, addNewItem.getTitle(), subgroupName);
-            if (!match.accepted()) {
-                continue;
-            }
-            addNewItem.setSubgroup(match.subgroup());
-            // 集数要等重命名解析后才可知，这里先记录目标字幕组。
-            if (match.reverseMatched()) {
-                reverseTargets.put(addNewItem, match.subgroup());
-            }
-            if (!PluginHooks.accepts(ani, addNewItem)) {
-                continue;
-            }
+            if (match.reverseMatched()) addNewItem.setMaster(master);
+            if (!MatchRuleUtil.route(ani, addNewItem, match)) continue;
             matched++;
             // 改写发生在过滤之后、重命名之前，改后的字幕组会进入标签与保存路径。
             PluginHooks.transform(ani, addNewItem);
-            items.add(addNewItem);
+            items.add(addNewItem.setMaster(master).setRssSources(List.of(rssUrl)));
         }
 
         items = items.stream()
@@ -402,29 +396,47 @@ public class ItemsUtil {
                     }
                     return false;
                 })
-                // 同一集按发布时间从早到晚排序，去重时保留最后发布的条目。
-                .sorted(Comparator.comparingDouble(Item::getEpisode)
-                        .thenComparingLong(it -> Optional.of(it)
-                                .map(Item::getPubDate)
-                                .map(Date::getTime)
-                                .orElse(0L))
-                )
                 .toList();
-        // 集数在重命名阶段才解析，命中结果此时才能按集数记录。
-        for (Map.Entry<Item, String> entry : reverseTargets.entrySet()) {
-            assignmentChanged |= MatchRuleUtil.rememberAssignment(ani, entry.getKey(), entry.getValue());
-        }
-        if (assignmentChanged) {
-            // 反匹配路由记录随订阅持久化，刷新结束后仍能保留已命中的字幕组。
-            AniUtil.sync();
-        }
-        List<Item> result = CollUtil.distinct(items, item -> item.getEpisode().toString(), true);
+        List<Item> result = deduplicateSource(ani, items);
         // 空订阅源在未放送时没有条目，属正常情况；仅有条目却被全部过滤时才记录，便于排查规则问题。
         if (result.isEmpty() && parsed > 0) {
             log.warn("RSS 未得到可用条目 {}：原始条目 {} 条，规则与插件通过 {} 条，集数解析成功 {} 条",
-                    rssUrl, parsed, matched, items.size());
+                    HttpReq.safeUrl(rssUrl), parsed, matched, items.size());
         }
         return result;
+    }
+
+    private static String reverseTorrentId(String torrent, String infoHash) {
+        if (ReUtil.contains(StringEnum.MAGNET_REG, torrent)) {
+            infoHash = ReUtil.get(StringEnum.MAGNET_REG, torrent, 1);
+        }
+        if (StrUtil.isBlank(infoHash)) {
+            // 仅靠接口名无法区分 /download?id=… 形式的种子，查询参数不能明文写入记忆。
+            infoHash = FileUtil.mainName(StrUtil.subBefore(torrent, "?", false));
+            if (torrent.contains("?") && !ReUtil.isMatch("(?i)[a-f0-9]{40}|[a-z2-7]{32}|[a-f0-9]{64}", infoHash)) {
+                infoHash = SecureUtil.sha256(torrent);
+            }
+        }
+        return URLUtil.decode(infoHash.trim()).toLowerCase(Locale.ROOT);
+    }
+
+    private static List<Item> deduplicateSource(Ani ani, List<Item> items) {
+        List<Item> ordinary = new ArrayList<>();
+        List<Item> reverse = new ArrayList<>();
+        for (Item item : items) {
+            if (MatchRuleUtil.isReverseHit(ani, item)) reverse.add(item);
+            else ordinary.add(item);
+        }
+        // 普通条目按原发布时间顺序覆盖同集，时间相同也不以哈希或版本号决定胜负。
+        ordinary.sort(Comparator.comparingDouble(Item::getEpisode)
+                .thenComparingLong(it -> it.getPubDate() == null ? 0L : it.getPubDate().getTime()));
+        List<Item> result = CollUtil.distinct(ordinary, item -> item.getEpisode().toString(), true);
+        if (reverse.isEmpty()) return result;
+        reverse.sort(Comparator.comparingDouble(Item::getEpisode)
+                .thenComparing(Item::getPubDate, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(Item::getInfoHash));
+        reverse.addAll(result);
+        return reverse;
     }
 
     /**
@@ -605,7 +617,8 @@ public class ItemsUtil {
                     .orElse(0);
         }
         if (items.stream().noneMatch(ItemsUtil::isCollection)) {
-            return items.size();
+            if (items.stream().noneMatch(item -> MatchRuleUtil.isReverseHit(ani, item))) return items.size();
+            return (int) items.stream().map(Item::getEpisode).distinct().count();
         }
         // 合集条目覆盖多集，按实际覆盖的集数计数。
         return (int) items.stream()

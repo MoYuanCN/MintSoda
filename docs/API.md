@@ -132,14 +132,15 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | --- | --- | --- |
 | `/api/listAni` | POST | 订阅列表；`?sort=` 可临时指定排序 |
 | `/api/addAni` | POST | 添加订阅；`?override=` 控制同名冲突 |
-| `/api/setAni` | POST | 修改订阅 |
+| `/api/setAni` | POST | 修改订阅；保留已记住的反匹配种子，允许预览选出的同集同目标组 V2 替换普通版。解除选择时将对应记录的 `infoHash` 显式设为 `""`，保留原 `updatedAt`。省略字段不会清空记忆 |
 | `/api/deleteAni` | POST | 删除订阅；`?deleteFiles=` 同时删除文件与任务 |
 | `/api/batchEnable` | POST | 批量启用 / 停用；`?value=` |
 | `/api/refreshAll` | POST | 刷新全部订阅 |
 | `/api/refreshAni` | POST | 刷新单条订阅，请求体 `{"id":"..."}` |
 | `/api/updateTotalEpisodeNumber` | POST | 更新总集数；`?force=` |
 | `/api/rssToAni` | POST | 将 RSS 解析为订阅草稿 |
-| `/api/previewAni` | POST | 预览订阅的条目 |
+| `/api/testReverseMatch` | POST | 需登录，提交 `titles`（最多 100 条，每条 1024 字符）、`rules`（最多 500 条 `pattern` + `subgroup`）、`includeGlobal`（可选）。返回与标题顺序对应的字幕组二维数组，未命中为 `[]`；不执行插件或下载 |
+| `/api/previewAni` | POST | 预览订阅条目，支持内网 RSS；仅开启反匹配时返回包含所选种子 `infoHash` 的 `reverseMatchAssignments`（预览不写入订阅文件），命中条目带 `reverseMatchSubgroups` 数组，`subgroup` 为实际处理组 |
 | `/api/downloadPath` | POST | 计算订阅的下载位置 |
 | `/api/importAni` | POST | 导入订阅数据 |
 | `/api/refreshCover` | POST | 刷新封面 |
@@ -167,7 +168,7 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | 接口 | 方法 | 说明 |
 | --- | --- | --- |
 | `/api/startCollection` | POST | 开始下载合集 |
-| `/api/previewCollection` | POST | 合集预览 |
+| `/api/previewCollection` | POST | 合集预览；命中条目带 `reverseMatchSubgroups` 数组，同一文件只返回一次 |
 | `/api/collectionDownloadPath` | POST | 计算合集下载位置 |
 | `/api/getCollectionSubgroup` | POST | 推断合集字幕组 |
 | `/api/deleteTorrent` | POST | 删除缓存种子（`?id=` + `?hash=`，多个哈希用逗号分隔） |

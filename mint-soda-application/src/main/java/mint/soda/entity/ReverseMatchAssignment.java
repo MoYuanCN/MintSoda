@@ -29,6 +29,9 @@ public class ReverseMatchAssignment implements Serializable {
     @Schema(description = "目标字幕组")
     private String subgroup;
 
+    @Schema(description = "已选种子的 infoHash，旧记录缺失时在下次匹配补齐")
+    private String infoHash;
+
     /**
      * 命中时的标题
      */

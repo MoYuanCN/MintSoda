@@ -9,6 +9,7 @@ import mint.soda.plugin.PluginHook;
 import mint.soda.plugin.PluginHooks;
 import mint.soda.util.other.AniUtil;
 import mint.soda.util.other.ConfigUtil;
+import mint.soda.util.other.MatchRuleUtil;
 import mint.soda.util.other.NotificationStatusUtil;
 import mint.soda.util.other.NotificationUtil;
 import mint.soda.util.other.TorrentUtil;
@@ -64,7 +65,7 @@ public final class DownloadNotifier {
         }
         Ani ani = aniOpt.get();
 
-        String subgroup = resolveSubgroup(ani, tags);
+        String subgroup = resolveSubgroup(ani, tags, torrentsInfo.getHash());
         ani.setSubgroup(subgroup);
 
         String source = tags.contains(TorrentsTagEnum.STANDBY_RSS.getValue()) ? "备用RSS" : "";
@@ -89,15 +90,15 @@ public final class DownloadNotifier {
     /**
      * 备用 RSS 下载的任务用字幕组标签标识来源，标签命中时以标签为准。
      */
-    private static String resolveSubgroup(Ani ani, List<String> tags) {
+    private static String resolveSubgroup(Ani ani, List<String> tags, String hash) {
         Set<String> labels = ani.getStandbyRssList()
                 .stream()
                 .map(StandbyRss::getLabel)
                 .collect(Collectors.toSet());
         String subgroup = tags.stream()
-                .filter(labels::contains)
+                .filter(tag -> labels.contains(tag) || MatchRuleUtil.isRememberedTorrent(ani, hash, tag))
                 .findFirst()
-                .orElse(ani.getSubgroup());
+                .orElse(MatchRuleUtil.isReverseMarker(ani.getSubgroup()) ? "" : ani.getSubgroup());
         return StrUtil.blankToDefault(subgroup, "未知字幕组");
     }
 }

@@ -11,6 +11,7 @@ import mint.soda.entity.*;
 import mint.soda.entity.dto.IdDTO;
 import mint.soda.entity.dto.ImportAniDataDTO;
 import mint.soda.entity.dto.GlobalRuleSyncDTO;
+import mint.soda.entity.dto.ReverseMatchTestDTO;
 import mint.soda.entity.torrent.TorrentsInfo;
 import mint.soda.enums.AniSortTypeEnum;
 import mint.soda.plugin.PluginManager;
@@ -33,6 +34,8 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.util.*;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 @Slf4j
 @Service
@@ -165,7 +168,11 @@ public class AniService {
         //  移动种子
         File torrentDir = TorrentUtil.getTorrentDir(first.get());
         String[] ignoreProperties = new String[]{"currentEpisodeNumber", "lastDownloadTime"};
-        BeanUtil.copyProperties(ani, first.get(), ignoreProperties);
+        Ani current = first.get();
+        synchronized (current) {
+            MatchRuleUtil.mergeAssignments(current, ani);
+            BeanUtil.copyProperties(ani, current, ignoreProperties);
+        }
         File newTorrentDir = TorrentUtil.getTorrentDir(first.get());
         if (!torrentDir.equals(newTorrentDir)) {
             FileUtil.mkdir(newTorrentDir);
@@ -539,11 +546,38 @@ public class AniService {
         });
     }
 
+    /** 测试区使用正式的 Java 规则判定，不请求 RSS、不触发插件或写入路由记录。 */
+    public List<List<String>> testReverseMatch(ReverseMatchTestDTO request) {
+        List<String> titles = request.getTitles();
+        List<ReverseMatchRule> rules = request.getRules();
+        Assert.isTrue(titles != null && !titles.isEmpty() && titles.size() <= 100
+                && titles.stream().allMatch(title -> StrUtil.isNotBlank(title) && title.length() <= 1024),
+                "每次可测试 1 至 100 个标题，每个标题最多 1024 个字符");
+        Assert.isTrue(rules != null && rules.size() <= 500, "每次最多测试 500 条规则");
+        for (ReverseMatchRule rule : rules) {
+            Assert.isTrue(rule != null && StrUtil.isAllNotBlank(rule.getPattern(), rule.getSubgroup())
+                    && !MatchRuleUtil.isReverseMarker(rule.getSubgroup()), "请填写正则和有效的目标字幕组");
+            try {
+                Pattern.compile(rule.getPattern());
+            } catch (PatternSyntaxException e) {
+                throw new IllegalArgumentException("反匹配规则包含无效正则");
+            }
+        }
+        Ani probe = new Ani().setReverseMatchEnabled(true).setReverseMatchRules(rules)
+                .setGlobalReverseMatch(request.isIncludeGlobal()).setReverseMatchMissBehavior("SKIP");
+        return titles.stream().map(title -> MatchRuleUtil.evaluate(probe, title, "").subgroups()).toList();
+    }
+
     public Map<String, Object> previewAni(Ani ani) {
         // 预览请求可能来自旧订阅或只带部分字段，先补齐默认值，避免过滤与缺集检测出现空指针。
         DefaultAniFactory.normalize(ani);
         if (StrUtil.isBlank(ani.getUrl())) {
             throw new IllegalArgumentException("RSS 地址不能为空");
+        }
+        boolean reverseEnabled = MatchRuleUtil.isReverseEnabled(ani);
+        if (reverseEnabled) {
+            AniUtil.ANI_LIST.stream().filter(saved -> Objects.equals(saved.getId(), ani.getId())).findFirst()
+                    .ifPresent(saved -> MatchRuleUtil.mergeAssignments(saved, ani));
         }
         List<Item> items = ItemsUtil.getItems(ani);
 
@@ -573,11 +607,12 @@ public class AniService {
             log.warn("预览未匹配到条目 {} {}", ani.getTitle(), HttpReq.safeUrl(ani.getUrl()));
         }
 
-        return Map.of(
-                "downloadPath", downloadPath,
-                "items", items,
-                "omitList", omitList
-        );
+        Map<String, Object> preview = new LinkedHashMap<>();
+        preview.put("downloadPath", downloadPath);
+        preview.put("items", items);
+        preview.put("omitList", omitList);
+        if (reverseEnabled) preview.put("reverseMatchAssignments", ani.getReverseMatchAssignments());
+        return preview;
     }
 
     public Map<String, Object> downloadPath(Ani ani) {
@@ -637,7 +672,11 @@ public class AniService {
             ani.setCover(cover);
 
             String[] ignoreProperties = new String[]{"id", "currentEpisodeNumber", "lastDownloadTime"};
-            BeanUtil.copyProperties(ani, first.get(), ignoreProperties);
+            Ani current = first.get();
+            synchronized (current) {
+                MatchRuleUtil.mergeAssignments(current, ani);
+                BeanUtil.copyProperties(ani, current, ignoreProperties);
+            }
         }
 
         AniUtil.sync();

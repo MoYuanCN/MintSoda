@@ -10,7 +10,6 @@ import mint.soda.entity.torrent.TorrentsInfo;
 import mint.soda.entity.torrent.qBittorrentTorrentsInfo;
 import mint.soda.enums.TorrentsTagEnum;
 import mint.soda.util.basic.HttpReq;
-import mint.soda.plugin.PluginHooks;
 import mint.soda.util.other.*;
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.collection.CollUtil;
@@ -427,7 +426,7 @@ public class CollectionService {
                     name = CharsetUtil.convert(name, "ISO-8859-1", CharsetUtil.UTF_8);
                     String normalized = normalizePath(ReUtil.replaceAll(name, "[\\\\/]$", ""));
                     Item item = new Item();
-                    return item.setTitle(normalized)
+                    return item.setTitle(normalized).setReName(normalized).setMaster(true)
                             .setLength(lengths[index.getAndIncrement()]);
                 })
                 .filter(item -> {
@@ -437,9 +436,7 @@ public class CollectionService {
                         return false;
                     }
 
-                    MatchRuleUtil.Evaluation match = MatchRuleUtil.evaluate(ani, name, ani.getSubgroup());
-                    if (match.accepted()) item.setSubgroup(match.subgroup());
-                    return match.accepted() && PluginHooks.accepts(ani, name, ani.getSubgroup());
+                    return MatchRuleUtil.route(ani, item, MatchRuleUtil.evaluate(ani, name, ani.getSubgroup()));
                 })
                 .map(item -> {
                     long length = item.getLength();
@@ -450,7 +447,7 @@ public class CollectionService {
                             .setFormatSize(formatSize)
                             .setSubgroup(StrUtil.blankToDefault(item.getSubgroup(), ani.getSubgroup()));
 
-                    RenameUtil.rename(ani, item);
+                    if (!RenameUtil.rename(ani, item)) return null;
 
                     String reName = item.getReName();
 

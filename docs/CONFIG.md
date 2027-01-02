@@ -128,12 +128,12 @@
 | `globalMatch` | `List<String>` | `[]` | 全局匹配规则，格式 `{{字幕组}}:正则` |
 | `enabledGlobalMatch` | `Boolean` | `false` | 添加订阅时默认启用全局匹配 |
 | `importGlobalMatch` | `Boolean` | `false` | 添加订阅时默认导入全局匹配 |
-| `globalReverseMatchRules` | `List<ReverseMatchRule>` | `[]` | 全局反匹配规则，每项含 `id`、`pattern`、`subgroup` |
+| `globalReverseMatchRules` | `List<ReverseMatchRule>` | `[]` | 全局反匹配规则，每项含 `id`、`pattern`、`subgroup`；命中组按本地、全局顺序去重 |
 | `enabledGlobalReverseMatch` | `Boolean` | `false` | 添加订阅时默认启用全局反匹配 |
 | `importGlobalReverseMatch` | `Boolean` | `false` | 添加订阅时默认导入全局反匹配 |
 | `reverseMatchMissBehavior` | `String` | `SKIP` | 反匹配未命中默认行为：`SKIP` 跳过、`NORMAL` 继续普通匹配、`ALLOW` 直接放行；订阅未单独指定时生效 |
 | `standbyRss` | `Boolean` | `true` | 备用RSS |
-| `coexist` | `Boolean` | `false` | 多字幕组共存模式 |
+| `coexist` | `Boolean` | `false` | 多字幕组共存模式，也适用于同一 RSS 内由反匹配识别的不同字幕组；同名目标仍合并 |
 | `subtitleIndependentFolderEnabled` | `Boolean` | `false` | 启用 字幕独立文件夹 |
 | `subtitleIndependentFolderName` | `String` | `Subs` | 字幕独立文件夹 |
 

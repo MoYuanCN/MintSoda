@@ -6,12 +6,19 @@ import mint.soda.entity.Item;
 import mint.soda.entity.ReverseMatchAssignment;
 import mint.soda.entity.ReverseMatchRule;
 import mint.soda.enums.StringEnum;
+import mint.soda.plugin.PluginHooks;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -45,31 +52,23 @@ public final class MatchRuleUtil {
         // 反匹配标记本身不是字幕组，后续判定统一使用占位名。
         String currentSubgroup = plainSubgroup(subgroupName);
         if (reverseEnabled) {
-            List<ReverseMatchRule> localRules = ani.getReverseMatchRules();
-            ReverseMatchRule matched = firstReverseMatch(localRules == null ? List.of() : localRules, title);
-            // 只有显式启用全局反匹配，或用「反匹配」标记订阅时才回落到设置中的全局规则。
-            if (matched == null && (Boolean.TRUE.equals(ani.getGlobalReverseMatch())
-                    || isReverseMarker(ani.getSubgroup()))) {
-                List<ReverseMatchRule> globalRules = CONFIG.getGlobalReverseMatchRules();
-                matched = firstReverseMatch(globalRules == null ? List.of() : globalRules, title);
+            LinkedHashSet<String> targets = new LinkedHashSet<>();
+            if (Boolean.TRUE.equals(ani.getReverseMatchEnabled()) || isReverseMarker(ani.getSubgroup())) {
+                collectTargets(ani.getReverseMatchRules(), title, subgroupName, targets);
             }
-            if (matched != null) {
-                String target = targetSubgroup(matched, currentSubgroup);
-                // 字幕组标记只表达“按反匹配路由”，不提供原始字幕组，因此未配置目标时直接跳过。
-                if ("未知字幕组".equals(target) && isReverseMarker(subgroupName)) {
-                    return Evaluation.reject(target);
-                }
-                return Evaluation.accept(target, true);
+            if (Boolean.TRUE.equals(ani.getGlobalReverseMatch()) || isReverseMarker(ani.getSubgroup())) {
+                collectTargets(CONFIG.getGlobalReverseMatchRules(), title, subgroupName, targets);
             }
-        }
+            if (!targets.isEmpty()) {
+                return new Evaluation(true, targets.getFirst(), List.copyOf(targets));
+            }
 
-        if (reverseEnabled) {
             // 订阅未单独指定时跟随设置中的全局默认。
             String missBehavior = StrUtil.blankToDefault(
                     ani.getReverseMatchMissBehavior(),
                     StrUtil.blankToDefault(CONFIG.getReverseMatchMissBehavior(), "SKIP"));
             if ("ALLOW".equalsIgnoreCase(missBehavior)) {
-                return Evaluation.accept(currentSubgroup, false);
+                return Evaluation.accept(currentSubgroup);
             }
             if (!"NORMAL".equalsIgnoreCase(missBehavior)) {
                 return Evaluation.reject(currentSubgroup);
@@ -86,7 +85,7 @@ public final class MatchRuleUtil {
             if (!globalMatch.isEmpty()) {
                 // A positive global match has higher priority than exclusion rules.
                 return matchesAll(globalMatch, title)
-                        ? Evaluation.accept(currentSubgroup, false)
+                        ? Evaluation.accept(currentSubgroup)
                         : Evaluation.reject(currentSubgroup);
             }
         }
@@ -98,7 +97,7 @@ public final class MatchRuleUtil {
                 && matchesAny(CONFIG.getExclude(), title, currentSubgroup)) {
             return Evaluation.reject(currentSubgroup);
         }
-        return Evaluation.accept(currentSubgroup, false);
+        return Evaluation.accept(currentSubgroup);
     }
 
     /**
@@ -130,98 +129,184 @@ public final class MatchRuleUtil {
         return REVERSE_MATCH_SUBGROUP.equals(value) || REVERSE_MATCH_ALIAS.equalsIgnoreCase(value);
     }
 
-    /**
-     * 记录反匹配命中结果，按集数长效保存。
-     * <p>
-     * 同集数再次命中时覆盖为最新目标字幕组；超过上限时丢弃最旧的记录，
-     * 避免长期运行后订阅文件无限增长。
-     *
-     * @param ani     订阅
-     * @param item    资源项
-     * @param subgroup 命中的目标字幕组
-     * @return 是否新增或更新了记录
-     */
-    public static boolean rememberAssignment(Ani ani, Item item, String subgroup) {
-        if (ani == null || item == null || item.getEpisode() == null || StrUtil.isBlank(subgroup)) {
-            return false;
-        }
-        boolean changed = false;
-        // 合集条目按覆盖的每一集记录，后续单集命中时可复用同一字幕组。
-        for (Double episode : ItemsUtil.episodeValues(item)) {
-            changed |= rememberAssignment(ani, episode, item.getTitle(), subgroup);
-        }
-        return changed;
+    /** 只有本条目实际命中反匹配并通过过滤才参与选种；历史记录、组名和版本号均不能触发。 */
+    public static boolean isReverseHit(Ani ani, Item item) {
+        return item != null && item.getReverseMatchSubgroups() != null
+                && !item.getReverseMatchSubgroups().isEmpty() && isReverseEnabled(ani);
     }
 
-    private static boolean rememberAssignment(Ani ani, double episode, String title, String subgroup) {
-        List<ReverseMatchAssignment> assignments = ani.getReverseMatchAssignments();
-        if (assignments == null) {
-            assignments = new java.util.ArrayList<>();
-            ani.setReverseMatchAssignments(assignments);
-        }
-        ReverseMatchAssignment existing = assignments.stream()
-                .filter(it -> it != null && it.getEpisode() != null && it.getEpisode() == episode)
-                .findFirst()
-                .orElse(null);
-        if (existing != null && subgroup.equals(existing.getSubgroup())) {
+    /** 下载器回调不再持有原条目，必须同时核对任务哈希和目标组，不能只看标签。 */
+    public static boolean isRememberedTorrent(Ani ani, String hash, String group) {
+        if (!isReverseEnabled(ani) || StrUtil.hasBlank(hash, group) || ani.getReverseMatchAssignments() == null) {
             return false;
         }
-        if (existing == null) {
-            existing = new ReverseMatchAssignment().setEpisode(episode);
-            assignments.add(existing);
+        return ani.getReverseMatchAssignments().stream().anyMatch(record -> record != null
+                && hash.equalsIgnoreCase(record.getInfoHash()) && group.equals(record.getSubgroup()));
+    }
+
+    /** RSS 和合集共用同一路由；插件按实际字幕组过滤，一个资源只改写和重命名一次。 */
+    public static boolean route(Ani ani, Item item, Evaluation result) {
+        item.setReverseMatchSubgroups(null).setReverseV2(false);
+        if (!result.accepted()) return false;
+        if (!result.reverseMatched()) {
+            item.setSubgroup(result.subgroup());
+            return PluginHooks.accepts(ani, item);
         }
-        existing.setSubgroup(subgroup)
-                .setTitle(StrUtil.nullToEmpty(title))
-                .setUpdatedAt(System.currentTimeMillis());
-        if (assignments.size() > MAX_ASSIGNMENTS) {
-            assignments.sort(java.util.Comparator.comparingLong(
-                    it -> it.getUpdatedAt() == null ? 0L : it.getUpdatedAt()));
-            while (assignments.size() > MAX_ASSIGNMENTS) {
-                assignments.remove(0);
-            }
+        List<String> accepted = new ArrayList<>();
+        for (String subgroup : result.subgroups()) {
+            item.setSubgroup(subgroup);
+            if (PluginHooks.accepts(ani, item)) accepted.add(subgroup);
         }
+        if (accepted.isEmpty()) return false;
+        item.setSubgroup(accepted.getFirst()).setReverseMatchSubgroups(List.copyOf(accepted));
         return true;
     }
 
-    /**
-     * 查询某集数已保存的目标字幕组。
-     *
-     * @param ani     订阅
-     * @param episode 集数
-     * @return 已保存的字幕组，没有记录时返回空串
-     */
-    public static String storedSubgroup(Ani ani, Double episode) {
-        if (ani == null || episode == null || ani.getReverseMatchAssignments() == null) {
-            return "";
+    private record AssignmentKey(double episode, String subgroup) {}
+
+    private static LinkedHashMap<AssignmentKey, ReverseMatchAssignment> assignmentIndex(Ani ani) {
+        LinkedHashMap<AssignmentKey, ReverseMatchAssignment> records = new LinkedHashMap<>();
+        if (ani.getReverseMatchAssignments() != null) {
+            for (ReverseMatchAssignment record : ani.getReverseMatchAssignments()) {
+                if (record == null || record.getEpisode() == null || StrUtil.isBlank(record.getSubgroup())) continue;
+                records.put(new AssignmentKey(record.getEpisode(), record.getSubgroup().trim()), record);
+            }
         }
-        return ani.getReverseMatchAssignments().stream()
-                .filter(it -> it != null && it.getEpisode() != null && it.getEpisode().equals(episode))
-                .map(ReverseMatchAssignment::getSubgroup)
-                .filter(StrUtil::isNotBlank)
-                .findFirst()
-                .orElse("");
+        return records;
+    }
+
+    /** 编辑和预览使用服务端已有的选择，旧页面缺少记录时不能清空新记忆。 */
+    public static void mergeAssignments(Ani saved, Ani draft) {
+        if (!isReverseEnabled(draft)) {
+            // 关闭反匹配时只保留旧记录，不让普通预览或编辑更新选种。
+            draft.setReverseMatchAssignments(saved.getReverseMatchAssignments());
+            return;
+        }
+        var records = assignmentIndex(saved);
+        assignmentIndex(draft).forEach((key, value) -> {
+            ReverseMatchAssignment current = records.get(key);
+            if (current == null || current.getInfoHash() == null) {
+                records.put(key, value);
+                return;
+            }
+            // 保存预览时允许普通版升级到 V2；旧页面不能反向覆盖新记忆。
+            boolean upgrade = StrUtil.isNotBlank(value.getInfoHash()) && RenameUtil.isV2Release(value.getTitle())
+                    && !RenameUtil.isV2Release(current.getTitle());
+            boolean reset = "".equals(value.getInfoHash()) && Objects.equals(value.getUpdatedAt(), current.getUpdatedAt());
+            if (upgrade || reset) records.putLast(key, value);
+        });
+        updateAssignments(draft, records);
+    }
+
+    private static void updateAssignments(Ani ani, LinkedHashMap<AssignmentKey, ReverseMatchAssignment> records) {
+        while (records.size() > MAX_ASSIGNMENTS) records.pollFirstEntry();
+        List<ReverseMatchAssignment> updated = new ArrayList<>(records.values());
+        if (!Objects.equals(ani.getReverseMatchAssignments(), updated)) ani.setReverseMatchAssignments(updated);
+    }
+
+    private static boolean conflicts(Map<AssignmentKey, ReverseMatchAssignment> records, List<Double> episodes,
+                                     String group, String hash) {
+        for (double episode : episodes) {
+            ReverseMatchAssignment saved = records.get(new AssignmentKey(episode, group));
+            if (saved != null && StrUtil.isNotBlank(saved.getInfoHash()) && !hash.equalsIgnoreCase(saved.getInfoHash())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void remember(LinkedHashMap<AssignmentKey, ReverseMatchAssignment> records,
+                                 AssignmentKey key, Item item, long now) {
+        records.putLast(key, new ReverseMatchAssignment().setEpisode(key.episode()).setSubgroup(key.subgroup())
+                .setInfoHash(item.getInfoHash()).setTitle(StrUtil.nullToEmpty(item.getTitle())).setUpdatedAt(now));
+    }
+
+    /** 先跨主备源选出单目标修正版，再应用普通版记忆，避免先遍历到的旧版锁住这一集。 */
+    private static Map<AssignmentKey, Item> preferV2(List<Item> candidates,
+                                                      LinkedHashMap<AssignmentKey, ReverseMatchAssignment> records,
+                                                      long now) {
+        Map<AssignmentKey, Item> winners = new LinkedHashMap<>();
+        for (Item item : candidates) {
+            List<String> groups = item.getReverseMatchSubgroups();
+            if (groups == null || groups.size() != 1 || item.getEpisode() == null || ItemsUtil.isCollection(item)
+                    || StrUtil.isBlank(item.getInfoHash()) || !RenameUtil.isV2Release(item.getTitle())) continue;
+            AssignmentKey key = new AssignmentKey(item.getEpisode(), groups.getFirst());
+            if (winners.containsKey(key)) continue;
+            ReverseMatchAssignment saved = records.get(key);
+            if (saved != null && StrUtil.isNotBlank(saved.getInfoHash()) && RenameUtil.isV2Release(saved.getTitle())) {
+                // 已选的 V2 优先于其他同级修正版，即使暂时不在源中也不降级。
+                if (!item.getInfoHash().equalsIgnoreCase(saved.getInfoHash())) continue;
+            } else {
+                remember(records, key, item, now);
+            }
+            winners.put(key, item);
+        }
+        return winners;
+    }
+
+    /** 同一目标组和集数：V2 优先，其次保留记忆，最后按来源与发布时间选择。 */
+    static List<Item> selectReverseTorrents(Ani ani, List<Item> candidates) {
+        if (!isReverseEnabled(ani) || candidates.isEmpty()) return candidates;
+        if (candidates.stream().anyMatch(item -> !isReverseHit(ani, item))) {
+            throw new IllegalArgumentException("反匹配选种只接受命中反匹配的条目");
+        }
+        LinkedHashMap<AssignmentKey, ReverseMatchAssignment> records = assignmentIndex(ani);
+        Map<AssignmentKey, Set<String>> sources = new LinkedHashMap<>();
+        Set<AssignmentKey> selectedKeys = new HashSet<>();
+        List<Item> selected = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        Map<AssignmentKey, Item> corrections = preferV2(candidates, records, now);
+        for (Item item : candidates) {
+            List<String> targets = item.getReverseMatchSubgroups();
+            String hash = item.getInfoHash();
+            List<Double> episodes = ItemsUtil.episodeValues(item);
+            if (StrUtil.isBlank(hash) || episodes.isEmpty()) continue;
+            AssignmentKey primary = new AssignmentKey(item.getEpisode(), targets.getFirst());
+            sources.computeIfAbsent(primary, ignored -> new LinkedHashSet<>()).addAll(item.getRssSources());
+            Item correction = corrections.get(primary);
+            if (correction != null && correction != item) continue;
+            if (correction != null) {
+                item.setReverseV2(true).setReName(RenameUtil.v2FileName(item.getReName()));
+            }
+            // 首组已决定实际偏移和文件名。已有记忆优先，不能把被淘汰的版本改派给次组。
+            if (selectedKeys.contains(primary) || conflicts(records, episodes, primary.subgroup(), hash)) continue;
+            selectedKeys.add(primary);
+            List<String> groups = new ArrayList<>();
+            for (String group : targets) {
+                if (!group.equals(primary.subgroup()) && conflicts(records, episodes, group, hash)) continue;
+                groups.add(group);
+                for (double episode : episodes) {
+                    AssignmentKey key = new AssignmentKey(episode, group);
+                    ReverseMatchAssignment saved = records.get(key);
+                    if (saved != null && StrUtil.isNotBlank(saved.getInfoHash())) continue;
+                    remember(records, key, item, now);
+                }
+            }
+            selected.add(item.setReverseMatchSubgroups(List.copyOf(groups)));
+        }
+        // 即使备源发布的是另一个版本，也要保留该集在备源的发布信息。
+        for (Item item : selected) {
+            AssignmentKey key = new AssignmentKey(item.getEpisode(), item.getReverseMatchSubgroups().getFirst());
+            item.setRssSources(new ArrayList<>(sources.get(key)));
+        }
+        // 本轮结束再淘汰，避免长列表把本轮尚未处理的选择提前挤出。
+        updateAssignments(ani, records);
+        return selected;
     }
 
     public static boolean accepts(Ani ani, String title, String subgroupName) {
         return evaluate(ani, title, subgroupName).accepted();
     }
 
-    public static ReverseMatchRule firstReverseMatch(List<ReverseMatchRule> rules, String title) {
-        if (rules == null) return null;
+    private static void collectTargets(List<ReverseMatchRule> rules, String title, String source, Set<String> targets) {
+        if (rules == null) return;
         for (ReverseMatchRule rule : rules) {
-            if (rule != null && StrUtil.isNotBlank(rule.getPattern()) && contains(rule.getPattern(), title)) {
-                return rule;
-            }
+            if (rule == null || StrUtil.isBlank(rule.getPattern())) continue;
+            String target = StrUtil.blankToDefault(rule.getSubgroup(), source);
+            if (isReverseMarker(target) || (isReverseMarker(source) && "未知字幕组".equals(target))) continue;
+            target = StrUtil.blankToDefault(target, "未知字幕组").trim();
+            if (!targets.contains(target) && contains(rule.getPattern(), title)) targets.add(target);
         }
-        return null;
-    }
-
-    private static String targetSubgroup(ReverseMatchRule rule, String fallbackSubgroup) {
-        if (StrUtil.isNotBlank(rule.getSubgroup())) {
-            return rule.getSubgroup();
-        }
-        // 反匹配标记只是开关，不能当作字幕组写入条目。
-        return StrUtil.blankToDefault(plainSubgroup(fallbackSubgroup), "未知字幕组");
     }
 
     /**
@@ -306,13 +391,17 @@ public final class MatchRuleUtil {
         }
     }
 
-    public record Evaluation(boolean accepted, String subgroup, boolean reverseMatched) {
-        private static Evaluation accept(String subgroup, boolean reverseMatched) {
-            return new Evaluation(true, subgroup, reverseMatched);
+    public record Evaluation(boolean accepted, String subgroup, List<String> subgroups) {
+        public boolean reverseMatched() {
+            return accepted && !subgroups.isEmpty();
+        }
+
+        private static Evaluation accept(String subgroup) {
+            return new Evaluation(true, subgroup, List.of());
         }
 
         private static Evaluation reject(String subgroup) {
-            return new Evaluation(false, subgroup, false);
+            return new Evaluation(false, subgroup, List.of());
         }
     }
 }

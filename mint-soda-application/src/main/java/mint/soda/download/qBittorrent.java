@@ -371,8 +371,9 @@ public class qBittorrent implements BaseDownload {
         }
 
         // 合集（多集打包）按文件各自的集数重命名，单集任务仍以任务名称统一命名。
-        PackRenames packRenames = packRenames(ani, files, renameSubgroup(ani, torrentsInfo),
-                torrentsInfo.getSavePath());
+        String subgroup = renameSubgroup(ani, torrentsInfo);
+        boolean reverseHit = MatchRuleUtil.isRememberedTorrent(ani, hash, subgroup);
+        PackRenames packRenames = packRenames(ani, files, subgroup, torrentsInfo.getSavePath(), reverseHit);
 
         if (packRenames == null) {
             List<String> priorityKeywords = getPriorityKeywords(ani);
@@ -483,11 +484,11 @@ public class qBittorrent implements BaseDownload {
      * 逐文件解析集数后生成目标名称；禁止下载或本地已存在的集数关闭文件。
      */
     private static PackRenames packRenames(Ani ani, List<qBittorrentTorrentsInfo.FileEntity> files,
-                                           String subgroup, String savePath) {
+                                           String subgroup, String savePath, boolean reverseHit) {
         Map<String, Item> parsed = new LinkedHashMap<>();
         Set<Integer> videoEpisodes = new HashSet<>();
         for (qBittorrentTorrentsInfo.FileEntity file : files) {
-            Item item = parseFileItem(ani, file.getName(), subgroup);
+            Item item = parseFileItem(ani, file.getName(), subgroup, reverseHit);
             if (item == null || item.getEpisode() == null) {
                 continue;
             }
@@ -526,7 +527,7 @@ public class qBittorrent implements BaseDownload {
     /**
      * 按文件名解析集数并生成重命名结果，无法解析时返回 null。
      */
-    private static Item parseFileItem(Ani ani, String path, String subgroup) {
+    private static Item parseFileItem(Ani ani, String path, String subgroup, boolean reverseHit) {
         String title = FileUtil.mainName(FileUtil.getName(path));
         if (StrUtil.isBlank(title)) {
             return null;
@@ -534,6 +535,7 @@ public class qBittorrent implements BaseDownload {
         Item item = new Item()
                 .setTitle(title)
                 .setSubgroup(subgroup);
+        if (reverseHit) item.setReverseMatchSubgroups(List.of(subgroup));
         try {
             return RenameUtil.rename(ani, item) ? item : null;
         } catch (Exception e) {

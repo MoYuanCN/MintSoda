@@ -9,6 +9,7 @@ import mint.soda.entity.dto.GlobalRuleSyncDTO;
 import mint.soda.entity.dto.IdDTO;
 import mint.soda.entity.dto.ImportAniDataDTO;
 import mint.soda.entity.dto.RssToAniDTO;
+import mint.soda.entity.dto.ReverseMatchTestDTO;
 import mint.soda.entity.web.Result;
 import mint.soda.service.AniService;
 import mint.soda.task.RssTask;
@@ -55,6 +56,13 @@ public class AniController extends BaseController {
     public Result<Void> deleteAni(@RequestBody List<String> ids, @RequestParam("deleteFiles") Boolean deleteFiles) {
         aniService.deleteAni(ids, deleteFiles);
         return Result.success("删除订阅成功");
+    }
+
+    @Auth
+    @Operation(summary = "按标题测试反匹配，返回每个标题命中的所有字幕组")
+    @PostMapping("/testReverseMatch")
+    public Result<List<List<String>>> testReverseMatch(@RequestBody ReverseMatchTestDTO request) {
+        return Result.success(aniService.testReverseMatch(request));
     }
 
     @Auth
