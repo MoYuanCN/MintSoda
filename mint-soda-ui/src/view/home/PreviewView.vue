@@ -278,19 +278,24 @@ const loadPreview = async () => {
   loadError.value = ''
   clearSelection()
   try {
-    const res = await http.previewAni(props.ani)
-    if (currentVersion !== loadVersion) {
+    const source = props.ani
+    const res = await http.previewAni(source)
+    if (currentVersion !== loadVersion || source !== props.ani || !dialogVisible.value) {
       return
     }
     const data = res.data ?? {}
     if (Array.isArray(data.reverseMatchAssignments)) {
       // 预览可以展示重新选择的结果，但不能吞掉尚未保存的解除记忆操作。
       const pending = (props.ani.reverseMatchAssignments || []).filter(record => record?.infoHash === '')
-      const key = record => JSON.stringify([record.episode, record.subgroup])
+      const key = record => {
+        const offset = props.ani.reverseMatchSubgroupOffsets?.[record.subgroup] ?? 0
+        return JSON.stringify([record.episode - (record.subgroupOffset ?? offset), record.subgroup])
+      }
       const resetKeys = new Set(pending.map(key))
-      props.ani.reverseMatchAssignments = [
-        ...data.reverseMatchAssignments.filter(record => !resetKeys.has(key(record))), ...pending
-      ]
+      const assignments = data.reverseMatchAssignments.filter(Boolean)
+      props.ani.reverseMatchAssignments = pending.length
+          ? [...assignments.filter(record => !resetKeys.has(key(record))), ...pending]
+          : assignments
     }
     previewData.value = {
       ...createEmptyPreview(),

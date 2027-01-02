@@ -152,9 +152,10 @@ const succeededSubgroups = computed(() => {
   for (const item of props.ani.reverseMatchAssignments || []) {
     const entry = ensure(item?.subgroup)
     if (!entry || item.episode == null) continue
-    const episode = Number(item.episode)
+    const offset = offsetOf(entry.subgroup)
+    const episode = Number(item.episode) - (item.subgroupOffset ?? offset) + offset
     if (!Number.isFinite(episode)) continue
-    entry.records.push(item)
+    entry.records.push(item.episode === episode ? item : {...item, episode})
     entry.min = Math.min(entry.min, episode)
     entry.max = Math.max(entry.max, episode)
   }
@@ -185,9 +186,13 @@ const offsetOf = group => {
 }
 
 const setOffset = (group, value) => {
-  const offsets = {...props.ani.reverseMatchSubgroupOffsets}
+  const previous = offsetOf(group)
+  for (const record of props.ani.reverseMatchAssignments) {
+    if (record?.subgroup === group && record.subgroupOffset == null) record.subgroupOffset = previous
+  }
+  const offsets = {...props.ani.reverseMatchSubgroupOffsets, [group]: value}
   if (!Number.isInteger(value) || value === 0) delete offsets[group]
-  props.ani.reverseMatchSubgroupOffsets = Number.isInteger(value) && value !== 0 ? {...offsets, [group]: value} : offsets
+  props.ani.reverseMatchSubgroupOffsets = offsets
 }
 
 const addRule = () => {

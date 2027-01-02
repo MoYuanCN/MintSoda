@@ -62,7 +62,15 @@ const load = async () => {
   loading.value = true
   try {
     const response = await http.listAni()
-    subscriptions.value = (response.data?.weekList || []).flatMap(week => week.items || [])
+    // 只保留反匹配面板所需字段，避免长期持有整份订阅详情。
+    subscriptions.value = (response.data?.weekList || []).flatMap(week => week.items || []).map(ani => ({
+      id: ani.id, title: ani.title, subgroup: ani.subgroup,
+      reverseMatchEnabled: ani.reverseMatchEnabled, globalReverseMatch: ani.globalReverseMatch,
+      reverseMatchRules: ani.reverseMatchRules, reverseMatchAssignments: ani.reverseMatchAssignments,
+      reverseMatchMissBehavior: ani.reverseMatchMissBehavior,
+      reverseMatchSubgroupOffsets: ani.reverseMatchSubgroupOffsets,
+      disabledReverseMatchSubgroups: ani.disabledReverseMatchSubgroups
+    }))
     selectedId.value = subscriptions.value[0]?.id || ''
   } finally {
     loading.value = false
