@@ -207,6 +207,24 @@ public class TmdbUtils {
         return TMDB_UTIL.getTmdbSeason(tmdb, season);
     }
 
+    private record EpisodeTitleKey(String api, String language, Boolean anime, String id, String groupId, Integer season) {
+        /** 只固定参与缓存的设置，查询期间切换全局语言或接口不会污染旧键。 */
+        Map<Integer, TmdbEpisode> load() {
+            TmdbUtil client = new TmdbUtil(new CustomTmdbConfig() {
+                @Override
+                public String getTmdbApi() { return api; }
+
+                @Override
+                public String getTmdbLanguage() { return language; }
+
+                @Override
+                public Boolean getTmdbAnime() { return anime; }
+            });
+            Tmdb subject = new Tmdb().setId(id).setTmdbGroupId(groupId);
+            return client.getEpisodeTitleMap(subject, season);
+        }
+    }
+
     /**
      * 获取每集的标题
      *
@@ -214,43 +232,22 @@ public class TmdbUtils {
      * @return 每集的标题
      */
     public static Map<Integer, TmdbEpisode> getEpisodeTitleMap(Ani ani) {
-        Map<Integer, TmdbEpisode> episodeTitleMap = new HashMap<>();
-
-        if (Objects.isNull(ani)) {
-            return episodeTitleMap;
-        }
-
+        if (ani == null || Boolean.TRUE.equals(ani.getOva()) || ani.getTmdb() == null) return Map.of();
         Tmdb tmdb = ani.getTmdb();
-        Integer season = ani.getSeason();
-        Boolean ova = ani.getOva();
-
-        if (ova) {
-            return episodeTitleMap;
-        }
-
-        if (Objects.isNull(tmdb)) {
-            return episodeTitleMap;
-        }
-
-        String tmdbId = tmdb.getId();
-        String tmdbGroupId = tmdb.getTmdbGroupId();
-
-        String key = StrFormatter.format("TMDB_getEpisodeTitleMap:{}:{}:{}", tmdbId, tmdbGroupId, season);
-
-        Map<Integer, TmdbEpisode> cacheMap = CacheUtils.get(key);
-        if (Objects.nonNull(cacheMap)) {
-            return cacheMap;
-        }
-
-        Map<Integer, TmdbEpisode> loaded = getEpisodeTitleMap(tmdb, season);
-        if (loaded == null) {
-            loaded = new HashMap<>();
-        }
-        // 获取失败或结果为空时只短暂缓存，避免故障期间每条资源都反复请求。
-        CacheUtils.put(key, loaded, loaded.isEmpty()
-                ? TimeUnit.SECONDS.toMillis(30)
-                : TimeUnit.MINUTES.toMillis(30));
-        return loaded;
+        if (StrUtil.isBlank(tmdb.getId()) || ani.getSeason() == null) return Map.of();
+        EpisodeTitleKey key = new EpisodeTitleKey(CONFIG.getTmdbApi(), CONFIG.getTmdbLanguage(),
+                CONFIG.getTmdbAnime(), tmdb.getId(), tmdb.getTmdbGroupId(), ani.getSeason());
+        return CacheUtils.computeIfAbsent(key,
+                titles -> titles.isEmpty() ? TimeUnit.SECONDS.toMillis(30) : TimeUnit.MINUTES.toMillis(30),
+                () -> {
+                    try {
+                        Map<Integer, TmdbEpisode> titles = key.load();
+                        return titles == null ? Map.of() : Collections.unmodifiableMap(titles);
+                    } catch (RuntimeException e) {
+                        log.warn("获取 TMDB 集标题失败 {}", e.getClass().getSimpleName());
+                        return Map.of();
+                    }
+                });
     }
 
     /**

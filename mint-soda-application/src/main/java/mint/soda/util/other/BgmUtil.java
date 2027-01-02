@@ -3,16 +3,14 @@ package mint.soda.util.other;
 import mint.soda.cache.CacheUtils;
 import mint.soda.commons.GsonStatic;
 import mint.soda.entity.*;
-import mint.soda.entity.web.ContentType;
-import mint.soda.entity.web.Header;
 import mint.soda.enums.OffsetTypeEnum;
 import mint.soda.service.DownloadService;
 import mint.soda.service.MikanService;
 import mint.soda.util.basic.HttpReq;
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.lang.Assert;
-import cn.hutool.core.lang.Opt;
 import cn.hutool.core.net.url.UrlBuilder;
 import cn.hutool.core.text.StrFormatter;
 import cn.hutool.core.thread.ThreadUtil;
@@ -30,9 +28,8 @@ import wushuo.tmdb.api.entity.Tmdb;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 /**
@@ -41,6 +38,7 @@ import java.util.function.Function;
 @Slf4j
 public class BgmUtil {
     private static final Config CONFIG = ConfigUtil.CONFIG;
+    private static final int SUBJECT_TIMEOUT_MS = 20_000;
 
     /**
      * 获取bgm名称
@@ -182,19 +180,12 @@ public class BgmUtil {
         return id;
     }
 
-    /**
-     * 获取番剧id
-     *
-     * @param ani 订阅
-     * @return 番剧id
-     */
+    /** 从蜜柑补全后读取 Bangumi 链接，RSS 地址本身不含 Bangumi 条目编号。 */
     public static String getSubjectId(Ani ani) {
         String bgmUrl = ani.getBgmUrl();
         if (StrUtil.isBlank(bgmUrl) && "mikan".equals(ani.getType())) {
-            String bangumiId = AniUtil.getBangumiId(ani);
-            Assert.notBlank(bangumiId, "无法取得 bangumiId, {}", ani.getTitle());
             MikanService.getMikanInfo(ani, "");
-            bgmUrl = ani.getUrl();
+            bgmUrl = ani.getBgmUrl();
         }
         return getSubjectId(bgmUrl);
     }
@@ -212,6 +203,37 @@ public class BgmUtil {
         return ReUtil.get(regStr, bgmUrl, 2);
     }
 
+    private record SubjectKey(String api, String subjectId) {}
+    private record EpisodeKey(String api, String subjectId, Integer type) {}
+
+    /** 集标题按编号方式延迟建立，随原始剧集列表一起过期。 */
+    private static final class CachedEpisodes {
+        private final List<BgmEpisodes.BgmEpisode> data;
+        private final Map<Boolean, Map<Integer, BgmEpisodes.BgmEpisode>> titles = new ConcurrentHashMap<>();
+
+        private CachedEpisodes(List<BgmEpisodes.BgmEpisode> data) {
+            this.data = data;
+        }
+
+        private Map<Integer, BgmEpisodes.BgmEpisode> titles(boolean bySort) {
+            return titles.computeIfAbsent(bySort, sort -> {
+                Map<Integer, BgmEpisodes.BgmEpisode> result = new HashMap<>();
+                for (BgmEpisodes.BgmEpisode episode : data) {
+                    Integer ep = sort ? episode.getSort() : episode.getEp();
+                    if (ep == null) continue;
+                    String fallback = "第" + ep + "集";
+                    String name = RenameUtil.getName(episode.getName());
+                    String nameCn = RenameUtil.getName(StrUtil.blankToDefault(episode.getNameCn(), episode.getName()));
+                    // 不改动偏移和总集数共用的原始数据，避免不同编号互相污染默认标题。
+                    result.put(ep, BeanUtil.copyProperties(episode, BgmEpisodes.BgmEpisode.class)
+                            .setName(StrUtil.blankToDefault(name, fallback))
+                            .setNameCn(StrUtil.blankToDefault(nameCn, fallback)));
+                }
+                return Map.copyOf(result);
+            });
+        }
+    }
+
     /**
      * 获取视频列表
      *
@@ -220,48 +242,41 @@ public class BgmUtil {
      * @return 视频列表
      */
     public static List<BgmEpisodes.BgmEpisode> getEpisodes(String subjectId, Integer type) {
-        Objects.requireNonNull(subjectId);
-        String key = "BGM_getEpisodes:" + subjectId + ":" + type;
-        List<BgmEpisodes.BgmEpisode> cached = CacheUtils.get(key);
-        if (Objects.nonNull(cached)) {
-            return cached;
-        }
-        ThreadUtil.sleep(500);
-        String bgmApi = CONFIG.getBgmApi();
-        HttpRequest httpRequest = HttpReq.get(bgmApi + "/v0/episodes");
-        setToken(httpRequest);
+        return cachedEpisodes(subjectId, type)
+                .orElseThrow(() -> new IllegalStateException("获取 Bangumi 剧集列表失败")).data;
+    }
 
-        List<BgmEpisodes.BgmEpisode> episodes = httpRequest
-                .form("subject_id", subjectId)
-                .form("type", 0)
+    private static Optional<CachedEpisodes> cachedEpisodes(String subjectId, Integer type) {
+        EpisodeKey key = new EpisodeKey(CONFIG.getBgmApi(), Objects.requireNonNull(subjectId), type);
+        return CacheUtils.computeIfAbsent(key,
+                result -> result.isEmpty() || result.get().data.isEmpty()
+                        ? TimeUnit.SECONDS.toMillis(30) : TimeUnit.MINUTES.toMillis(30),
+                () -> {
+                    try {
+                        return Optional.of(new CachedEpisodes(loadEpisodes(key)));
+                    } catch (RuntimeException e) {
+                        log.warn("获取 Bangumi 剧集列表失败 {}", e.getClass().getSimpleName());
+                        return Optional.empty();
+                    }
+                });
+    }
+
+    private static List<BgmEpisodes.BgmEpisode> loadEpisodes(EpisodeKey key) {
+        ThreadUtil.sleep(500);
+        HttpRequest request = setToken(HttpReq.get(key.api() + "/v0/episodes"));
+        if (key.type() != null) request.form("type", key.type());
+        return request
+                .form("subject_id", key.subjectId())
                 .form("limit", 1000)
                 .form("offset", 0)
                 .thenFunction(res -> {
-                    if (!res.isOk()) {
-                        return List.of();
-                    }
-
+                    if (!res.isOk()) return List.of();
                     String body = res.body();
-                    if (!JSONUtil.isTypeJSON(body)) {
-                        return List.of();
-                    }
-
-                    return GsonStatic.fromJson(body, BgmEpisodes.class)
-                            .getData()
-                            .stream()
-                            .filter(bgmEpisode -> {
-                                if (Objects.nonNull(type)) {
-                                    return type.intValue() == bgmEpisode.getType();
-                                }
-                                return true;
-                            })
+                    if (!JSONUtil.isTypeJSON(body)) return List.of();
+                    return GsonStatic.fromJson(body, BgmEpisodes.class).getData().stream()
+                            .filter(episode -> key.type() == null || key.type().equals(episode.getType()))
                             .toList();
                 });
-        // 剧集列表基本不变，缓存后同一轮刷新中的偏移计算与总集数更新不会重复请求并等待限流。
-        CacheUtils.put(key, episodes, episodes.isEmpty()
-                ? TimeUnit.SECONDS.toMillis(30)
-                : TimeUnit.MINUTES.toMillis(30));
-        return episodes;
     }
 
     /**
@@ -329,6 +344,7 @@ public class BgmUtil {
             String body = res.body();
             Assert.isTrue(JSONUtil.isTypeJSON(body), "no json");
             BgmInfo bgmInfo = GsonStatic.fromJson(body, BgmInfo.class);
+            Assert.notBlank(bgmInfo.getId(), "Bangumi 作品信息缺少条目编号");
 
             String name = bgmInfo.getName();
             String nameCn = bgmInfo.getNameCn();
@@ -355,44 +371,28 @@ public class BgmUtil {
         }
 
         // 作品基本信息短时间内不会变化，重命名、总集数与通知会反复读取，命中缓存避免重复请求。
-        String cacheKey = "BGM_getBgmInfo:" + bgmApi + ":" + subjectId;
-        return CacheUtils.computeIfAbsent(cacheKey, TimeUnit.MINUTES.toMillis(10), () -> {
-            AtomicReference<BgmInfo> bgmInfoAR = new AtomicReference<>();
-            AtomicReference<BgmInfo> bgmInfoCacheAR = new AtomicReference<>();
-
-            // 并行获取bgm信息
-            CompletableFuture.allOf(
-                    CompletableFuture.runAsync(() -> {
-                        // 不使用缓存
-                        HttpRequest httpRequest = HttpReq.get(bgmApi + "/v0/subjects/" + subjectId);
-                        try {
-                            BgmInfo bgmInfo = setToken(httpRequest)
-                                    .thenFunction(fun);
-                            bgmInfoAR.set(bgmInfo);
-                        } catch (Exception e) {
-                            log.error(e.getMessage(), e);
-                        }
-                    }),
-                    CompletableFuture.runAsync(() -> {
-                        HttpRequest httpRequest = HttpReq
-                                .get("https://cache.wushuo.top/bgm/subjects/" + subjectId);
-                        try {
-                            BgmInfo bgmInfo = httpRequest
-                                    .thenFunction(fun);
-                            bgmInfoCacheAR.set(bgmInfo);
-                        } catch (Exception ignored) {
-                        }
-                    })
-            ).join();
-
-            BgmInfo bgmInfo = bgmInfoAR.get();
-
-            bgmInfo = ObjectUtil.defaultIfNull(bgmInfo, bgmInfoCacheAR.get());
-
-            Assert.notNull(bgmInfo, "获取 bgmInfo 失败!");
-
-            return bgmInfo;
-        });
+        SubjectKey cacheKey = new SubjectKey(bgmApi, subjectId);
+        Optional<BgmInfo> result = CacheUtils.computeIfAbsent(cacheKey,
+                value -> value.isPresent() ? TimeUnit.MINUTES.toMillis(10) : TimeUnit.SECONDS.toMillis(30),
+                () -> {
+                    // 给备用来源预留时间，不让两个慢站点各自用完一次默认超时。
+                    long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SUBJECT_TIMEOUT_MS);
+                    try {
+                        return Optional.of(setToken(HttpReq.get(bgmApi + "/v0/subjects/" + subjectId))
+                                .timeout(SUBJECT_TIMEOUT_MS / 2).thenFunction(fun));
+                    } catch (RuntimeException e) {
+                        log.debug("Bangumi 作品查询失败，尝试备用来源 {}", e.getClass().getSimpleName());
+                    }
+                    long remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+                    if (remaining <= 0 || Thread.currentThread().isInterrupted()) return Optional.empty();
+                    try {
+                        return Optional.of(HttpReq.get("https://cache.wushuo.top/bgm/subjects/" + subjectId)
+                                .timeout((int) remaining).thenFunction(fun));
+                    } catch (RuntimeException e) {
+                        return Optional.empty();
+                    }
+                });
+        return result.orElseThrow(() -> new IllegalStateException("获取 bgmInfo 失败!"));
     }
 
     public static Integer getSeasonByBgmInfo(BgmInfo bgmInfo) {
@@ -514,65 +514,19 @@ public class BgmUtil {
      * @return 每集标题
      */
     public static Map<Integer, BgmEpisodes.BgmEpisode> getEpisodeTitleMap(Ani ani) {
-        Map<Integer, BgmEpisodes.BgmEpisode> episodeTitleMap = new HashMap<>();
-
-        if (Objects.isNull(ani)) {
-            return episodeTitleMap;
-        }
-
-        String subjectId = getSubjectId(ani);
-
-        if (StrUtil.isBlank(subjectId)) {
-            return episodeTitleMap;
-        }
-
-        if (ani.getOva()) {
-            return episodeTitleMap;
-        }
-
-        OffsetTypeEnum offsetType = CONFIG.getOffsetType();
-
-        String key = "BGM_getEpisodeTitleMap:" + subjectId + ":" + offsetType;
-
-        Map<Integer, BgmEpisodes.BgmEpisode> cacheMap = CacheUtils.get(key);
-        if (Objects.nonNull(cacheMap)) {
-            return cacheMap;
-        }
-
-        Map<Integer, BgmEpisodes.BgmEpisode> loaded = new HashMap<>();
+        if (ani == null || Boolean.TRUE.equals(ani.getOva())) return Map.of();
+        String subjectId;
         try {
-            List<BgmEpisodes.BgmEpisode> data = getEpisodes(subjectId, 0);
-            for (BgmEpisodes.BgmEpisode bgmEpisode : data) {
-                int ep = offsetType == OffsetTypeEnum.BGM_OFFSET ?
-                        bgmEpisode.getSort() :
-                        bgmEpisode.getEp();
-
-                String defaultEpisodeTitle = "第" + ep + "集";
-
-                String name = bgmEpisode.getName();
-                String nameCn = bgmEpisode.getNameCn();
-
-                nameCn = StrUtil.blankToDefault(nameCn, name);
-
-                nameCn = RenameUtil.getName(nameCn);
-                name = RenameUtil.getName(name);
-
-                nameCn = StrUtil.blankToDefault(nameCn, defaultEpisodeTitle);
-                name = StrUtil.blankToDefault(name, defaultEpisodeTitle);
-
-                bgmEpisode.setName(name)
-                        .setNameCn(nameCn);
-
-                loaded.put(ep, bgmEpisode);
-            }
-        } catch (Exception e) {
-            log.error(e.getMessage(), e);
+            subjectId = getSubjectId(ani);
+        } catch (RuntimeException e) {
+            // 手动订阅可能没有有效的 Bangumi 链接，集标题回落到默认集名。
+            return Map.of();
         }
-        // 获取失败或结果为空时只短暂缓存，避免故障期间每次重命名都反复请求。
-        CacheUtils.put(key, loaded, loaded.isEmpty()
-                ? TimeUnit.SECONDS.toMillis(30)
-                : TimeUnit.MINUTES.toMillis(30));
-        return loaded;
+        if (StrUtil.isBlank(subjectId)) return Map.of();
+        boolean bySort = CONFIG.getOffsetType() == OffsetTypeEnum.BGM_OFFSET;
+        return cachedEpisodes(subjectId, 0)
+                .map(episodes -> episodes.titles(bySort))
+                .orElseGet(Map::of);
     }
 
     /**

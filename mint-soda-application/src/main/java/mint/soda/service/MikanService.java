@@ -1,5 +1,6 @@
 package mint.soda.service;
 
+import mint.soda.cache.CacheUtils;
 import mint.soda.commons.GroupRegexUtils;
 import mint.soda.entity.Ani;
 import mint.soda.entity.Mikan;
@@ -18,7 +19,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Service
@@ -105,9 +108,22 @@ public class MikanService {
         return groups;
     }
 
-    /** 按蜜柑编号获取番剧详情和字幕组元数据。 */
+    private record DetailKey(String host, String id) {}
+
+    /** 补全订阅时复用详情，避免缺少 Bangumi 链接的模板逐集请求蜜柑。返回值只读。 */
     public static MikanInfo getMikanInfo(String bangumiId) {
-        return new MikanClient(getMikanHost()).getDetail(MikanClient.bangumiId(bangumiId));
+        DetailKey key = new DetailKey(getMikanHost(), MikanClient.bangumiId(bangumiId));
+        Optional<MikanInfo> result = CacheUtils.computeIfAbsent(key,
+                info -> info.isPresent() && StrUtil.isNotBlank(info.get().getBgmUrl())
+                        ? TimeUnit.MINUTES.toMillis(10) : TimeUnit.SECONDS.toMillis(30),
+                () -> {
+                    try {
+                        return Optional.of(new MikanClient(key.host()).getDetail(key.id()));
+                    } catch (RuntimeException e) {
+                        return Optional.empty();
+                    }
+                });
+        return result.orElseThrow(() -> new IllegalStateException("获取蜜柑番剧详情失败"));
     }
 
     /** 从现有 RSS 地址补全蜜柑标题、Bangumi 链接和指定字幕组名称。 */

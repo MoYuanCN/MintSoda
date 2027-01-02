@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
+import java.util.function.ToLongFunction;
 
 /**
  * 进程内通用缓存。
@@ -82,8 +83,12 @@ public final class CacheUtils {
      * @param supplier 加载函数
      * @return 缓存值或加载结果，加载结果为 {@code null} 时返回 {@code null}
      */
-    @SuppressWarnings("unchecked")
     public static <V> V computeIfAbsent(Object key, long timeout, Supplier<V> supplier) {
+        return computeIfAbsent(key, ignored -> timeout, supplier);
+    }
+
+    /** 合并同一键的并发请求，由加载结果决定有效期，避免空结果也被长期缓存。 */
+    public static <V> V computeIfAbsent(Object key, ToLongFunction<? super V> timeout, Supplier<V> supplier) {
         if (key == null) {
             return supplier.get();
         }
@@ -104,7 +109,7 @@ public final class CacheUtils {
             }
             V value = supplier.get();
             if (value != null) {
-                put(key, value, timeout);
+                put(key, value, timeout.applyAsLong(value));
             }
             mine.complete(value);
             return value;
