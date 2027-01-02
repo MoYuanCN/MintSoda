@@ -117,6 +117,7 @@ public class AniService {
      */
     public void setAni(Ani ani) {
         boolean preserveDisabled = ani.getDisabledReverseMatchSubgroups() == null;
+        boolean preserveOffsets = ani.getReverseMatchSubgroupOffsets() == null;
         DefaultAniFactory.normalize(ani);
         Optional<Ani> first = AniUtil.ANI_LIST.stream()
                 .filter(it -> !it.getId().equals(ani.getId()))
@@ -172,6 +173,7 @@ public class AniService {
         Ani current = first.get();
         synchronized (current) {
             if (preserveDisabled) ani.setDisabledReverseMatchSubgroups(current.getDisabledReverseMatchSubgroups());
+            if (preserveOffsets) ani.setReverseMatchSubgroupOffsets(current.getReverseMatchSubgroupOffsets());
             MatchRuleUtil.mergeAssignments(current, ani);
             BeanUtil.copyProperties(ani, current, ignoreProperties);
         }
@@ -597,6 +599,7 @@ public class AniService {
     public Map<String, Object> previewAni(Ani ani) {
         // 旧页面提交部分数据时，不能意外启用已经停用的组。
         boolean preserveDisabled = ani.getDisabledReverseMatchSubgroups() == null;
+        boolean preserveOffsets = ani.getReverseMatchSubgroupOffsets() == null;
         DefaultAniFactory.normalize(ani);
         if (StrUtil.isBlank(ani.getUrl())) {
             throw new IllegalArgumentException("RSS 地址不能为空");
@@ -606,6 +609,7 @@ public class AniService {
             AniUtil.ANI_LIST.stream().filter(saved -> Objects.equals(saved.getId(), ani.getId())).findFirst()
                     .ifPresent(saved -> {
                         if (preserveDisabled) ani.setDisabledReverseMatchSubgroups(saved.getDisabledReverseMatchSubgroups());
+                        if (preserveOffsets) ani.setReverseMatchSubgroupOffsets(saved.getReverseMatchSubgroupOffsets());
                         MatchRuleUtil.mergeAssignments(saved, ani);
                     });
         }

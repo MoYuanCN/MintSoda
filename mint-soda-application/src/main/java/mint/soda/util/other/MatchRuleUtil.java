@@ -204,6 +204,7 @@ public final class MatchRuleUtil {
                 return;
             }
             // 保存预览时允许普通版升级到 V2；旧页面不能反向覆盖新记忆。
+            if (Objects.equals(current.getInfoHash(), value.getInfoHash())) return;
             boolean upgrade = StrUtil.isNotBlank(value.getInfoHash()) && RenameUtil.isV2Release(value.getTitle())
                     && !RenameUtil.isV2Release(current.getTitle());
             boolean reset = "".equals(value.getInfoHash()) && Objects.equals(value.getUpdatedAt(), current.getUpdatedAt());
