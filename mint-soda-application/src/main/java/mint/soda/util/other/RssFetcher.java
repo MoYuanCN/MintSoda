@@ -175,7 +175,7 @@ public final class RssFetcher {
      * @return 是否已缓存
      */
     public static boolean cached(String url) {
-        return validCached(url) != null;
+        return validCached(StrUtil.trim(url)) != null;
     }
 
     /**
@@ -217,6 +217,7 @@ public final class RssFetcher {
      * 预取线程与主流程同时访问同一地址时不会重复下载；等待方与发起方拿到同样的异常。
      */
     private static String fetchShared(String url, long batch) {
+        url = StrUtil.trim(url);
         Fetch cached = validCached(url);
         if (cached != null) {
             return cached.xml();

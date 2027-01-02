@@ -86,7 +86,8 @@ MintSoda 是自托管的番剧订阅与下载服务，通常部署在家庭网�
 
 ## 出站请求
 
-- RSS、远程封面、图片代理、Mikan、AniBT、种子下载、插件市场与远程插件包、代理测试使用 `HttpReq.verifiedGet`。每次连接前校验地址，最多跟随 5 次重定向，跳转不转发原始请求头或 Cookie。拒绝非 HTTP/HTTPS、URL 中的认证信息、回环、链路本地及通配地址。
+- RSS、远程封面、图片代理、Mikan、AniBT、种子下载、插件市场与远程插件包、代理测试使用 `HttpReq.verifiedGet`。每次连接前校验地址，最多跟随 5 次重定向，跳转不转发原始请求头或 Cookie。拒绝非 HTTP/HTTPS、URL 中的认证信息、链路本地及通配地址，默认拒绝回环地址。
+- 本机 RSS 必须由管理员在 `security` 分块的 `loopbackRssUrls` 白名单中逐行指定。仅允许主、备用 RSS 直连 `127.0.0.1` 或 `[::1]` 的完整 HTTP/HTTPS 地址，禁止用户信息和片段。请求不使用代理，不跟随任何重定向。普通来源跳转到本机也不能使用白名单。更改名单后清空 RSS 缓存，插件读取配置时该字段置空。
 - `URLUtils.verify` 默认拒绝内网字面地址。只有显式填写的主、备用 RSS 和同源跳转经 `URLUtils.rssValidator` 允许私有 IPv4、IPv6 ULA 和 `.local`；协议、主机或有效端口改变时恢复公网校验。该例外不传递给 RSS 中的资源链接。
 - 更新包与自定义 WebUI 更新必须校验 `size` 与 `sha256` 后才落盘，落盘后才执行替换。
 - 自定义种子地址在保存模板时和替换哈希后分别校验。按实际读取字节数限制 RSS（8 MiB）、图片（10 MiB）和种子（32 MiB），不只依赖 `Content-Length`。

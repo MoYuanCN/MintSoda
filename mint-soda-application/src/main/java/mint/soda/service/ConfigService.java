@@ -15,6 +15,7 @@ import mint.soda.auth.AuthUtil;
 import mint.soda.start.BaseStart;
 import mint.soda.util.basic.HttpReq;
 import mint.soda.util.other.ConfigUtil;
+import mint.soda.util.other.RssFetcher;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.bean.copier.CopyOptions;
 import cn.hutool.core.codec.Base64;
@@ -31,6 +32,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class ConfigService {
@@ -103,7 +105,9 @@ public class ConfigService {
         Integer sleep = config.getRssSleepSeconds();
         Boolean autoStart = config.getAutoStart();
         synchronized (ConfigUtil.class) {
+            String loopbackRssUrls = config.getLoopbackRssUrls();
             mergeSettings(config, newConfig);
+            if (!Objects.equals(loopbackRssUrls, config.getLoopbackRssUrls())) RssFetcher.clear();
             ConfigUtil.sync();
         }
         Integer newRenameSleepSeconds = config.getRenameSleepSeconds();
@@ -132,6 +136,15 @@ public class ConfigService {
 
     /** 全量与分块走相同的预校验，任何校验失败都不能改动正在使用的配置。 */
     private static void mergeSettings(Config current, Config patch) {
+        if (patch.getLoopbackRssUrls() != null) {
+            String urls = patch.getLoopbackRssUrls().lines()
+                    .map(StrUtil::trim)
+                    .filter(StrUtil::isNotBlank)
+                    .distinct()
+                    .map(URLUtils::verifyLoopbackRss)
+                    .collect(Collectors.joining("\n"));
+            patch.setLoopbackRssUrls(urls);
+        }
         if (patch.getCustomTorrentUrl() != null) {
             String template = patch.getCustomTorrentUrl().trim();
             if (!template.isEmpty()) {

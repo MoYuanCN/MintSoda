@@ -74,7 +74,7 @@ public final class ConfigSections {
         SECURITY("security", true,
                 "login", "loginConfigured", "loginEffectiveHours", "multiLoginForbidden",
                 "verifyLoginIp", "limitLoginAttempts",
-                "innerIP", "allowCors", "ipWhitelist", "ipWhitelistStr",
+                "innerIP", "allowCors", "ipWhitelist", "ipWhitelistStr", "loopbackRssUrls",
                 "reverseProxyTrustIpListEnabled", "reverseProxyTrustIpList", "apiKey"),
 
         SYSTEM("system", true,
@@ -126,7 +126,7 @@ public final class ConfigSections {
             "downloadToolPassword", "qbPassword", "proxyPassword", "apiKey",
             "tmdbApiKey", "bgmToken", "bgmAppSecret", "bgmRefreshToken", "githubToken",
             "customJs", "customCss", "customTorrentUrl", "customUserAgent", "pluginMarketUrl",
-            "qbUsername", "proxyUsername");
+            "qbUsername", "proxyUsername", "loopbackRssUrls");
 
     static {
         Set<String> assigned = new LinkedHashSet<>(INTERNAL_KEYS);

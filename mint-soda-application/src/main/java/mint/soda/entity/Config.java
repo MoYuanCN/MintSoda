@@ -493,6 +493,9 @@ public class Config implements Serializable {
     @Schema(description = "仅允许内网 IP 访问")
     private Boolean innerIP;
 
+    @Schema(description = "允许直连的本机 RSS 完整地址，每行一个，默认不允许")
+    private volatile String loopbackRssUrls;
+
     /**
      * 重命名模版
      */

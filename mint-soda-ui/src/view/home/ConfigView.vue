@@ -188,7 +188,7 @@ const groups = [
         name: 'security',
         label: t('navsecurity'),
         description: t('navdescsecurity'),
-        keywords: '密码 账号 api key 白名单 跨域 登录 反代 会话'
+        keywords: `密码 账号 api key 白名单 跨域 登录 反代 会话 ${t('loopbackrssallowlist')}`
       },
       {
         name: 'system',

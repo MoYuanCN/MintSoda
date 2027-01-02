@@ -145,6 +145,7 @@ public class DefaultConfigFactory {
                 .setTmdbOriginalName(false)
                 .setIpWhitelist(false)
                 .setIpWhitelistStr("")
+                .setLoopbackRssUrls("")
                 .setOmit(true)
                 .setBgmToken("")
                 .setBgmTokenType(BgmTokenTypeEnum.INPUT)

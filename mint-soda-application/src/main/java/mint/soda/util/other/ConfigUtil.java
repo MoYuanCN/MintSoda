@@ -127,11 +127,14 @@ public class ConfigUtil {
         Config config = JsonReader.getInstance(configFile)
                 .toObject(Config.class, CONFIG);
 
+        // 恢复旧备份时不能继承当前实例的本机访问授权。
+        if (config.getLoopbackRssUrls() == null) config.setLoopbackRssUrls("");
         CopyOptions copyOptions = CopyOptions
                 .create()
                 .setIgnoreNullValue(true);
         BeanUtil.copyProperties(config, CONFIG, copyOptions);
         format(CONFIG);
+        RssFetcher.clear();
         LogUtil.loadLogback();
         log.info("配置目录 {}，数据目录 {}", StoragePaths.configDir(), StoragePaths.dataDir());
         log.debug("加载配置文件 {}", configFile);
@@ -258,6 +261,7 @@ public class ConfigUtil {
         if (config.getRssConcurrency() == null) config.setRssConcurrency(4);
         config.setRssConcurrency(Math.max(1, Math.min(16, config.getRssConcurrency())));
         if (config.getRssTimeout() == null) config.setRssTimeout(20);
+        if (config.getLoopbackRssUrls() == null) config.setLoopbackRssUrls("");
         if (config.getAppBackgroundImage() == null) config.setAppBackgroundImage("");
         if (config.getLoginBackgroundImage() == null) config.setLoginBackgroundImage("");
         if (config.getAppBackgroundImageDark() == null) config.setAppBackgroundImageDark("");

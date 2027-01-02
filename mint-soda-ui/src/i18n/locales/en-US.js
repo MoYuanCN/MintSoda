@@ -301,6 +301,8 @@ export default {
   "invalidatesessioniftheipchanges": "Invalidate session if the IP changes",
   "invalidfileformat": "Invalid file format",
   "ipallowlist": "IP allowlist",
+  "loopbackrssallowlist": "Local RSS allowlist",
+  "loopbackrssallowlisthint": "Enter one full HTTP or HTTPS URL per line for 127.0.0.1 or [::1]. Only primary and backup feeds can connect directly. The port, path and parameters must match exactly. Use the final URL because redirects are blocked. Leave blank to block access.",
   "items": "items",
   "japanese": "Japanese",
   "jsoncontent": "JSON content",

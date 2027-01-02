@@ -98,6 +98,13 @@
           <el-input-tag v-model="props.config.reverseProxyTrustIpList" class="settings-wide"/>
         </div>
       </SettingsItem>
+      <SettingsItem :label="$t('loopbackrssallowlist')">
+        <div class="stack">
+          <el-input v-model="props.config.loopbackRssUrls" class="settings-wide" type="textarea"
+                    :autosize="{ minRows: 2, maxRows: 6 }" placeholder="http://127.0.0.1:6000/rss/feed.xml"/>
+          <el-text size="small" type="info">{{ $t('loopbackrssallowlisthint') }}</el-text>
+        </div>
+      </SettingsItem>
       <SettingsItem label="Api Key">
         <div class="inline-fields">
           <el-input v-model="props.config.apiKey" readonly/>

@@ -9,6 +9,7 @@ import mint.soda.entity.Config;
 import mint.soda.entity.web.Header;
 import mint.soda.util.other.ConfigUtil;
 import cn.hutool.core.lang.Assert;
+import cn.hutool.core.net.url.UrlBuilder;
 import cn.hutool.core.text.StrFormatter;
 import cn.hutool.core.util.ReflectUtil;
 import cn.hutool.core.util.StrUtil;
@@ -24,6 +25,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.*;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Objects;
@@ -32,6 +34,8 @@ import java.util.function.Function;
 
 @Slf4j
 public class HttpReq {
+
+    private static final int MAX_VERIFIED_REDIRECTS = 5;
 
     private record ProxyList(String raw, List<String> hosts) {
     }
@@ -193,27 +197,43 @@ public class HttpReq {
     }
 
     public static <T> T verifiedGet(HttpRequest request, Consumer<HttpRequest> configure, Function<HttpResponse, T> reader) {
-        return verifiedGet(request, configure, URLUtils::verify, reader);
+        return verifiedGet(request, configure, URLUtils::verify, MAX_VERIFIED_REDIRECTS, reader);
     }
 
     public static <T> T rssGet(String source, int timeout, String etag, Function<HttpResponse, T> reader) {
-        Consumer<String> verify = URLUtils.rssValidator(source);
-        HttpRequest request = get(source);
+        String allowed = ConfigUtil.CONFIG.getLoopbackRssUrls();
+        boolean loopback = StrUtil.isNotBlank(allowed) && allowed.lines().anyMatch(source::equals);
+        HttpRequest request;
+        Consumer<String> verify;
+        if (loopback) {
+            URLUtils.verifyLoopbackRss(source);
+            // 保留完整地址中的百分号编码，避免先解码再重组查询参数。
+            request = HttpRequestPlus.of(UrlBuilder.ofHttpWithoutEncode(source).setCharset(StandardCharsets.UTF_8));
+            config(request);
+            request.setProxy(Proxy.NO_PROXY);
+            // 请求构造时可能重写路径或查询参数，发送前再次核对。
+            verify = target -> Assert.isTrue(source.equals(target), "本机 RSS 仅允许直连白名单中的原始地址");
+        } else {
+            verify = URLUtils.rssValidator(source);
+            request = get(source);
+        }
         if (StrUtil.isNotBlank(etag)) request.header("If-None-Match", etag);
-        return verifiedGet(request, req -> req.timeout(timeout), verify, reader);
+        return verifiedGet(request, req -> req.timeout(timeout), verify, loopback ? 0 : MAX_VERIFIED_REDIRECTS, reader);
     }
 
     private static <T> T verifiedGet(HttpRequest request, Consumer<HttpRequest> configure,
-                                     Consumer<String> verify, Function<HttpResponse, T> reader) {
+                                     Consumer<String> verify, int maxRedirects, Function<HttpResponse, T> reader) {
         for (int redirects = 0; ; redirects++) {
             verify.accept(request.getUrl());
             if (configure != null) configure.accept(request);
-            try (HttpResponse response = request.setFollowRedirects(false).disableCookie().executeAsync()) {
+            // Hutool 5.8 的 setFollowRedirects(false) 不会清除已设置的正数跳转上限。
+            try (HttpResponse response = request.setMaxRedirectCount(0).disableCookie().executeAsync()) {
                 int status = response.getStatus();
                 if (status != 301 && status != 302 && status != 303 && status != 307 && status != 308) {
                     return reader.apply(response);
                 }
-                Assert.isTrue(redirects < 5, "重定向次数过多");
+                Assert.isTrue(maxRedirects > 0, "本机 RSS 不允许重定向，请填写最终地址");
+                Assert.isTrue(redirects < maxRedirects, "重定向次数过多");
                 String location = Assert.notBlank(response.header("Location"), "重定向地址为空");
                 String next;
                 try {

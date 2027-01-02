@@ -301,6 +301,8 @@ export default {
   "invalidatesessioniftheipchanges": "如果IP發生改變登入將失效",
   "invalidfileformat": "檔案格式錯誤",
   "ipallowlist": "IP白名單",
+  "loopbackrssallowlist": "本機 RSS 白名單",
+  "loopbackrssallowlisthint": "每行填寫一個完整的 HTTP 或 HTTPS 網址，主機僅限 127.0.0.1 或 [::1]。僅主要和備用 RSS 可直接連線，連接埠、路徑與參數須完全相符。不支援重新導向，請填寫最終網址。留空即禁止存取。",
   "items": "個",
   "japanese": "日語",
   "jsoncontent": "JSON 內容",

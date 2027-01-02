@@ -89,6 +89,7 @@ export let configData = {
     "apiKey": "",
     "downloadNew": false,
     "innerIP": false,
+    "loopbackRssUrls": "",
     "verifyLoginIp": false,
     "renameTemplate": "[${subgroup}] ${title} S${seasonFormat}E${episodeFormat}",
     "renameDelYear": false,

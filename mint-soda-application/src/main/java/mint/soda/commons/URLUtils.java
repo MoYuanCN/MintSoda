@@ -7,6 +7,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.URLUtil;
 
 import java.net.InetAddress;
+import java.net.URI;
 import java.net.URL;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -39,6 +40,23 @@ public class URLUtils {
      */
     public static void verify(String s) {
         verify(s, false);
+    }
+
+    /** 本机 RSS 只接受明确的回环 IP，配置保存和请求前都校验，不解析域名。 */
+    public static String verifyLoopbackRss(String source) {
+        URI uri;
+        try {
+            uri = URI.create(source);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("本机 RSS 地址格式错误");
+        }
+        Assert.isTrue(("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
+                        && ("127.0.0.1".equals(uri.getHost()) || "[::1]".equals(uri.getHost()))
+                        && uri.getRawUserInfo() == null && uri.getRawFragment() == null
+                        && uri.getPort() != 0 && uri.getPort() <= 65535
+                        && !uri.getRawAuthority().endsWith(":"),
+                "本机 RSS 仅支持 127.0.0.1 或 [::1] 的完整 HTTP/HTTPS 地址，不能包含认证信息或片段");
+        return source;
     }
 
     /** 仅显式配置的 RSS 源及其同源跳转允许局域网地址。 */

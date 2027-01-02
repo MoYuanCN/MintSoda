@@ -158,6 +158,7 @@
 | `ipWhitelist` | `Boolean` | `false` | 开启 IP 白名单 |
 | `ipWhitelistStr` | `String` | 空 | IP 白名单 |
 | `innerIP` | `Boolean` | `false` | 仅允许内网 IP 访问 |
+| `loopbackRssUrls` | `String` | 空 | 安全分块中的本机 RSS 白名单。每行一个完整 HTTP/HTTPS 地址，主机限 `127.0.0.1` 或 `[::1]`。主、备用 RSS 按完整地址直连，不使用代理，不跟随重定向。留空禁止访问。 |
 | `limitLoginAttempts` | `Boolean` | `true` | 限制尝试次数 |
 | `reverseProxyTrustIpListEnabled` | `Boolean` | `false` | 启用 受信任的反向代理IP |
 | `reverseProxyTrustIpList` | `List<String>` | `[127.0.0.1]` | 受信任的反向代理IP |
