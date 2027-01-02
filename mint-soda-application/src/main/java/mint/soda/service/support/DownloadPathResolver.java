@@ -5,6 +5,7 @@ import mint.soda.commons.PinyinUtils;
 import mint.soda.commons.AiringUtils;
 import mint.soda.entity.Ani;
 import mint.soda.entity.Config;
+import mint.soda.plugin.PluginHooks;
 import mint.soda.util.other.ConfigUtil;
 import mint.soda.util.other.RenameUtil;
 import mint.soda.util.other.TemplateVariables;
@@ -15,6 +16,7 @@ import wushuo.tmdb.api.entity.Tmdb;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -63,20 +65,23 @@ public final class DownloadPathResolver {
      * @return 下载位置
      */
     public static String resolve(Ani ani, Config config) {
-        String cacheKey = null;
+        String downloadPathTemplate = pickTemplate(ani, config);
+        if (!downloadPathTemplate.contains("${")) return FileUtils.getAbsolutePath(downloadPathTemplate);
+        Map<String, String> pluginVariables = PluginHooks.templateVariables(ani);
+        PathKey cacheKey = null;
         // 只有走全局配置时结果才可复用，调用方传入的临时配置可能不同。
         if (DownloadPass.active() && config == ConfigUtil.CONFIG) {
-            cacheKey = cacheKey(ani);
+            cacheKey = cacheKey(ani, downloadPathTemplate, pluginVariables);
             String cached = DownloadPass.getDownloadPath(cacheKey);
             if (cached != null) {
                 return cached;
             }
         }
 
-        String downloadPathTemplate = pickTemplate(ani, config);
-
-        String letter = PinyinUtils.getPinyinInitialLetters(StrUtil.trimToEmpty(ani.getTitle()));
-        downloadPathTemplate = downloadPathTemplate.replace("${letter}", letter);
+        if (downloadPathTemplate.contains("${letter}")) {
+            String letter = PinyinUtils.getPinyinInitialLetters(StrUtil.trimToEmpty(ani.getTitle()));
+            downloadPathTemplate = downloadPathTemplate.replace("${letter}", letter);
+        }
 
         LocalDate releaseDate = AiringUtils.airingDate(ani.getReleaseDate());
         LocalDate tmdbDate = Optional.ofNullable(ani.getTmdb())
@@ -102,7 +107,7 @@ public final class DownloadPathResolver {
         }
 
         // 年份可能因季度规则被调整，这里先写入本方法的计算值，再交给统一模板替换。
-        TemplateVariables variables = TemplateVariables.from(ani)
+        TemplateVariables variables = TemplateVariables.from(ani, pluginVariables)
                 .put("tmdbYear", String.valueOf(tmdbYear))
                 .put("year", String.valueOf(year))
                 .put("month", String.valueOf(month))
@@ -145,17 +150,18 @@ public final class DownloadPathResolver {
                 || template.contains("${quarterName}");
     }
 
-    private static String cacheKey(Ani ani) {
-        return String.join("|",
-                StrUtil.nullToEmpty(ani.getId()),
-                String.valueOf(ani.getSeason()),
-                StrUtil.nullToEmpty(ani.getTitle()),
-                StrUtil.nullToEmpty(ani.getSubgroup()),
-                String.valueOf(ani.getOva()),
-                String.valueOf(ani.getReleaseDate()),
-                String.valueOf(ani.getCustomDownloadPath()),
-                StrUtil.nullToEmpty(ani.getCustomDownloadPathTemplate())
-        );
+    /** 路径模板和取值保持同一份快照，避免分隔符冲突或修改模板后命中旧目录。 */
+    record PathKey(String id, Integer season, String title, String subgroup, Long releaseDate, String template,
+                   String tmdbId, Long tmdbDate, String tmdbName, String jpTitle, String bgmUrl,
+                   Map<String, String> pluginVariables) {}
+
+    private static PathKey cacheKey(Ani ani, String template, Map<String, String> pluginVariables) {
+        Tmdb tmdb = ani.getTmdb();
+        return new PathKey(ani.getId(), ani.getSeason(), ani.getTitle(), ani.getSubgroup(),
+                ani.getReleaseDate() == null ? null : ani.getReleaseDate().getTime(), template,
+                tmdb == null ? null : tmdb.getId(),
+                tmdb == null || tmdb.getDate() == null ? null : tmdb.getDate().getTime(),
+                ani.getThemoviedbName(), ani.getJpTitle(), ani.getBgmUrl(), pluginVariables);
     }
 
     /**

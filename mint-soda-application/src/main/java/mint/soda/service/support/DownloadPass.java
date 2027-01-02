@@ -34,7 +34,7 @@ public final class DownloadPass {
     private static final class Cache {
         private final Map<String, List<File>> dirFiles = new HashMap<>();
         private final Map<DirectorySeason, Map<Double, List<String>>> episodes = new HashMap<>();
-        private final Map<String, String> downloadPaths = new HashMap<>();
+        private final Map<DownloadPathResolver.PathKey, String> downloadPaths = new HashMap<>();
     }
 
     /**
@@ -121,7 +121,7 @@ public final class DownloadPass {
      * @param key 缓存键
      * @return 缓存值，未命中返回 {@code null}
      */
-    public static String getDownloadPath(String key) {
+    static String getDownloadPath(DownloadPathResolver.PathKey key) {
         Cache cache = CURRENT.get();
         return cache == null ? null : cache.downloadPaths.get(key);
     }
@@ -132,7 +132,7 @@ public final class DownloadPass {
      * @param key   缓存键
      * @param value 下载路径
      */
-    public static void putDownloadPath(String key, String value) {
+    static void putDownloadPath(DownloadPathResolver.PathKey key, String value) {
         Cache cache = CURRENT.get();
         if (cache != null) {
             cache.downloadPaths.put(key, value);

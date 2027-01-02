@@ -147,9 +147,10 @@ public interface BaseNotification {
         notificationTemplate = notificationTemplate.replace("${emoji}", emoji);
         notificationTemplate = notificationTemplate.replace("${action}", action);
 
-        DownloadService downloadService = SpringUtil.getBean(DownloadService.class);
-        String downloadPath = downloadService.getDownloadPath(ani);
-        notificationTemplate = notificationTemplate.replace("${downloadPath}", downloadPath);
+        if (notificationTemplate.contains("${downloadPath}")) {
+            DownloadService downloadService = SpringUtil.getBean(DownloadService.class);
+            notificationTemplate = notificationTemplate.replace("${downloadPath}", downloadService.getDownloadPath(ani));
+        }
 
         notificationTemplate = RenameUtil.replaceEpisodeTitle(notificationTemplate, episode, ani);
 

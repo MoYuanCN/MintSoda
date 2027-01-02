@@ -39,6 +39,11 @@ public final class TemplateVariables {
      * {@code ${jpTitle}} 与 {@code ${bgmId}} 需要联网解析，仅在模板真正引用时才计算。
      */
     public static TemplateVariables from(Ani ani) {
+        return from(ani, ani == null ? Map.of() : PluginHooks.templateVariables(ani));
+    }
+
+    /** 路径缓存键与模板渲染共用同一份插件返回值。 */
+    public static TemplateVariables from(Ani ani, Map<String, String> pluginVariables) {
         TemplateVariables variables = new TemplateVariables();
         if (ani == null) {
             return variables;
@@ -65,7 +70,7 @@ public final class TemplateVariables {
         variables.lazy("bgmId", () -> BgmUtil.getSubjectId(ani));
 
         // 插件可以追加或覆盖字段，供自定义模板使用。
-        PluginHooks.templateVariables(ani).forEach(variables::put);
+        pluginVariables.forEach(variables::put);
         return variables;
     }
 

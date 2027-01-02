@@ -75,7 +75,6 @@ public class RenameUtil {
         boolean reverseHit = MatchRuleUtil.isReverseHit(ani, item);
         int offset = ObjectUtil.defaultIfNull(ani.getOffset(), 0);
         if (reverseHit) offset = Math.addExact(offset, reverseSubgroupOffset(ani, item.getReverseMatchSubgroups().getFirst()));
-        int season = ObjectUtil.defaultIfNull(ani.getSeason(), 1);
         String title = ani.getTitle();
         Boolean ova = Boolean.TRUE.equals(ani.getOva());
 
@@ -137,7 +136,6 @@ public class RenameUtil {
         item.setEpisode(episode);
         item.setEpisodeEnd(episodeEnd > episode ? episodeEnd : null);
 
-        String seasonFormat = String.format("%02d", season);
         String episodeFormat;
         if (item.getEpisodeEnd() != null) {
             episodeFormat = String.format("%02d-%02d", (int) episode, (int) episodeEnd);
@@ -160,16 +158,17 @@ public class RenameUtil {
             episodeStr = episodeStr + ".5";
         }
 
-        itemTitle = getName(itemTitle);
-
-        String resolution = getResolution(itemTitle);
-
         renameTemplate = renameTemplate.replace("${episodeFormat}", episodeFormat);
         renameTemplate = renameTemplate.replace("${episode}", episodeStr);
         // 使用资源项的实时字幕组，可能来自反匹配规则而非订阅本身。
         renameTemplate = renameTemplate.replace("${subgroup}", subgroup);
-        renameTemplate = renameTemplate.replace("${itemTitle}", itemTitle);
-        renameTemplate = renameTemplate.replace("${resolution}", resolution);
+        if (renameTemplate.contains("${itemTitle}") || renameTemplate.contains("${resolution}")) {
+            itemTitle = getName(itemTitle);
+            renameTemplate = renameTemplate.replace("${itemTitle}", itemTitle);
+            if (renameTemplate.contains("${resolution}")) {
+                renameTemplate = renameTemplate.replace("${resolution}", getResolution(itemTitle));
+            }
+        }
 
         renameTemplate = replaceEpisodeTitle(renameTemplate, episode, ani);
 
@@ -307,18 +306,9 @@ public class RenameUtil {
      * @return 替换结果
      */
     public static String replaceEpisodeTitle(String template, Double episode, Ani ani) {
-        boolean is5 = ItemsUtil.is5(episode);
-
-        Map<Integer, TmdbEpisode> episodeTitleMap = new HashMap<>();
-        Map<Integer, BgmEpisodes.BgmEpisode> bgmEpisodeTitleMap = new HashMap<>();
-
-        if (template.contains("${episodeTitle}")) {
-            episodeTitleMap = TmdbUtils.getEpisodeTitleMap(ani);
-        }
-
-        if (template.contains("${bgmEpisodeTitle}") || template.contains("${bgmJpEpisodeTitle}")) {
-            bgmEpisodeTitleMap = BgmUtil.getEpisodeTitleMap(ani);
-        }
+        boolean useTmdb = template.contains("${episodeTitle}");
+        boolean useBgm = template.contains("${bgmEpisodeTitle}") || template.contains("${bgmJpEpisodeTitle}");
+        if (!useTmdb && !useBgm) return template;
 
         String defaultEpisodeTitle = "第" + NumberFormatUtils.format(episode, 1, 0) + "集";
 
@@ -326,14 +316,12 @@ public class RenameUtil {
                 bgmEpisodeTitle = defaultEpisodeTitle,
                 bgmJpEpisodeTitle = defaultEpisodeTitle;
 
-        if (!is5) {
+        if (!ItemsUtil.is5(episode)) {
             int episodeInt = episode.intValue();
-            if (episodeTitleMap.containsKey(episodeInt)) {
-                episodeTitle = episodeTitleMap.get(episodeInt).getName();
-            }
-
-            if (bgmEpisodeTitleMap.containsKey(episodeInt)) {
-                BgmEpisodes.BgmEpisode bgmEpisode = bgmEpisodeTitleMap.get(episodeInt);
+            TmdbEpisode tmdbEpisode = useTmdb ? TmdbUtils.getEpisodeTitleMap(ani).get(episodeInt) : null;
+            if (tmdbEpisode != null) episodeTitle = StrUtil.blankToDefault(tmdbEpisode.getName(), defaultEpisodeTitle);
+            BgmEpisodes.BgmEpisode bgmEpisode = useBgm ? BgmUtil.getEpisodeTitleMap(ani).get(episodeInt) : null;
+            if (bgmEpisode != null) {
                 bgmEpisodeTitle = bgmEpisode.getNameCn();
                 bgmJpEpisodeTitle = bgmEpisode.getName();
             }
