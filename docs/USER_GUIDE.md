@@ -92,7 +92,7 @@ MintSoda 只面向 Windows 和 Linux。发布页提供 Windows EXE 与 JAR，以
 
 ## 添加订阅
 
-“添加订阅”弹窗提供三种来源：Mikan、AniBT 和“其他”。单次 RSS 响应最多 8 MiB，远程封面最多 10 MiB，种子文件最多 32 MiB。RSS、封面和种子地址及其跳转目标须使用 HTTP/HTTPS，不支持回环或内网字面地址。
+“添加订阅”弹窗提供三种来源：Mikan、AniBT 和“其他”。单次 RSS 响应最多 8 MiB，远程封面最多 10 MiB，种子文件最多 32 MiB。主、备用 RSS 均可直接填写局域网 HTTP/HTTPS 地址，例如 `http://192.168.1.20:8080/feed.xml`，也支持 IPv6 私有地址和 `.local` 主机名。请填写最终地址，跨源跳转不能指向其他内网地址。回环地址仍不可用。此例外不适用于封面、种子或插件地址。
 
 - **Mikan / AniBT**：点击“浏览”从站点列表中选择番剧与字幕组，会自动带入 RSS 地址、Bangumi 条目和字幕组。
 - **其他**：手动填写番剧名称、Bangumi 地址和 RSS 地址，适合任意第三方 RSS。

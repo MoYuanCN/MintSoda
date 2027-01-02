@@ -9,6 +9,7 @@ import cn.hutool.core.util.URLUtil;
 import java.net.InetAddress;
 import java.net.URL;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 public class URLUtils {
     /**
@@ -37,6 +38,28 @@ public class URLUtils {
      * 校验url安全性：仅允许 http/https，拒绝回环、内网、链路本地与通配地址字面量。
      */
     public static void verify(String s) {
+        verify(s, false);
+    }
+
+    /** 仅显式配置的 RSS 源及其同源跳转允许局域网地址。 */
+    public static Consumer<String> rssValidator(String source) {
+        URL original = verify(source, true);
+        return target -> {
+            if (source.equals(target)) return;
+            URL next = verify(target, true);
+            if (!original.getHost().equalsIgnoreCase(next.getHost())
+                    || !original.getProtocol().equalsIgnoreCase(next.getProtocol())
+                    || effectivePort(original) != effectivePort(next)) {
+                verify(target);
+            }
+        };
+    }
+
+    private static int effectivePort(URL url) {
+        return url.getPort() < 0 ? url.getDefaultPort() : url.getPort();
+    }
+
+    private static URL verify(String s, boolean allowLan) {
         Assert.notBlank(s, "URL 为空");
 
         String regex = "^https?://";
@@ -64,13 +87,16 @@ public class URLUtils {
         Assert.notBlank(normalized, "错误的链接");
 
         Assert.isFalse(normalized.equals("localhost") || normalized.endsWith(".localhost")
-                || normalized.endsWith(".local"), "禁止访问回环网络");
+                || (!allowLan && normalized.endsWith(".local")), "禁止访问回环网络");
 
         if (isNumericHost(normalized)) {
             InetAddress address = resolveLiteral(normalized);
             Assert.isTrue(address != null, "错误的链接");
-            Assert.isFalse(isBlockedAddress(address), "禁止访问内部网络");
+            byte[] bytes = address.getAddress();
+            boolean privateLan = bytes.length == 4 ? address.isSiteLocalAddress() : (bytes[0] & 0xFE) == 0xFC;
+            Assert.isTrue((allowLan && privateLan) || !isBlockedAddress(address), "禁止访问内部网络");
         }
+        return url;
     }
 
     /**

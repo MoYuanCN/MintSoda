@@ -86,7 +86,8 @@ MintSoda 是自托管的番剧订阅与下载服务，通常部署在家庭网�
 
 ## 出站请求
 
-- RSS、远程封面、图片代理、Mikan、AniBT、种子下载、插件市场与远程插件包、代理测试使用 `HttpReq.verifiedGet`。每次连接前执行 `URLUtils.verify`，最多跟随 5 次重定向，跳转不转发原始请求头或 Cookie。拒绝非 HTTP/HTTPS、URL 中的认证信息、回环与内网字面地址。
+- RSS、远程封面、图片代理、Mikan、AniBT、种子下载、插件市场与远程插件包、代理测试使用 `HttpReq.verifiedGet`。每次连接前校验地址，最多跟随 5 次重定向，跳转不转发原始请求头或 Cookie。拒绝非 HTTP/HTTPS、URL 中的认证信息、回环、链路本地及通配地址。
+- `URLUtils.verify` 默认拒绝内网字面地址。只有显式填写的主、备用 RSS 和同源跳转经 `URLUtils.rssValidator` 允许私有 IPv4、IPv6 ULA 和 `.local`；协议、主机或有效端口改变时恢复公网校验。该例外不传递给 RSS 中的资源链接。
 - 更新包与自定义 WebUI 更新必须校验 `size` 与 `sha256` 后才落盘，落盘后才执行替换。
 - 自定义种子地址在保存模板时和替换哈希后分别校验。按实际读取字节数限制 RSS（8 MiB）、图片（10 MiB）和种子（32 MiB），不只依赖 `Content-Length`。
 - 代理、镜像地址、通知目标都由管理员配置，属于可信输入。

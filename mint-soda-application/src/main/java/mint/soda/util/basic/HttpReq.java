@@ -193,8 +193,20 @@ public class HttpReq {
     }
 
     public static <T> T verifiedGet(HttpRequest request, Consumer<HttpRequest> configure, Function<HttpResponse, T> reader) {
+        return verifiedGet(request, configure, URLUtils::verify, reader);
+    }
+
+    public static <T> T rssGet(String source, int timeout, String etag, Function<HttpResponse, T> reader) {
+        Consumer<String> verify = URLUtils.rssValidator(source);
+        HttpRequest request = get(source);
+        if (StrUtil.isNotBlank(etag)) request.header("If-None-Match", etag);
+        return verifiedGet(request, req -> req.timeout(timeout), verify, reader);
+    }
+
+    private static <T> T verifiedGet(HttpRequest request, Consumer<HttpRequest> configure,
+                                     Consumer<String> verify, Function<HttpResponse, T> reader) {
         for (int redirects = 0; ; redirects++) {
-            URLUtils.verify(request.getUrl());
+            verify.accept(request.getUrl());
             if (configure != null) configure.accept(request);
             try (HttpResponse response = request.setFollowRedirects(false).disableCookie().executeAsync()) {
                 int status = response.getStatus();
@@ -209,7 +221,7 @@ public class HttpReq {
                 } catch (IllegalArgumentException e) {
                     throw new IllegalArgumentException("重定向地址无效");
                 }
-                URLUtils.verify(next);
+                verify.accept(next);
                 request = get(next);
             }
         }

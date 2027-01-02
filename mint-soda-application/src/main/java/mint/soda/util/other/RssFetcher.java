@@ -1,6 +1,5 @@
 package mint.soda.util.other;
 
-import mint.soda.commons.URLUtils;
 import mint.soda.entity.Config;
 import mint.soda.util.basic.HttpReq;
 import cn.hutool.core.collection.ConcurrentHashSet;
@@ -9,7 +8,6 @@ import cn.hutool.core.text.StrFormatter;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.Header;
-import cn.hutool.http.HttpRequest;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.LinkedHashMap;
@@ -276,12 +274,8 @@ public final class RssFetcher {
 
         int timeout = Math.max(1, ObjectUtil.defaultIfNull(CONFIG.getRssTimeout(), 20)) * 1000;
         try {
-            URLUtils.verify(url);
-            HttpRequest request = HttpReq.get(url);
-            if (lastGood != null && StrUtil.isNotBlank(lastGood.etag())) {
-                request.header("If-None-Match", lastGood.etag());
-            }
-            Fetch result = HttpReq.verifiedGet(request, req -> req.timeout(timeout), res -> {
+            String etag = lastGood == null ? null : lastGood.etag();
+            Fetch result = HttpReq.rssGet(url, timeout, etag, res -> {
                 if (res.getStatus() == 304 && lastGood != null) {
                     return lastGood;
                 }
