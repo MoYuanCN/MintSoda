@@ -12,12 +12,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.lang.ref.WeakReference;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 /**
  * 把宿主对象转换为插件快照，并执行插件过滤器。
@@ -38,12 +36,9 @@ public class PluginHook {
      */
     private static final long VARIABLE_CACHE_TTL = 5_000L;
     private static final int VARIABLE_CACHE_MAX = 1_024;
-    private final Map<String, CachedVariables> variableCache = new ConcurrentHashMap<>();
-    /**
-     * 模板变量的合并结果会随有效期过期，但插件本身很少变化；
-     * 记下扩展点集合的标识，配置或插件变化时直接丢弃旧缓存。
-     */
-    private volatile String providerSignature;
+    private final LinkedHashMap<ItemFilter.SubscriptionSnapshot, CachedVariables> variableCache = new LinkedHashMap<>();
+    // 扩展点重建会发布新列表。弱引用避免仅为比较版本而保留已卸载的插件。
+    private WeakReference<List<TemplateVariableProvider>> cachedProviders = new WeakReference<>(null);
 
     private record CachedVariables(Map<String, String> values, long expireAt) {
     }
@@ -163,44 +158,37 @@ public class PluginHook {
      * 汇总插件提供的模板变量；单个插件异常不影响其他插件。
      */
     public Map<String, String> templateVariables(Ani ani) {
+        if (ani == null) return Map.of();
         List<TemplateVariableProvider> providers = pluginManager.variableProviders();
-        if (providers.isEmpty() || ani == null) {
-            return Map.of();
-        }
-        String cacheKey = String.join("|",
-                StrUtil.nullToEmpty(ani.getId()),
-                StrUtil.nullToEmpty(ani.getTitle()),
-                StrUtil.nullToEmpty(ani.getSubgroup()),
-                String.valueOf(ani.getSeason()));
-        long now = System.currentTimeMillis();
-        // 扩展点集合变化（启用/停用/重载插件）时先失效，避免继续命中旧值。
-        // 用提供方标识组成稳定签名，避免 identityHashCode 碰撞或复用导致缓存串值。
-        String signature = providers.stream()
-                .map(provider -> StrUtil.nullToEmpty(provider.id()))
-                .collect(Collectors.joining("|"));
-        if (!Objects.equals(signature, providerSignature)) {
-            providerSignature = signature;
-            variableCache.clear();
-        }
-        CachedVariables cached = variableCache.get(cacheKey);
-        if (cached != null && cached.expireAt() > now) {
-            return cached.values();
-        }
-        if (variableCache.size() > VARIABLE_CACHE_MAX) {
-            // 先清理过期项，全部未过期时再整体清空，避免缓存无限增长。
-            variableCache.entrySet().removeIf(entry -> entry.getValue().expireAt() <= now);
-            if (variableCache.size() > VARIABLE_CACHE_MAX) {
-                variableCache.clear();
+        if (providers.isEmpty()) return Map.of();
+        ItemFilter.SubscriptionSnapshot subscription = subscription(ani);
+        while (true) {
+            synchronized (variableCache) {
+                if (pluginManager.currentVariableProviders(providers)) {
+                    if (!cachedProviders.refersTo(providers)) {
+                        variableCache.clear();
+                        cachedProviders = new WeakReference<>(providers);
+                    }
+                    CachedVariables cached = variableCache.get(subscription);
+                    if (cached != null && cached.expireAt() > System.currentTimeMillis()) {
+                        return cached.values();
+                    }
+                    break;
+                }
             }
+            providers = pluginManager.variableProviders();
+            if (providers.isEmpty()) return Map.of();
         }
 
-        ItemFilter.SubscriptionSnapshot subscription = subscription(ani);
+        // 插件调用在锁外执行，重载前发起的调用只能写入原来的扩展点快照。
         Map<String, String> result = new LinkedHashMap<>();
         for (TemplateVariableProvider provider : providers) {
             try {
                 Map<String, String> variables = provider.variables(subscription);
                 if (variables != null) {
-                    result.putAll(variables);
+                    variables.forEach((key, value) -> {
+                        if (StrUtil.isNotBlank(key) && value != null) result.put(key, value);
+                    });
                 }
             } catch (Exception e) {
                 log.error("插件模板变量提供方失败 {}", provider.id());
@@ -208,7 +196,17 @@ public class PluginHook {
             }
         }
         Map<String, String> values = Map.copyOf(result);
-        variableCache.put(cacheKey, new CachedVariables(values, now + VARIABLE_CACHE_TTL));
+        synchronized (variableCache) {
+            if (cachedProviders.refersTo(providers) && pluginManager.currentVariableProviders(providers)) {
+                long now = System.currentTimeMillis();
+                CachedVariables cached = variableCache.get(subscription);
+                if (cached != null && cached.expireAt() > now) return cached.values();
+                variableCache.putLast(subscription, new CachedVariables(values, now + VARIABLE_CACHE_TTL));
+                while (variableCache.size() > VARIABLE_CACHE_MAX || variableCache.firstEntry().getValue().expireAt() <= now) {
+                    variableCache.pollFirstEntry();
+                }
+            }
+        }
         return values;
     }
 

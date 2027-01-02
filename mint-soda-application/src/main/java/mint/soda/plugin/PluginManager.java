@@ -796,6 +796,12 @@ public class PluginManager {
         return extensions().variableProviders();
     }
 
+    /** 仅核对已发布的快照，避免持有变量缓存锁时触发扩展点重建。 */
+    boolean currentVariableProviders(List<TemplateVariableProvider> providers) {
+        Extensions current = extensions;
+        return current != null && current.variableProviders() == providers;
+    }
+
     /**
      * 判断某个拦截器所属插件是否获得了取消下载的权限。
      * <p>
