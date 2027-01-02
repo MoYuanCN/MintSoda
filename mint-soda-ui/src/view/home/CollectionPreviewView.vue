@@ -9,6 +9,13 @@
                 scrollbar-always-on
                 stripe>
         <el-table-column :label="$t('title')" min-width="400" prop="title"/>
+        <el-table-column :label="$t('subgroup')" min-width="120">
+          <template #default="{row}">
+            <el-tag v-for="group in row.reverseMatchSubgroups || [row.subgroup]" :key="group" size="small">
+              {{ group }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column :label="$t('rename')" min-width="280" prop="reName"/>
         <el-table-column :label="$t('episodes')" prop="episode"/>
         <el-table-column :label="$t('size')" min-width="100" prop="formatSize"/>

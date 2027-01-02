@@ -75,9 +75,9 @@
           </el-table-column>
           <el-table-column :label="$t('subgroup')" min-width="100">
             <template #default="{row}">
-              <el-text size="small" truncated>
-                {{ row.subgroup }}
-              </el-text>
+              <el-tag v-for="group in row.reverseMatchSubgroups || [row.subgroup]" :key="group" size="small">
+                {{ group }}
+              </el-tag>
             </template>
           </el-table-column>
           <el-table-column :label="$t('title')" min-width="400">
@@ -283,6 +283,15 @@ const loadPreview = async () => {
       return
     }
     const data = res.data ?? {}
+    if (Array.isArray(data.reverseMatchAssignments)) {
+      // 预览可以展示重新选择的结果，但不能吞掉尚未保存的解除记忆操作。
+      const pending = (props.ani.reverseMatchAssignments || []).filter(record => record?.infoHash === '')
+      const key = record => JSON.stringify([record.episode, record.subgroup])
+      const resetKeys = new Set(pending.map(key))
+      props.ani.reverseMatchAssignments = [
+        ...data.reverseMatchAssignments.filter(record => !resetKeys.has(key(record))), ...pending
+      ]
+    }
     previewData.value = {
       ...createEmptyPreview(),
       ...data,

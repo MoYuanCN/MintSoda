@@ -10,9 +10,27 @@
       <el-switch v-model="props.ani.globalReverseMatch"/>
       <el-text size="small" type="info">{{ $t('alsouseglobalreversematchrulesfromsettings') }}</el-text>
     </div>
-    <div v-if="succeededSubgroups.length" class="reverse-match-succeeded">
+    <div v-if="reverseEnabled && succeededSubgroups.length" class="reverse-match-succeeded">
       <el-text size="small" type="info">{{ $t('reversematchedsubgroups') }}</el-text>
       <el-table :data="succeededSubgroups" size="small">
+        <el-table-column type="expand">
+          <template #default="{row}">
+            <el-table :data="row.records" size="small" max-height="280">
+              <el-table-column prop="episode" :label="$t('episodes')" width="72"/>
+              <el-table-column prop="title" :label="$t('torrent')" min-width="150" show-overflow-tooltip/>
+              <el-table-column :label="$t('action')" width="120">
+                <template #default="{row: record}">
+                  <PopconfirmView v-if="record.infoHash" :title="$t('forgettorrentselectionconfirm')"
+                                  @confirm="forgetTorrent(record)">
+                    <template #reference>
+                      <el-button text type="warning" size="small">{{ $t('forgettorrent') }}</el-button>
+                    </template>
+                  </PopconfirmView>
+                </template>
+              </el-table-column>
+            </el-table>
+          </template>
+        </el-table-column>
         <el-table-column prop="subgroup" :label="$t('subgroup')" min-width="120"/>
         <el-table-column prop="episodes" :label="$t('episodes')" min-width="120"/>
         <el-table-column :label="$t('extraepisodeoffset')" width="160">
@@ -55,28 +73,17 @@
         <el-empty v-if="!rules.length" :description="$t('noreversematchrulesyet')"/>
         <el-button class="add-rule" bg text type="primary" icon="Plus" @click="addRule">{{ $t('addrule') }}</el-button>
       </div>
-      <el-input v-model="testTitles" class="reverse-match-test-input" :autosize="{ minRows: 3, maxRows: 7 }"
-                :placeholder="$t('pastersstitlesoneperlinetotestrulesandtarget')" type="textarea"/>
-      <div class="reverse-match-test-actions">
-        <el-button bg text icon="CircleCheck" type="primary" @click="runTest">{{ $t('testtitles') }}</el-button>
-      </div>
-      <div v-if="testResults.length" class="reverse-match-results">
-        <div v-for="result in testResults" :key="`${result.title}-${result.index}`" class="reverse-match-result">
-          <el-tag :type="result.subgroup ? 'success' : 'info'" size="small">
-            {{ result.subgroup ? $t('assignedto', {subgroup: result.subgroup}) : $t('nomatch') }}
-          </el-tag>
-          <el-text class="reverse-match-result-title" :title="result.title">{{ result.title }}</el-text>
-        </div>
-      </div>
+      <ReverseMatchTest :rules="props.ani.reverseMatchEnabled || reverseMarker ? rules : []"
+                        :include-global="props.ani.globalReverseMatch || reverseMarker"/>
     </template>
   </div>
 </template>
 
 <script setup>
-import {useI18n} from "vue-i18n"
-import {computed, ref} from 'vue'
-import {ElMessage} from 'element-plus'
-const {t} = useI18n()
+import {computed} from 'vue'
+import ReverseMatchTest from './ReverseMatchTest.vue'
+import PopconfirmView from '@/view/custom/PopconfirmView.vue'
+
 const props = defineProps({ani: {type: Object, required: true}})
 if (!Array.isArray(props.ani.reverseMatchRules)) props.ani.reverseMatchRules = []
 if (props.ani.reverseMatchMissBehavior === undefined || props.ani.reverseMatchMissBehavior === null) {
@@ -107,8 +114,8 @@ const succeededSubgroups = computed(() => {
     const subgroup = String(item?.subgroup || '').trim()
     if (!subgroup) return
     const episode = Number(item.episode)
-    const entry = map.get(subgroup) || {subgroup, count: 0, min: Infinity, max: -Infinity}
-    entry.count += 1
+    const entry = map.get(subgroup) || {subgroup, records: [], min: Infinity, max: -Infinity}
+    entry.records.push(item)
     if (Number.isFinite(episode)) {
       entry.min = Math.min(entry.min, episode)
       entry.max = Math.max(entry.max, episode)
@@ -117,11 +124,20 @@ const succeededSubgroups = computed(() => {
   })
   return [...map.values()].map(entry => ({
     subgroup: entry.subgroup,
+    records: entry.records,
     episodes: Number.isFinite(entry.min)
-        ? (entry.min === entry.max ? String(entry.min) : `${entry.min} - ${entry.max} (${entry.count})`)
-        : String(entry.count)
+        ? (entry.min === entry.max ? String(entry.min) : `${entry.min} - ${entry.max} (${entry.records.length})`)
+        : String(entry.records.length)
   }))
 })
+
+const forgetTorrent = record => {
+  const {subgroup, infoHash} = record
+  // 小合集的每一集共享一个种子，解除时一并清除该组的关联。
+  for (const item of props.ani.reverseMatchAssignments) {
+    if (item?.subgroup === subgroup && item.infoHash === infoHash) item.infoHash = ''
+  }
+}
 
 const offsetOf = subgroup => Number(props.ani.reverseMatchSubgroupOffsets?.[subgroup] || 0)
 
@@ -134,8 +150,6 @@ const setOffset = (subgroup, value) => {
   }
   offsets[subgroup] = number
 }
-const testTitles = ref('')
-const testResults = ref([])
 
 const addRule = () => {
   rules.value.push({
@@ -147,7 +161,6 @@ const addRule = () => {
 
 const removeRule = index => {
   rules.value.splice(index, 1)
-  testResults.value = []
 }
 
 const moveRule = (index, offset) => {
@@ -157,29 +170,6 @@ const moveRule = (index, offset) => {
   rules.value.splice(target, 0, rule)
 }
 
-const runTest = () => {
-  if (!rules.value.length || rules.value.some(rule => !rule.pattern?.trim() || !rule.subgroup?.trim())) {
-    ElMessage.warning(t('fillinaregexandtargetsubgroupforeveryrule'))
-    return
-  }
-  let patterns
-  try {
-    patterns = rules.value.map(rule => ({rule, pattern: new RegExp(rule.pattern)}))
-  } catch {
-    ElMessage.error(t('arulecontainsaninvalidregularexpressionfixit'))
-    return
-  }
-  testResults.value = testTitles.value.split(/\r?\n/).map(title => title.trim()).filter(Boolean)
-      .map((title, index) => ({
-        title,
-        index,
-        subgroup: patterns.find(({pattern}) => {
-          pattern.lastIndex = 0
-          return pattern.test(title)
-        })?.rule.subgroup || ''
-      }))
-  if (!testResults.value.length) ElMessage.info(t('enterrsstitlestotestfirst'))
-}
 </script>
 
 <style scoped>
@@ -193,11 +183,6 @@ const runTest = () => {
 .reverse-rule-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .reverse-rule-actions { display: flex; align-items: center; gap: 4px; }
 .add-rule { justify-self: start; }
-.reverse-match-test-input { margin-top: 4px; }
-.reverse-match-test-actions { display: flex; justify-content: flex-end; }
-.reverse-match-results { display: grid; gap: 5px; }
-.reverse-match-result { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.reverse-match-result-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 600px) {
   .reverse-rule-card :deep(.el-card__body) { grid-template-columns: 1fr; }
   .reverse-rule-fields { grid-template-columns: 1fr; }

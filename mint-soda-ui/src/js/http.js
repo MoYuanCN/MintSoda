@@ -135,6 +135,8 @@ export let rssToAni = (ani) => api.post('api/rssToAni', ani)
  */
 export let previewAni = (ani) => api.post('api/previewAni', ani)
 
+export let testReverseMatch = payload => api.post('api/testReverseMatch', payload)
+
 /**
  * 日志
  * @returns {Promise<unknown>}

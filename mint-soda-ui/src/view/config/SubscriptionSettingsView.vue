@@ -71,7 +71,7 @@
       <SettingsItem :label="$t('standbyrss')">
         <div class="stack">
           <el-switch v-model="props.config.standbyRss"/>
-          <el-checkbox v-model="props.config.coexist" :disabled="!props.config.standbyRss"
+          <el-checkbox v-model="props.config.coexist"
                        :label="$t('multisubgroupmode')"/>
         </div>
       </SettingsItem>
