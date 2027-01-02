@@ -187,9 +187,16 @@ public class TorrentUtil {
      * @return 种子文件
      */
     public static File getTorrent(Ani ani, Item item) {
-        String infoHash = item.getInfoHash();
+        return getTorrent(ani, item.getInfoHash(), item.getTorrent());
+    }
+
+    /** 备用条目已离开 RSS 时，只凭本订阅的种子记录验证任务归属。 */
+    public static boolean hasTorrentRecord(Ani ani, String hash) {
+        return getTorrent(ani, hash, "").isFile();
+    }
+
+    private static File getTorrent(Ani ani, String infoHash, String torrent) {
         File torrents = getTorrentDir(ani);
-        String torrent = item.getTorrent();
 
         if (StrUtil.isBlank(infoHash) || StrUtil.containsAny(infoHash, "/", "\\", ":")) {
             throw new IllegalArgumentException("种子标识无效");

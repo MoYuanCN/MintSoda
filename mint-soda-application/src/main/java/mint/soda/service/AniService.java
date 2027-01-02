@@ -628,7 +628,7 @@ public class AniService {
                             .setTorrentPath(torrent.getAbsolutePath());
                     continue;
                 }
-                if (downloadService.itemDownloaded(ani, item, false)) {
+                if (downloadService.itemDownloaded(ani, item, downloadPath, List.of())) {
                     item.setHasDownloaded(true);
                 }
             }

@@ -82,8 +82,8 @@
 | `delayedDownload` | `Integer` | `0` | 延迟下载(分钟) |
 | `fileExist` | `Boolean` | `false` | 文件已下载自动跳过 |
 | `awaitStalledUP` | `Boolean` | `true` | 等待做种完毕 |
-| `delete` | `Boolean` | `false` | 自动删除已完成任务 |
-| `deleteStandbyRSSOnly` | `Boolean` | `false` | 主RSS更新后删除备用RSS |
+| `delete` | `Boolean` | `false` | 自动移除已完成任务，常规移除保留文件。启用备用 RSS 和自动重命名时，主任务确认添加后可清理对应的备用单集文件 |
+| `deleteStandbyRSSOnly` | `Boolean` | `false` | 开启自动删除后可用。勾选时保留主任务，仅在主任务确认添加后清理对应的备用任务及文件，仍遵守做种等待设置 |
 | `downloadNew` | `Boolean` | `false` | 只下载最新集 |
 | `skip5` | `Boolean` | `true` | 自动跳过 x.5 集数 |
 | `customTags` | `List<String>` | `[]` | 自定义标签 |

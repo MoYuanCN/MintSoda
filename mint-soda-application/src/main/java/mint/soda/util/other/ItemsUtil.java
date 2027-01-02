@@ -160,6 +160,11 @@ public class ItemsUtil {
      * @return 视频列表
      */
     public static List<Item> getItems(Ani ani) {
+        return getItems(ani, null);
+    }
+
+    /** 下载时可保留合并前的备用条目，供已移除下载器任务的文件核对原始名称。 */
+    public static List<Item> getItems(Ani ani, Map<Double, List<Item>> standbyItems) {
         String url = ani.getUrl();
         String subgroup = StrUtil.blankToDefault(ani.getSubgroup(), "未知字幕组");
         List<Item> items = new ArrayList<>(readSource(ani, url, subgroup, true));
@@ -171,7 +176,15 @@ public class ItemsUtil {
             Ani clone = new Ani();
             BeanUtil.copyProperties(ani, clone);
             clone.setOffset(rss.getOffset());
-            items.addAll(readSource(clone, rss.getUrl(), subgroup, false));
+            List<Item> backups = readSource(clone, rss.getUrl(), subgroup, false);
+            if (standbyItems != null) {
+                for (Item backup : backups) {
+                    if (!isCollection(backup) && !backup.isRevisionV2()) {
+                        standbyItems.computeIfAbsent(backup.getEpisode(), ignored -> new ArrayList<>()).add(backup);
+                    }
+                }
+            }
+            items.addAll(backups);
         }
         // 未命中后继续普通匹配或直接放行的条目不能参与选种。
         List<Item> candidates = MatchRuleUtil.isReverseEnabled(ani)
