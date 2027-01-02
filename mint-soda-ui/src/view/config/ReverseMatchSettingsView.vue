@@ -26,7 +26,7 @@
       <GlobalReverseMatchView :config="props.config"/>
     </SettingsCard>
     <div class="reverse-match-settings-toolbar">
-      <el-select v-model="selectedId" filterable :placeholder="$t('selectsubscription')" :loading="loading">
+      <el-select v-model="selectedId" :disabled="saving" filterable :placeholder="$t('selectsubscription')" :loading="loading">
         <el-option v-for="ani in subscriptions" :key="ani.id"
                    :label="`${ani.title} · ${ani.subgroup || $t('unknownsubgroup')}`" :value="ani.id"/>
       </el-select>
@@ -34,7 +34,8 @@
                  @click="save">{{ $t('savesubscriptionrules') }}</el-button>
     </div>
     <el-empty v-if="!selectedAni && !loading" :description="$t('nosubscriptions')"/>
-    <ReverseMatchView v-else-if="selectedAni" :ani="selectedAni"/>
+    <ReverseMatchView v-else-if="selectedAni" v-loading="saving" :key="selectedId" :ani="selectedAni"
+                      :global-rules="props.config.globalReverseMatchRules"/>
   </div>
 </template>
 
@@ -72,7 +73,18 @@ const save = async () => {
   if (!selectedAni.value) return
   saving.value = true
   try {
-    const response = await http.setAni(false, selectedAni.value)
+    const ani = selectedAni.value
+    const response = await http.setReverseMatch({
+      id: ani.id,
+      reverseMatchEnabled: ani.reverseMatchEnabled,
+      globalReverseMatch: ani.globalReverseMatch,
+      reverseMatchMissBehavior: ani.reverseMatchMissBehavior,
+      reverseMatchRules: ani.reverseMatchRules,
+      disabledReverseMatchSubgroups: ani.disabledReverseMatchSubgroups,
+      reverseMatchSubgroupOffsets: ani.reverseMatchSubgroupOffsets,
+      reverseMatchAssignments: ani.reverseMatchAssignments
+    })
+    if (Array.isArray(response.data)) ani.reverseMatchAssignments = response.data
     ElMessage.success(response.message || t('reversematchrulessaved'))
     window.$reLoadList?.()
   } finally {

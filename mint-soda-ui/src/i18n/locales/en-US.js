@@ -508,6 +508,7 @@ export default {
   "reversematchedsubgroupoffsethelp": "Offsets add to the subscription episode offset and only affect items of that subgroup; 0 means no extra offset. Save the subscription to apply",
   "forgettorrent": "Forget torrent",
   "forgettorrentselectionconfirm": "Reselect after saving without deleting files or tasks. This also clears other episodes in this group tied to the same torrent.",
+  "subscriptiongroupcontrols": "Target groups for this subscription. Disabling a group blocks its local and global rules here only. Offsets and remembered torrents are kept.",
   "reversematchedsubgroups": "Matched reverse subgroups",
   "reversematchmiss": "Reverse match miss",
   "reversematchmode": "Reverse match",

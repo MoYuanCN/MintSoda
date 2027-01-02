@@ -2,17 +2,23 @@
   <div class="reverse-match full-width">
     <el-alert :closable="false" show-icon type="info"
               :title="$t('setsubgrouptoreversemarkertorouteitems')"/>
-    <div class="reverse-match-toggle">
+    <div v-if="!reverseMarker" class="reverse-match-toggle">
       <el-switch v-model="props.ani.reverseMatchEnabled"/>
       <el-text size="small" type="info">{{ $t('usethissubscriptionsreversematchrules') }}</el-text>
     </div>
-    <div class="reverse-match-toggle">
+    <div v-if="!reverseMarker" class="reverse-match-toggle">
       <el-switch v-model="props.ani.globalReverseMatch"/>
       <el-text size="small" type="info">{{ $t('alsouseglobalreversematchrulesfromsettings') }}</el-text>
     </div>
     <div v-if="reverseEnabled && succeededSubgroups.length" class="reverse-match-succeeded">
-      <el-text size="small" type="info">{{ $t('reversematchedsubgroups') }}</el-text>
-      <el-table :data="succeededSubgroups" size="small">
+      <el-text size="small" type="info">{{ $t('subscriptiongroupcontrols') }}</el-text>
+      <el-table :data="succeededSubgroups" row-key="subgroup" size="small" max-height="340">
+        <el-table-column :label="$t('enable-3')" width="82">
+          <template #default="{row}">
+            <el-switch :model-value="!disabledGroups.has(row.subgroup)" :aria-label="row.subgroup"
+                       @change="enabled => toggleGroup(row.subgroup, enabled)"/>
+          </template>
+        </el-table-column>
         <el-table-column type="expand">
           <template #default="{row}">
             <el-table :data="row.records" size="small" max-height="280">
@@ -31,11 +37,12 @@
             </el-table>
           </template>
         </el-table-column>
-        <el-table-column prop="subgroup" :label="$t('subgroup')" min-width="120"/>
+        <el-table-column prop="subgroup" :label="$t('subgroup')" min-width="110" show-overflow-tooltip/>
         <el-table-column prop="episodes" :label="$t('episodes')" min-width="120"/>
         <el-table-column :label="$t('extraepisodeoffset')" width="160">
           <template #default="{row}">
-            <el-input-number size="small" :model-value="offsetOf(row.subgroup)"
+            <el-input-number size="small" :precision="0" :min="-9999" :max="9999" :aria-label="$t('extraepisodeoffset')"
+                             :model-value="offsetOf(row.subgroup)"
                              @update:model-value="value => setOffset(row.subgroup, value)"/>
           </template>
         </el-table-column>
@@ -55,7 +62,7 @@
     <template v-if="reverseEnabled">
       <el-alert :closable="false" show-icon type="info"
                 :title="$t('eachrulehasaregexandatargetsubgroupwhenatitl')"/>
-      <div class="reverse-rule-list">
+      <div v-if="localEnabled" class="reverse-rule-list">
         <el-card v-for="(rule, index) in rules" :key="rule.id || index" shadow="never" class="reverse-rule-card">
           <div class="reverse-rule-fields">
             <el-input v-model="rule.pattern" :placeholder="$t('titleregexeggroupashowname')"/>
@@ -73,18 +80,20 @@
         <el-empty v-if="!rules.length" :description="$t('noreversematchrulesyet')"/>
         <el-button class="add-rule" bg text type="primary" icon="Plus" @click="addRule">{{ $t('addrule') }}</el-button>
       </div>
-      <ReverseMatchTest :rules="props.ani.reverseMatchEnabled || reverseMarker ? rules : []"
-                        :include-global="props.ani.globalReverseMatch || reverseMarker"/>
+      <ReverseMatchTest :rules="testRules" :include-global="useGlobal && !globalRules"
+                        :disabled-groups="props.ani.disabledReverseMatchSubgroups"/>
     </template>
   </div>
 </template>
 
 <script setup>
-import {computed} from 'vue'
+import {computed, shallowRef, watch} from 'vue'
+import {configSection} from '@/js/http.js'
 import ReverseMatchTest from './ReverseMatchTest.vue'
 import PopconfirmView from '@/view/custom/PopconfirmView.vue'
 
-const props = defineProps({ani: {type: Object, required: true}})
+const props = defineProps({ani: {type: Object, required: true}, globalRules: Array})
+if (!Array.isArray(props.ani.disabledReverseMatchSubgroups)) props.ani.disabledReverseMatchSubgroups = []
 if (!Array.isArray(props.ani.reverseMatchRules)) props.ani.reverseMatchRules = []
 if (props.ani.reverseMatchMissBehavior === undefined || props.ani.reverseMatchMissBehavior === null) {
   props.ani.reverseMatchMissBehavior = ''
@@ -107,27 +116,58 @@ const reverseEnabled = computed(() => Boolean(props.ani.reverseMatchEnabled)
     || Boolean(props.ani.globalReverseMatch)
     || reverseMarker.value)
 
-// 已命中的字幕组：按字幕组汇总集数与区间，供单独设置偏移。
+const localEnabled = computed(() => props.ani.reverseMatchEnabled || reverseMarker.value)
+const useGlobal = computed(() => props.ani.globalReverseMatch || reverseMarker.value)
+const savedRules = shallowRef(null)
+watch(useGlobal, async enabled => {
+  if (!enabled || props.globalRules || savedRules.value) return
+  try {
+    const {data} = await configSection('match')
+    savedRules.value = data.globalReverseMatchRules || []
+  } catch {
+    savedRules.value = null
+  }
+}, {immediate: true})
+const testRules = computed(() => [
+  ...(localEnabled.value ? rules.value : []),
+  ...(useGlobal.value ? props.globalRules || [] : [])
+])
+const disabledGroups = computed(() => new Set(props.ani.disabledReverseMatchSubgroups || []))
+const toggleGroup = (group, enabled) => {
+  const next = new Set(disabledGroups.value)
+  if (enabled) next.delete(group)
+  else next.add(group)
+  props.ani.disabledReverseMatchSubgroups = [...next]
+}
+
+// 停用组即使暂时没有资源，也必须保留重新启用的入口。
 const succeededSubgroups = computed(() => {
   const map = new Map()
-  ;(props.ani.reverseMatchAssignments || []).forEach(item => {
-    const subgroup = String(item?.subgroup || '').trim()
-    if (!subgroup) return
+  const ensure = name => {
+    const group = String(name || '').trim()
+    if (!group) return
+    if (!map.has(group)) map.set(group, {subgroup: group, records: [], min: Infinity, max: -Infinity})
+    return map.get(group)
+  }
+  for (const item of props.ani.reverseMatchAssignments || []) {
+    const entry = ensure(item?.subgroup)
+    if (!entry || item.episode == null) continue
     const episode = Number(item.episode)
-    const entry = map.get(subgroup) || {subgroup, records: [], min: Infinity, max: -Infinity}
+    if (!Number.isFinite(episode)) continue
     entry.records.push(item)
-    if (Number.isFinite(episode)) {
-      entry.min = Math.min(entry.min, episode)
-      entry.max = Math.max(entry.max, episode)
-    }
-    map.set(subgroup, entry)
-  })
+    entry.min = Math.min(entry.min, episode)
+    entry.max = Math.max(entry.max, episode)
+  }
+  if (localEnabled.value) for (const rule of rules.value) ensure(rule?.subgroup)
+  if (useGlobal.value) for (const rule of props.globalRules || savedRules.value || []) ensure(rule?.subgroup)
+  for (const group of disabledGroups.value) ensure(group)
+  for (const group of Object.keys(props.ani.reverseMatchSubgroupOffsets || {})) ensure(group)
   return [...map.values()].map(entry => ({
     subgroup: entry.subgroup,
     records: entry.records,
     episodes: Number.isFinite(entry.min)
         ? (entry.min === entry.max ? String(entry.min) : `${entry.min} - ${entry.max} (${entry.records.length})`)
-        : String(entry.records.length)
+        : '—'
   }))
 })
 
@@ -139,16 +179,15 @@ const forgetTorrent = record => {
   }
 }
 
-const offsetOf = subgroup => Number(props.ani.reverseMatchSubgroupOffsets?.[subgroup] || 0)
+const offsetOf = group => {
+  const offsets = props.ani.reverseMatchSubgroupOffsets
+  return Object.hasOwn(offsets, group) ? Number(offsets[group]) || 0 : 0
+}
 
-const setOffset = (subgroup, value) => {
-  const offsets = props.ani.reverseMatchSubgroupOffsets || (props.ani.reverseMatchSubgroupOffsets = {})
-  const number = Number(value)
-  if (!Number.isFinite(number) || number === 0) {
-    delete offsets[subgroup]
-    return
-  }
-  offsets[subgroup] = number
+const setOffset = (group, value) => {
+  const offsets = {...props.ani.reverseMatchSubgroupOffsets}
+  if (!Number.isInteger(value) || value === 0) delete offsets[group]
+  props.ani.reverseMatchSubgroupOffsets = Number.isInteger(value) && value !== 0 ? {...offsets, [group]: value} : offsets
 }
 
 const addRule = () => {
@@ -173,10 +212,11 @@ const moveRule = (index, offset) => {
 </script>
 
 <style scoped>
-.reverse-match { display: grid; gap: 8px; }
+.reverse-match { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .reverse-match-toggle { display: flex; align-items: center; gap: 8px; }
 .reverse-match-miss { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.reverse-match-succeeded { display: grid; gap: 6px; }
+.reverse-match-succeeded { display: grid; gap: 6px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.reverse-match-succeeded :deep(.el-input-number) { width: 125px; }
 .miss-select { width: min(100%, 240px); }
 .reverse-rule-list { display: grid; gap: 8px; }
 .reverse-rule-card :deep(.el-card__body) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }

@@ -30,7 +30,7 @@
           <ExcludeView v-model:exclude="props.config.globalMatch" :show-text="true"/>
         </SettingsCard>
       </el-tab-pane>
-      <el-tab-pane :label="$t('reversematch')" name="reverse">
+      <el-tab-pane :label="$t('reversematch')" name="reverse" lazy>
         <ReverseMatchSettingsView :config="props.config"
                                   @sync-rules="syncDialogRef?.open(['globalReverseMatchRules'])"/>
       </el-tab-pane>

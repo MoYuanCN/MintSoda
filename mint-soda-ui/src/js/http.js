@@ -135,6 +135,8 @@ export let rssToAni = (ani) => api.post('api/rssToAni', ani)
  */
 export let previewAni = (ani) => api.post('api/previewAni', ani)
 
+export let setReverseMatch = payload => api.post('api/setReverseMatch', payload)
+
 export let testReverseMatch = payload => api.post('api/testReverseMatch', payload)
 
 /**

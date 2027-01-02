@@ -21,13 +21,17 @@ import {useI18n} from 'vue-i18n'
 import {ElMessage} from 'element-plus'
 import {testReverseMatch} from '@/js/http.js'
 
-const props = defineProps({rules: {type: Array, required: true}, includeGlobal: Boolean})
+const props = defineProps({
+  rules: {type: Array, required: true},
+  includeGlobal: Boolean,
+  disabledGroups: {type: Array, default: () => []}
+})
 const {t} = useI18n()
 const titles = ref('')
 const results = ref([])
 const loading = ref(false)
 let revision = 0
-watch([titles, () => props.rules, () => props.includeGlobal], () => {
+watch([titles, () => props.rules, () => props.includeGlobal, () => props.disabledGroups], () => {
   revision++
   results.value = []
 }, {deep: true})
@@ -46,7 +50,10 @@ const runTest = async () => {
   loading.value = true
   results.value = []
   try {
-    const {data} = await testReverseMatch({titles: lines, rules: props.rules, includeGlobal: props.includeGlobal})
+    const {data} = await testReverseMatch({
+      titles: lines, rules: props.rules, includeGlobal: props.includeGlobal,
+      disabledReverseMatchSubgroups: props.disabledGroups
+    })
     if (current !== revision) return
     results.value = lines.map((title, index) => ({title, groups: data[index]}))
   } catch {

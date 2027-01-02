@@ -16,6 +16,7 @@ export let aniData = {
     "reverseMatchRules": [],
     "reverseMatchAssignments": [],
     "reverseMatchSubgroupOffsets": {},
+    "disabledReverseMatchSubgroups": [],
     "reverseMatchMissBehavior": "",
     "globalReverseMatch": false,
     "exclude": [

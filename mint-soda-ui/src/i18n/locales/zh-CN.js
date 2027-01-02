@@ -508,6 +508,7 @@ export default {
   "reversematchedsubgroupoffsethelp": "偏移叠加在订阅的集数偏移之上，只影响该字幕组的条目；0 表示不额外偏移。保存订阅后生效",
   "forgettorrent": "忘记种子",
   "forgettorrentselectionconfirm": "保存后重新选种，不删除文件或任务。同组的合集记录将一起解除。",
+  "subscriptiongroupcontrols": "本订阅的目标字幕组：停用会跳过该组的本地和全局规则，不影响其他订阅。偏移、记忆会保留。",
   "reversematchedsubgroups": "已命中的反匹配字幕组",
   "reversematchmiss": "反匹配未命中",
   "reversematchmode": "反匹配",
