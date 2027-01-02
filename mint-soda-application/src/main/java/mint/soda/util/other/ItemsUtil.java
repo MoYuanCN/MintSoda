@@ -34,11 +34,11 @@ public class ItemsUtil {
      * 单轮并发上限由滑动窗口控制，在途任务数始终不超过配置的并发数。
      */
     private static final ThreadPoolExecutor PREFETCH_EXECUTOR = new ThreadPoolExecutor(
-            16, 16, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), r -> {
+            16, 16, 60L, TimeUnit.SECONDS, new ArrayBlockingQueue<>(32), r -> {
         Thread thread = new Thread(r, "rss-prefetch");
         thread.setDaemon(true);
         return thread;
-    });
+    }, new ThreadPoolExecutor.AbortPolicy());
     static {
         PREFETCH_EXECUTOR.allowCoreThreadTimeOut(true);
     }
@@ -87,7 +87,7 @@ public class ItemsUtil {
             return;
         }
 
-        int threads = Math.max(1, Math.min(Math.max(1, concurrency), urls.size()));
+        int threads = Math.clamp(concurrency, 1, Math.min(PREFETCH_EXECUTOR.getMaximumPoolSize(), urls.size()));
         long batch = RssFetcher.currentBatchId();
         List<String> urlList = new ArrayList<>(urls);
         ExecutorCompletionService<Void> completion = new ExecutorCompletionService<>(PREFETCH_EXECUTOR);
@@ -100,11 +100,13 @@ public class ItemsUtil {
         int inFlight = 0;
         try {
             while (next < urlList.size() || inFlight > 0) {
-                while (next < urlList.size() && inFlight < threads) {
+                while (next < urlList.size() && inFlight < threads && System.nanoTime() < deadline) {
                     String url = urlList.get(next++);
                     completion.submit(() -> {
                         try {
-                            RssFetcher.getForBatch(url, batch);
+                            if (RssFetcher.currentBatchId() == batch && System.nanoTime() < deadline) {
+                                RssFetcher.getForBatch(url, batch);
+                            }
                         } catch (Exception e) {
                             log.debug("预取 RSS 失败 {} {}", HttpReq.safeUrl(url), e.getClass().getSimpleName());
                         }
@@ -142,6 +144,9 @@ public class ItemsUtil {
                     done = completion.poll();
                 }
             }
+        } catch (RejectedExecutionException ignored) {
+            // 预取拥塞时交给主流程按需读取，不能中断整轮订阅。
+            log.debug("RSS 预取队列已满，剩余来源按需加载");
         } finally {
             log.debug("预取 RSS 结束 {}/{}", finished, urlList.size());
         }
@@ -480,17 +485,12 @@ public class ItemsUtil {
      * @return 集数列表
      */
     public static List<Double> episodeValues(Item item) {
-        List<Double> list = new ArrayList<>();
-        if (item == null || item.getEpisode() == null) {
-            return list;
-        }
+        if (item == null || item.getEpisode() == null) return List.of();
         double start = item.getEpisode();
         double end = item.getEpisodeEnd() == null ? start : item.getEpisodeEnd();
-        if (end <= start || is5(start)) {
-            list.add(start);
-            return list;
-        }
-        for (int episode = (int) start; episode <= (int) end; episode++) {
+        if (end <= start || is5(start)) return List.of(start);
+        List<Double> list = new ArrayList<>();
+        for (long episode = (int) start; episode <= (int) end; episode++) {
             list.add((double) episode);
         }
         return list;
@@ -503,6 +503,8 @@ public class ItemsUtil {
      * @return 集数列表
      */
     public static List<Integer> episodes(Item item) {
+        if (item == null || item.getEpisode() == null) return List.of();
+        if (!isCollection(item)) return List.of(item.getEpisode().intValue());
         return episodeValues(item).stream().map(Double::intValue).toList();
     }
 
@@ -551,7 +553,8 @@ public class ItemsUtil {
             return list;
         }
 
-        for (int ep = min; ep <= max; ep++) {
+        for (long value = min; value <= max; value++) {
+            int ep = (int) value;
             if (episodes.contains(ep)) {
                 // 包含该集
                 continue;

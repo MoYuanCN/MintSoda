@@ -6,6 +6,7 @@ import mint.soda.commons.StoragePaths;
 import mint.soda.entity.Ani;
 import mint.soda.util.other.AniUtil;
 import mint.soda.util.other.ConfigUtil;
+import mint.soda.util.other.RssFetcher;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -113,6 +114,7 @@ public class ClearService {
      */
     public Long clearUnusedCache() {
         CacheUtils.cleanup();
+        RssFetcher.clear();
         Long size = clearCover();
         ConfigUtil.CONFIG.setCacheLastClearTime(System.currentTimeMillis());
         ConfigUtil.sync();
