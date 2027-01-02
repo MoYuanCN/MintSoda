@@ -15,7 +15,6 @@ import mint.soda.service.support.DownloadPass;
 import mint.soda.service.support.DownloadPathResolver;
 import mint.soda.plugin.PluginHooks;
 import mint.soda.enums.StringEnum;
-import mint.soda.enums.TorrentsStateEnum;
 import mint.soda.enums.TorrentsTagEnum;
 import mint.soda.util.other.*;
 import cn.hutool.core.date.DateField;
@@ -677,7 +676,6 @@ public class DownloadService {
             try {
                 if (TorrentUtil.download(ani, item, savePath, torrentFile)) {
                     MatchRuleUtil.rememberDownload(subscription, item, subgroup);
-                    trackAddedTorrent(item, savePath, torrentFile);
                     PluginHooks.downloadEvent(PluginHook.DownloadEvent.ADDED, ani,
                             PluginHooks.downloadSnapshot(ani,
                                     FileUtil.mainName(torrentFile).trim().toLowerCase(),
@@ -746,23 +744,6 @@ public class DownloadService {
      */
     public String getDownloadPath(Ani ani, Config config) {
         return DownloadPathResolver.resolve(ani, config);
-    }
-
-    /**
-     * 将本轮新增的任务登记到刷新缓存，使同时下载限制在后续订阅中仍然准确。
-     *
-     * @param item        资源项
-     * @param savePath    保存位置
-     * @param torrentFile 种子文件
-     */
-    private void trackAddedTorrent(Item item, String savePath, File torrentFile) {
-        String hash = FileUtil.mainName(torrentFile).trim().toLowerCase();
-        TorrentUtil.trackTorrent(new TorrentsInfo()
-                .setHash(hash)
-                .setName(item.getReName())
-                .setSavePath(savePath)
-                .setState(TorrentsStateEnum.downloading)
-                .setProgress(0.0));
     }
 
     /**

@@ -14,6 +14,7 @@ import mint.soda.enums.TorrentsStateEnum;
 import mint.soda.enums.TorrentsTagEnum;
 import mint.soda.service.ClearService;
 import mint.soda.service.DownloadService;
+import mint.soda.service.support.DownloadPass;
 import mint.soda.util.basic.HttpReq;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.text.StrFormatter;
@@ -27,9 +28,11 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -44,67 +47,119 @@ public class TorrentUtil {
     /**
      * 单轮刷新内的任务列表缓存，避免每个订阅都请求一次下载器。
      */
-    private static final ThreadLocal<List<TorrentsInfo>> PASS_TORRENTS = new ThreadLocal<>();
+    private static final ThreadLocal<TorrentSnapshot> PASS_TORRENTS = new ThreadLocal<>();
 
-    /**
-     * 开始一轮刷新，拉取一次任务列表并在本轮内复用。
-     */
-    public static void beginPass() {
-        PASS_TORRENTS.set(new ArrayList<>(DOWNLOAD.getTorrentsInfos()));
+    /** 单轮任务快照只交给刷新线程使用。轮询确认时可能连续替换列表，等订阅查询时再建索引。 */
+    public static final class TorrentSnapshot {
+        private final List<TorrentsInfo> tasks = new ArrayList<>();
+        private final Map<String, String> submitted = new HashMap<>();
+        private boolean available;
+        private Index index;
+
+        private TorrentSnapshot(List<TorrentsInfo> tasks) {
+            refresh(tasks);
+        }
+
+        private void refresh(List<TorrentsInfo> latest) {
+            // 空响应也可能是请求失败。保留已知任务用于判重，但不能再靠种子记录推断任务已删除。
+            available = !latest.isEmpty();
+            if (!available) return;
+            tasks.clear();
+            tasks.addAll(latest);
+            index = null;
+        }
+
+        private static final class Index {
+            final Map<String, List<TorrentsInfo>> byPath = new HashMap<>();
+            final Map<String, TorrentsInfo> byHash = new HashMap<>();
+            final Map<String, List<TorrentsInfo>> byName = new HashMap<>();
+            int unfinished;
+
+            Index(List<TorrentsInfo> tasks) {
+                for (TorrentsInfo task : tasks) {
+                    byPath.computeIfAbsent(task.getSavePath(), ignored -> new ArrayList<>()).add(task);
+                    if (StrUtil.isNotBlank(task.getHash())) byHash.put(task.getHash().toLowerCase(Locale.ROOT), task);
+                    if (StrUtil.isNotBlank(task.getName())) {
+                        byName.computeIfAbsent(task.getName().toLowerCase(Locale.ROOT), ignored -> new ArrayList<>()).add(task);
+                    }
+                    if (!task.finished()) unfinished++;
+                }
+            }
+        }
+
+        private Index index() {
+            if (index == null) index = new Index(tasks);
+            return index;
+        }
+
+        public List<TorrentsInfo> atPath(String path) {
+            return Collections.unmodifiableList(index().byPath.getOrDefault(path, List.of()));
+        }
+
+        public int unfinished() {
+            return index().unfinished;
+        }
+
+        public boolean hasTaskEvidence() {
+            return available && !tasks.isEmpty();
+        }
+
+        public boolean wasSubmitted(String hash) {
+            return hash != null && submitted.containsKey(hash.toLowerCase(Locale.ROOT));
+        }
+
+        public TorrentsInfo byHash(String hash) {
+            return index().byHash.get(hash.toLowerCase(Locale.ROOT));
+        }
+
+        public boolean containsHash(String hash) {
+            return wasSubmitted(hash) || byHash(hash) != null;
+        }
+
+        public List<TorrentsInfo> named(String name) {
+            if (StrUtil.isBlank(name)) return List.of();
+            return Collections.unmodifiableList(index().byName.getOrDefault(name.toLowerCase(Locale.ROOT), List.of()));
+        }
+
+        /** 下载器已在确认添加时刷新列表，RSS 标识只用于去重，不再作为第二个任务计数。 */
+        public void recordSubmission(String hash, String downloadHash) {
+            String actual = StrUtil.blankToDefault(downloadHash, hash).toLowerCase(Locale.ROOT);
+            submitted.put(hash.toLowerCase(Locale.ROOT), actual);
+            submitted.put(actual, actual);
+        }
+
+        private void remove(String hash) {
+            if (StrUtil.isBlank(hash)) return;
+            tasks.removeIf(info -> hash.equalsIgnoreCase(info.getHash()));
+            submitted.values().removeIf(value -> value.equalsIgnoreCase(hash));
+            index = null;
+        }
     }
 
-    /**
-     * 结束一轮刷新，释放任务列表缓存。
-     */
+    public static void beginPass() {
+        PASS_TORRENTS.set(new TorrentSnapshot(DOWNLOAD.getTorrentsInfos()));
+    }
+
     public static void endPass() {
         PASS_TORRENTS.remove();
     }
 
-    /**
-     * 记录本轮内新添加的任务，避免同一轮重复添加与计数错误。
-     *
-     * @param torrentsInfo 任务
-     */
-    public static void trackTorrent(TorrentsInfo torrentsInfo) {
-        List<TorrentsInfo> torrentsInfos = PASS_TORRENTS.get();
-        if (torrentsInfos == null || torrentsInfo == null) {
-            return;
-        }
-        boolean exists = torrentsInfos.stream()
-                .anyMatch(info -> Objects.equals(info.getHash(), torrentsInfo.getHash()));
-        if (!exists) {
-            torrentsInfos.add(torrentsInfo);
-        }
+    public static TorrentSnapshot currentSnapshot() {
+        TorrentSnapshot snapshot = PASS_TORRENTS.get();
+        return snapshot != null ? snapshot : new TorrentSnapshot(DOWNLOAD.getTorrentsInfos());
     }
 
-    /**
-     * 强制从下载器重新拉取任务列表，并同步更新本轮缓存。
-     * 用于确认新添加的任务是否已经出现在下载器中。
-     *
-     * @return 种子列表
-     */
+    /** 下载器查询失败时返回空列表，保留本轮已有记录，避免丢失刚添加的任务。 */
     public static List<TorrentsInfo> refreshTorrentsInfos() {
-        List<TorrentsInfo> torrentsInfos = new ArrayList<>(DOWNLOAD.getTorrentsInfos());
-        List<TorrentsInfo> pass = PASS_TORRENTS.get();
-        // 请求失败时下载器返回空列表，此时保留本轮已有记录，避免丢失刚添加的任务。
-        if (pass != null && !torrentsInfos.isEmpty()) {
-            pass.clear();
-            pass.addAll(torrentsInfos);
-        }
-        return torrentsInfos;
+        List<TorrentsInfo> tasks = DOWNLOAD.getTorrentsInfos();
+        TorrentSnapshot pass = PASS_TORRENTS.get();
+        if (pass != null) pass.refresh(tasks);
+        return tasks;
     }
 
-    /**
-     * 获取任务列表
-     *
-     * @return 种子列表
-     */
     public static List<TorrentsInfo> getTorrentsInfos() {
-        List<TorrentsInfo> torrentsInfos = PASS_TORRENTS.get();
-        if (torrentsInfos != null) {
-            return new ArrayList<>(torrentsInfos);
-        }
-        return new ArrayList<>(DOWNLOAD.getTorrentsInfos());
+        TorrentSnapshot pass = PASS_TORRENTS.get();
+        return new ArrayList<>(pass == null ? DOWNLOAD.getTorrentsInfos() : pass.tasks);
     }
 
     /**
@@ -146,12 +201,8 @@ public class TorrentUtil {
         if (txtFile.exists()) {
             return txtFile;
         }
-        if (torrentFile.exists()) {
-            return torrentFile;
-        }
-
-        if (ReUtil.contains(StringEnum.MAGNET_REG, torrent)
-                || ReUtil.contains(StringEnum.ED2K_REG, torrent)) {
+        if ((ReUtil.contains(StringEnum.MAGNET_REG, torrent)
+                || ReUtil.contains(StringEnum.ED2K_REG, torrent)) && !torrentFile.exists()) {
             return txtFile;
         }
         return torrentFile;
@@ -302,11 +353,11 @@ public class TorrentUtil {
             return false;
         }
         log.info("删除任务成功 {}", name);
-        List<TorrentsInfo> pass = PASS_TORRENTS.get();
-        if (pass != null) {
-            pass.removeIf(info -> Objects.equals(info.getHash(), torrentsInfo.getHash()));
-        }
-        if (!deleteFiles) {
+        TorrentSnapshot pass = PASS_TORRENTS.get();
+        if (pass != null) pass.remove(torrentsInfo.getHash());
+        DownloadPass.invalidate(torrentsInfo.getSavePath());
+        // 主备替换时目录已有新任务，不能递归清理该目录及其父目录。
+        if (!deleteFiles || !forcedDelete) {
             return true;
         }
         // 清理空文件夹

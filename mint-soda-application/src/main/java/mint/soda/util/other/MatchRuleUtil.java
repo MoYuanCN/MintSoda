@@ -319,6 +319,11 @@ public final class MatchRuleUtil {
         for (Item item : selected) {
             AssignmentKey key = new AssignmentKey(item.getEpisode(), item.getReverseMatchSubgroups().getFirst());
             item.setRssSources(new ArrayList<>(sources.get(key)));
+            // 选种结束后再恢复下载器哈希，避免插件改名后只能依赖种子记录判断进度。
+            ReverseMatchAssignment saved = records.get(key);
+            if (saved != null && item.getInfoHash().equalsIgnoreCase(saved.getInfoHash())) {
+                item.setDownloadHash(saved.getDownloadHash());
+            }
         }
         // 本轮结束再淘汰，避免长列表把本轮尚未处理的选择提前挤出。
         updateAssignments(ani, records);

@@ -16,7 +16,9 @@ import mint.soda.util.basic.HttpReq;
 import mint.soda.util.other.ConfigUtil;
 import mint.soda.util.other.MatchRuleUtil;
 import mint.soda.util.other.RenameUtil;
+import mint.soda.util.other.TorrentMetadata;
 import mint.soda.util.other.TorrentUtil;
+import cn.hutool.core.codec.Base32;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.lang.Assert;
@@ -32,6 +34,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -176,48 +179,87 @@ public class qBittorrent implements BaseDownload {
                 .form("seedingTimeLimit", seedingTimeLimit)
                 .form("inactiveSeedingTimeLimit", inactiveSeedingTimeLimit);
 
-        String extName = FileUtil.extName(torrentFile);
-        if ("txt".equals(extName)) {
-            httpRequest
-                    .form("paused", false)
-                    .form("stopped", false)
-                    .form("urls", FileUtil.readUtf8String(torrentFile));
-        } else {
-            if (torrentFile.length() > 0) {
-                // 开启了重命名则在重命名后再开始下载
-                httpRequest.form("paused", rename)
-                        .form("stopped", rename)
-                        .form("torrents", torrentFile);
-            } else {
-                httpRequest
-                        .form("paused", false)
-                        .form("stopped", false)
-                        .form("urls", "magnet:?xt=urn:btih:" + FileUtil.mainName(torrentFile));
-            }
+        String hash = FileUtil.mainName(torrentFile).trim();
+        String magnet = null;
+        if ("txt".equals(FileUtil.extName(torrentFile))) {
+            magnet = FileUtil.readUtf8String(torrentFile);
+        } else if (torrentFile.length() == 0) {
+            magnet = "magnet:?xt=urn:btih:" + hash;
         }
-        httpRequest.thenFunction(HttpResponse::isOk);
+        if (magnet != null) {
+            httpRequest.form("paused", false).form("stopped", false).form("urls", magnet);
+        } else {
+            // 开启了重命名则在重命名后再开始下载
+            httpRequest.form("paused", rename).form("stopped", rename).form("torrents", torrentFile);
+        }
 
-        String hash = FileUtil.mainName(torrentFile);
+        List<TorrentsInfo> previous = TorrentUtil.currentSnapshot().named(name);
+        boolean accepted = httpRequest.thenFunction(res ->
+                res.isOk() && !"Fails.".equalsIgnoreCase(StrUtil.trim(res.body())));
+        if (!accepted) return false;
 
-        // 轮询确认任务已出现在下载器中：命中即返回，避免固定等待。
+        // 首次未命中 RSS 标识时才读取种子元数据，后续轮询复用实际哈希。
+        String actual = null;
         for (int i = 0; i < 10; i++) {
-            List<TorrentsInfo> torrentsInfos = TorrentUtil.refreshTorrentsInfos();
-            if (torrentsInfos.stream().anyMatch(task -> hash.equalsIgnoreCase(task.getHash()))) {
-                item.setDownloadHash(hash);
+            List<TorrentsInfo> tasks = TorrentUtil.refreshTorrentsInfos();
+            TorrentsInfo found = findTask(tasks, savePath, hash);
+            if (found == null && actual == null) {
+                actual = metadataHash(torrentFile, magnet);
+                if (!actual.isEmpty() && !actual.equalsIgnoreCase(hash)) {
+                    hash = actual;
+                    found = findTask(tasks, savePath, hash);
+                }
+            }
+            if (found == null && StrUtil.isBlank(actual)) {
+                found = findNewTask(tasks, previous, savePath, item);
+            }
+            if (found != null) {
+                item.setDownloadHash(found.getHash());
                 return true;
             }
-            List<TorrentsInfo> named = torrentsInfos.stream().filter(task -> name.equals(task.getName())).toList();
-            if (!named.isEmpty()) {
-                // 保留按名称确认添加的兼容行为，只有目录和组标签都能唯一对应时才记录实际哈希。
-                List<TorrentsInfo> matching = named.stream()
-                        .filter(task -> savePath.equals(task.getSavePath()) && task.getTagList().contains(item.getSubgroup()))
-                        .toList();
-                if (matching.size() == 1) item.setDownloadHash(matching.getFirst().getHash());
-                return true;
-            }
-            ThreadUtil.sleep(i < 2 ? 500 : 1000);
+            if (i < 9) ThreadUtil.sleep(i < 2 ? 500 : 1000);
         }
         return false;
+    }
+
+    private static TorrentsInfo findTask(List<TorrentsInfo> tasks, String savePath, String hash) {
+        for (TorrentsInfo task : tasks) {
+            if (hash.equalsIgnoreCase(task.getHash()) && savePath.equals(task.getSavePath())) return task;
+        }
+        return null;
+    }
+
+    /** 无法解析实际哈希时，只接受目录、名称、字幕组唯一匹配且提交前不存在的同来源任务。 */
+    private static TorrentsInfo findNewTask(List<TorrentsInfo> tasks, List<TorrentsInfo> previous,
+                                            String savePath, Item item) {
+        String subgroup = StrUtil.blankToDefault(item.getSubgroup(), "未知字幕组");
+        TorrentsInfo found = null;
+        for (TorrentsInfo task : tasks) {
+            if (!savePath.equals(task.getSavePath()) || !item.getReName().equals(task.getName())
+                    || !task.getTagList().contains(subgroup)) continue;
+            if (found != null || StrUtil.isBlank(task.getHash())) return null;
+            found = task;
+        }
+        if (found == null || found.getTagList().contains(TorrentsTagEnum.STANDBY_RSS.getValue())
+                != Boolean.FALSE.equals(item.getMaster())) return null;
+        for (TorrentsInfo task : previous) {
+            if (found.getHash().equalsIgnoreCase(task.getHash())) return null;
+        }
+        return found;
+    }
+
+    private static String metadataHash(File torrentFile, String magnet) {
+        try {
+            if (magnet == null) return TorrentMetadata.from(torrentFile).getHash();
+            String btih = ReUtil.get(StringEnum.MAGNET_REG, magnet, 1);
+            if (btih != null && btih.matches("(?i)[0-9a-f]{40}")) return btih;
+            if (btih != null && btih.matches("(?i)[a-z2-7]{32}")) {
+                return HexFormat.of().formatHex(Base32.decode(btih.toUpperCase(Locale.ROOT)));
+            }
+        } catch (IOException | RuntimeException e) {
+            log.debug("无法从种子读取任务哈希 {}", e.getClass().getSimpleName());
+        }
+        return "";
     }
 
     /**

@@ -53,7 +53,7 @@ public final class TorrentMetadata {
      * @return v1 或 hybrid 种子的 SHA-1 哈希；纯 v2 种子的 SHA-256 哈希
      */
     public String getHash() {
-        if (isV2()) {
+        if (isV2() && !hasV1InfoHash()) {
             return getHashV2();
         }
         return getHashV1();
