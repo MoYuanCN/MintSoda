@@ -146,7 +146,7 @@ public final class MatchRuleUtil {
 
     /** RSS 和合集共用同一路由；插件按实际字幕组过滤，一个资源只改写和重命名一次。 */
     public static boolean route(Ani ani, Item item, Evaluation result) {
-        item.setReverseMatchSubgroups(null).setReverseV2(false);
+        item.setReverseMatchSubgroups(null).setRevisionV2(false);
         if (!result.accepted()) return false;
         if (!result.reverseMatched()) {
             item.setSubgroup(result.subgroup());
@@ -229,7 +229,7 @@ public final class MatchRuleUtil {
         for (Item item : candidates) {
             List<String> groups = item.getReverseMatchSubgroups();
             if (groups == null || groups.size() != 1 || item.getEpisode() == null || ItemsUtil.isCollection(item)
-                    || StrUtil.isBlank(item.getInfoHash()) || !RenameUtil.isV2Release(item.getTitle())) continue;
+                    || StrUtil.isBlank(item.getInfoHash()) || !item.isRevisionV2()) continue;
             AssignmentKey key = new AssignmentKey(item.getEpisode(), groups.getFirst());
             if (winners.containsKey(key)) continue;
             ReverseMatchAssignment saved = records.get(key);
@@ -265,9 +265,6 @@ public final class MatchRuleUtil {
             sources.computeIfAbsent(primary, ignored -> new LinkedHashSet<>()).addAll(item.getRssSources());
             Item correction = corrections.get(primary);
             if (correction != null && correction != item) continue;
-            if (correction != null) {
-                item.setReverseV2(true).setReName(RenameUtil.v2FileName(item.getReName()));
-            }
             // 首组已决定实际偏移和文件名。已有记忆优先，不能把被淘汰的版本改派给次组。
             if (selectedKeys.contains(primary) || conflicts(records, episodes, primary.subgroup(), hash)) continue;
             selectedKeys.add(primary);

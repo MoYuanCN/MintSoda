@@ -112,7 +112,7 @@ public class RenameUtil {
             episodeRange = parseEpisodeRange(itemTitle);
             if (episodeRange == null) {
                 e = ReUtil.get(REG_STR, itemTitle, 2);
-                if (StrUtil.isBlank(e) && reverseHit) {
+                if (StrUtil.isBlank(e) && (reverseHit || StrUtil.isNotBlank(item.getTorrent()))) {
                     e = ReUtil.get(V2_EPISODE, itemTitle, 1);
                 }
             }

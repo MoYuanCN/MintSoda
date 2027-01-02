@@ -91,9 +91,9 @@ public class Item implements Serializable {
     @Schema(description = "反匹配命中的全部字幕组，按本地、全局规则顺序去重")
     private List<String> reverseMatchSubgroups;
 
-    /** 单集反匹配修正版，下载判重时不得把普通版当成同一份文件。 */
+    /** RSS 单集修正版，下载判重时不得把普通版当成同一份文件。 */
     @Schema(hidden = true)
-    private transient boolean reverseV2;
+    private transient boolean revisionV2;
 
     /**
      * 发布该条目的 RSS 地址集合（主 RSS 与备用 RSS），仅用于按 RSS 判断完结。

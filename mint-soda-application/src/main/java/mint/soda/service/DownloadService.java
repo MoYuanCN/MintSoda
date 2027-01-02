@@ -169,8 +169,8 @@ public class DownloadService {
             }
 
             boolean reverseHit = MatchRuleUtil.isReverseHit(ani, item);
-            // 只有反匹配同集多组才允许不同发布日期的最新集同时入选。
-            if (downloadNew && !(reverseHit && Objects.equals(episode, items.getLast().getEpisode()))) {
+            // 最新集的多组和修正版可能有不同的发布日期。
+            if (downloadNew && !((reverseHit || item.isRevisionV2()) && Objects.equals(episode, items.getLast().getEpisode()))) {
                 Item newItem = items.getLast();
 
                 // 日期一致也可下载, 防止字幕组同时发多集
@@ -205,7 +205,7 @@ public class DownloadService {
 
             // 仅在主RSS更新后删除备用RSS
             if (delete && master && deleteStandbyRSSOnly
-                    && !(reverseHit && (item.isReverseV2() || Boolean.TRUE.equals(CONFIG.getCoexist())))) {
+                    && !item.isRevisionV2() && !(reverseHit && Boolean.TRUE.equals(CONFIG.getCoexist()))) {
                 TorrentsInfo standbyRSS = aniTorrents
                         .stream()
                         .filter(torrentsInfo -> {
@@ -491,8 +491,8 @@ public class DownloadService {
 
     /** 共存模式下，只有模板能区分字幕组时才按组检查本地文件，避免同名覆盖。 */
     private static boolean sameReleaseGroup(Ani ani, Item item, String filename) {
+        if (item.isRevisionV2() && !RenameUtil.isV2Release(filename)) return false;
         if (!MatchRuleUtil.isReverseHit(ani, item)) return true;
-        if (item.isReverseV2() && !RenameUtil.isV2Release(filename)) return false;
         if (!Boolean.TRUE.equals(CONFIG.getCoexist())
                 || !RenameUtil.getRenameTemplate(ani).contains("${subgroup}")) return true;
         String group = item.getSubgroup();
@@ -584,7 +584,7 @@ public class DownloadService {
             return;
         }
 
-        if (coexist || (MatchRuleUtil.isReverseHit(ani, item) && item.isReverseV2())) {
+        if (coexist || item.isRevisionV2()) {
             // 共存和修正版任务都不按集数删除旧任务或本地文件
             return;
         }

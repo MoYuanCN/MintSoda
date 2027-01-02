@@ -182,15 +182,20 @@ public class ItemsUtil {
             if (changed && AniUtil.ANI_LIST.stream().anyMatch(it -> it == ani)) AniUtil.sync();
         }
         if (!candidates.isEmpty() || Boolean.TRUE.equals(CONFIG.getStandbyRss())) {
-            items = Boolean.TRUE.equals(CONFIG.getCoexist())
-                    ? mergeItems(items, Item::getReName) : mergeItems(items, Item::getEpisode);
+            if (Boolean.TRUE.equals(CONFIG.getCoexist())) {
+                // 同组主备源发布的 V1 / V2 仍是同一个版本槽位，其他字幕组可独立保留。
+                items = mergeItems(items, item -> List.of(item.getEpisode(), StrUtil.nullToEmpty(item.getSubgroup())));
+                items = mergeItems(items, Item::getReName);
+            } else {
+                items = mergeItems(items, Item::getEpisode);
+            }
         }
         items.sort(Comparator.comparingDouble(Item::getEpisode));
         return items;
     }
 
     /**
-     * 合并重复条目，保留首条的下载信息，但把各 RSS 来源合并到同一条目上。
+     * 合并重复条目与来源；普通 RSS 修正版优先，同版本保留首个来源。
      * <p>
      * 同一集可能同时出现在主 RSS 与备用 RSS，自动禁用需要据此判断每条 RSS 是否完结。
      */
@@ -203,15 +208,21 @@ public class ItemsUtil {
                 merged.put(key, item);
                 continue;
             }
-            List<String> sources = new ArrayList<>(
-                    Optional.ofNullable(exist.getRssSources()).orElseGet(List::of));
+            if (item.isRevisionV2() && !exist.isRevisionV2() && item.getReverseMatchSubgroups() == null
+                    && exist.getReverseMatchSubgroups() == null) {
+                merged.put(key, item);
+                Item previous = exist;
+                exist = item;
+                item = previous;
+            }
+            List<String> sources = new ArrayList<>(exist.getRssSources());
             for (String source : Optional.ofNullable(item.getRssSources()).orElseGet(List::of)) {
                 if (StrUtil.isNotBlank(source) && !sources.contains(source)) {
                     sources.add(source);
                 }
             }
             exist.setRssSources(sources);
-            if (Boolean.TRUE.equals(item.getMaster())) {
+            if (Boolean.TRUE.equals(item.getMaster()) && !exist.isRevisionV2()) {
                 exist.setMaster(true);
             }
         }
@@ -229,7 +240,9 @@ public class ItemsUtil {
     public static List<Item> getItems(Ani ani, String rssUrl, String subgroupName) {
         // 推断字幕组和自动偏移时还不知道最终集数，不能写入种子记忆。
         List<Item> items = readSource(ani, rssUrl, subgroupName, true);
-        return mergeItems(items, Item::getEpisode);
+        List<Item> result = mergeItems(items, Item::getEpisode);
+        result.sort(Comparator.comparingDouble(Item::getEpisode));
+        return result;
     }
 
     private static List<Item> readSource(Ani ani, String rssUrl, String subgroupName, boolean master) {
@@ -389,7 +402,13 @@ public class ItemsUtil {
         items = items.stream()
                 .filter(item -> {
                     try {
-                        return RenameUtil.rename(ani, item);
+                        if (!RenameUtil.rename(ani, item)) return false;
+                        // 普通 RSS 只比较当前候选；只有反匹配单目标条目才会进一步覆盖选种记忆。
+                        if (!isCollection(item) && (item.getReverseMatchSubgroups() == null || item.getReverseMatchSubgroups().size() == 1)
+                                && RenameUtil.isV2Release(item.getTitle())) {
+                            item.setRevisionV2(true).setReName(RenameUtil.v2FileName(item.getReName()));
+                        }
+                        return true;
                     } catch (Exception e) {
                         log.error("解析rss视频集次出现问题");
                         log.error(e.getMessage(), e);
@@ -421,21 +440,26 @@ public class ItemsUtil {
     }
 
     private static List<Item> deduplicateSource(Ani ani, List<Item> items) {
-        List<Item> ordinary = new ArrayList<>();
+        Map<Double, Item> ordinary = new LinkedHashMap<>();
         List<Item> reverse = new ArrayList<>();
         for (Item item : items) {
-            if (MatchRuleUtil.isReverseHit(ani, item)) reverse.add(item);
-            else ordinary.add(item);
+            if (MatchRuleUtil.isReverseHit(ani, item)) {
+                reverse.add(item);
+                continue;
+            }
+            // 同版本按发布时间保留较新条目，同时间沿用 RSS 原有顺序。
+            ordinary.merge(item.getEpisode(), item, (old, next) -> {
+                if (old.isRevisionV2() != next.isRevisionV2()) return next.isRevisionV2() ? next : old;
+                long oldTime = old.getPubDate() == null ? 0 : old.getPubDate().getTime();
+                long nextTime = next.getPubDate() == null ? 0 : next.getPubDate().getTime();
+                return nextTime >= oldTime ? next : old;
+            });
         }
-        // 普通条目按原发布时间顺序覆盖同集，时间相同也不以哈希或版本号决定胜负。
-        ordinary.sort(Comparator.comparingDouble(Item::getEpisode)
-                .thenComparingLong(it -> it.getPubDate() == null ? 0L : it.getPubDate().getTime()));
-        List<Item> result = CollUtil.distinct(ordinary, item -> item.getEpisode().toString(), true);
-        if (reverse.isEmpty()) return result;
+        if (reverse.isEmpty()) return new ArrayList<>(ordinary.values());
         reverse.sort(Comparator.comparingDouble(Item::getEpisode)
                 .thenComparing(Item::getPubDate, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(Item::getInfoHash));
-        reverse.addAll(result);
+        reverse.addAll(ordinary.values());
         return reverse;
     }
 
