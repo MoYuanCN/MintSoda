@@ -23,81 +23,62 @@ runs:
   using: composite
   steps:
     - name: 安装 JDK 25
-      uses: actions/setup-java@v6
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
       with:
         java-version: '25'
         distribution: temurin
         cache: maven
 
     - name: 缓存前端工具链
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
-        path: |
-          mint-soda-ui/node
-          mint-soda-ui/.tools/pnpm-store
-        key: ${{ runner.os }}-frontend-${{ hashFiles('mint-soda-ui/pom.xml', 'mint-soda-ui/package.json', 'mint-soda-ui/pnpm-lock.yaml') }}
+        path: mint-soda-ui/node
+        key: ${{ runner.os }}-${{ runner.arch }}-node-${{ hashFiles('mint-soda-ui/pom.xml') }}
+
+    - name: 缓存 pnpm 依赖
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: mint-soda-ui/.tools/pnpm-store
+        key: ${{ runner.os }}-${{ runner.arch }}-pnpm-${{ hashFiles('mint-soda-ui/pom.xml') }}-${{ hashFiles('mint-soda-ui/package.json', 'mint-soda-ui/pnpm-lock.yaml') }}
         restore-keys: |
-          ${{ runner.os }}-frontend-
+          ${{ runner.os }}-${{ runner.arch }}-pnpm-${{ hashFiles('mint-soda-ui/pom.xml') }}-
 
     - name: 读取版本
       id: version
       shell: bash
       run: |
-        set -euo pipefail
-        version="$(sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' pom.xml | head -n 1)"
-        if [ -z "$version" ]; then
-          echo "无法读取项目版本" >&2
-          exit 1
-        fi
+        version="$(python3 .github/scripts/project-version.py)"
         echo "version=$version" >> "$GITHUB_OUTPUT"
 
     - name: 打包 JAR 与 EXE
       shell: bash
       run: bash ./package.sh
 
-    - name: 校验产物
+    - name: 校验产物与前端入口
       shell: bash
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
       run: |
         set -euo pipefail
-        target="$GITHUB_WORKSPACE/mint-soda-application/target"
-        jar="$target/MintSoda.jar"
-        exe="$target/MintSoda.exe"
-
-        for artifact in "$jar" "$exe"; do
-          if [ ! -s "$artifact" ]; then
-            echo "缺少构建产物：$(basename "$artifact")" >&2
-            exit 1
-          fi
-        done
-
-        if ! unzip -l "$jar" | grep -q 'BOOT-INF/lib/mint-soda-ui-'; then
-          echo "JAR 未包含前端资源" >&2
-          exit 1
-        fi
-
-        rm -rf "$GITHUB_WORKSPACE/dist"
-        mkdir -p "$GITHUB_WORKSPACE/dist"
-        cp "$jar" "$exe" "$GITHUB_WORKSPACE/dist/"
-
-        cd "$GITHUB_WORKSPACE/dist"
-        sha256sum MintSoda.jar MintSoda.exe | tee sha256.txt
-
+        mkdir -p dist
+        cp mint-soda-application/target/MintSoda.{jar,exe} dist/
         {
-          echo '### 构建产物'
-          echo
-          echo "版本：\`${{ steps.version.outputs.version }}\`"
+          echo "### MintSoda $VERSION"
           echo
           echo '| 文件 | 字节 | sha256 |'
           echo '| --- | --- | --- |'
-          for artifact in MintSoda.jar MintSoda.exe; do
-            echo "| $artifact | $(stat -c %s "$artifact") | \`$(sha256sum "$artifact" | cut -d' ' -f1)\` |"
-          done
+          python3 .github/scripts/verify-artifacts.py --write
         } >> "$GITHUB_STEP_SUMMARY"
+        (cd dist && sha256sum --check --strict sha256.txt)
 
     - name: 上传产物
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: ${{ inputs.artifact-name }}
-        path: dist/
+        path: |
+          dist/MintSoda.jar
+          dist/MintSoda.exe
+          dist/sha256.txt
+        compression-level: 0
         retention-days: ${{ inputs.retention-days }}
         if-no-files-found: error

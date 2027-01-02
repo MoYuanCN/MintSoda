@@ -5,115 +5,80 @@ on:
     types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - 'examples/**'
-      - '.github/ISSUE_TEMPLATE/**'
-      - 'linux/**'
-      - 'README.md'
-      - 'AGENTS.md'
-      - 'LICENSE'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'edited' && 'metadata' || 'source' }}
   cancel-in-progress: true
 
 jobs:
-  workflows:
-    name: 校验工作流
+  verify:
+    name: 校验工作流、提交规范与禁止文件
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      build: ${{ steps.changes.outputs.build }}
+    env:
+      PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      PUSH_BEFORE: ${{ github.event.before }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: actionlint
-        uses: raven-actions/actionlint@v2
+      - name: 校验 PR 标题
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: bash .github/scripts/check-pr-title.sh
+      - name: 检查 Conventional Commits
+        shell: bash
+        run: bash .github/scripts/check-commit-messages.sh
+      - name: 校验禁止文件与凭据
+        shell: bash
+        run: bash .github/scripts/check-forbidden-files.sh
+      - name: 校验工作流
+        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2
         with:
           fail-on-error: true
       - name: 校验脚本语法
         shell: bash
         run: |
           set -euo pipefail
-          for script in .github/scripts/*.sh linux/*.sh; do
+          for script in .github/scripts/*.sh linux/*.sh linux/mintsoda package.sh new_version.sh; do
             bash -n "$script"
           done
-
-  commit-messages:
-    name: 校验提交信息
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: 检查 Conventional Commits
+      - name: 判断是否需要打包
+        id: changes
         shell: bash
         env:
-          PR_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-          PUSH_BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
-        run: bash .github/scripts/check-commit-messages.sh
-
-  security:
-    name: 校验禁止文件与凭据
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: 检查变更文件
-        shell: bash
-        env:
-          PR_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-          PUSH_BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
-        run: bash .github/scripts/check-forbidden-files.sh
-
-  pr-title:
-    name: 校验 PR 标题
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: 检查标题格式
-        shell: bash
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: bash .github/scripts/check-pr-title.sh
+          METADATA_ONLY: ${{ github.event.action == 'edited' && !github.event.changes.base }}
+        run: |
+          set -euo pipefail
+          build=true
+          base="${PR_BASE_SHA:-$PUSH_BEFORE}"
+          if [[ "$METADATA_ONLY" == true ]]; then
+            build=false
+          elif [[ -n "$base" ]] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            if git diff --quiet "$base" HEAD -- . ':!docs' ':!examples' ':!.github/ISSUE_TEMPLATE' ':!linux' ':!README.md' ':!AGENTS.md' ':!LICENSE'; then
+              build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
 
   build:
     name: 构建 JAR 与 EXE
-    needs: [workflows, commit-messages, security]
+    needs: verify
+    if: needs.verify.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: 构建产物
-        id: artifacts
+      - name: 构建并校验产物
         uses: ./.github/actions/build-artifacts
-      - name: 校验产物哈希
-        shell: bash
-        working-directory: dist
-        run: sha256sum --check sha256.txt
-      - name: 输出产物摘要
-        shell: bash
-        run: |
-          set -euo pipefail
-          {
-            echo '### MintSoda 构建完成'
-            echo
-            echo "版本：\`${{ steps.artifacts.outputs.version }}\`"
-            echo
-            echo "产物 \`MintSoda.jar\` 与 \`MintSoda.exe\` 已作为附件上传，保留 7 天。"
-          } >> "$GITHUB_STEP_SUMMARY"
