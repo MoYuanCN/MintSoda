@@ -13,6 +13,7 @@ import java.io.Serializable;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 订阅
@@ -133,6 +134,9 @@ public class Ani implements Serializable {
     /** 反匹配命中字幕组的独立集数偏移，键为字幕组，值为相对订阅偏移的增量。 */
     @Schema(description = "反匹配字幕组集数偏移")
     private Map<String, Integer> reverseMatchSubgroupOffsets;
+
+    @Schema(description = "本订阅停用的反匹配目标字幕组，作用于本地和全局规则")
+    private Set<String> disabledReverseMatchSubgroups;
 
     /**
      * 排除

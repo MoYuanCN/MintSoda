@@ -116,6 +116,7 @@ public class AniService {
      * @param ani 订阅
      */
     public void setAni(Ani ani) {
+        boolean preserveDisabled = ani.getDisabledReverseMatchSubgroups() == null;
         DefaultAniFactory.normalize(ani);
         Optional<Ani> first = AniUtil.ANI_LIST.stream()
                 .filter(it -> !it.getId().equals(ani.getId()))
@@ -170,6 +171,7 @@ public class AniService {
         String[] ignoreProperties = new String[]{"currentEpisodeNumber", "lastDownloadTime"};
         Ani current = first.get();
         synchronized (current) {
+            if (preserveDisabled) ani.setDisabledReverseMatchSubgroups(current.getDisabledReverseMatchSubgroups());
             MatchRuleUtil.mergeAssignments(current, ani);
             BeanUtil.copyProperties(ani, current, ignoreProperties);
         }
@@ -546,6 +548,29 @@ public class AniService {
         });
     }
 
+    /** 设置页只写入所选订阅的反匹配字段，不覆盖同步过程中变化的其他订阅数据。 */
+    public List<ReverseMatchAssignment> setReverseMatch(Ani patch) {
+        Assert.notBlank(patch.getId(), "订阅标识不能为空");
+        Ani current = AniUtil.ANI_LIST.stream().filter(it -> Objects.equals(it.getId(), patch.getId())).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("订阅不存在"));
+        synchronized (current) {
+            if (patch.getReverseMatchSubgroupOffsets() == null) patch.setReverseMatchSubgroupOffsets(current.getReverseMatchSubgroupOffsets());
+            if (patch.getReverseMatchEnabled() == null) patch.setReverseMatchEnabled(current.getReverseMatchEnabled());
+            if (patch.getGlobalReverseMatch() == null) patch.setGlobalReverseMatch(current.getGlobalReverseMatch());
+            patch.setSubgroup(current.getSubgroup());
+            MatchRuleUtil.mergeAssignments(current, patch);
+            current.setReverseMatchEnabled(patch.getReverseMatchEnabled()).setGlobalReverseMatch(patch.getGlobalReverseMatch())
+                    .setReverseMatchSubgroupOffsets(patch.getReverseMatchSubgroupOffsets())
+                    .setReverseMatchAssignments(patch.getReverseMatchAssignments());
+            if (patch.getReverseMatchRules() != null) current.setReverseMatchRules(patch.getReverseMatchRules());
+            if (patch.getDisabledReverseMatchSubgroups() != null) current.setDisabledReverseMatchSubgroups(patch.getDisabledReverseMatchSubgroups());
+            if (patch.getReverseMatchMissBehavior() != null) current.setReverseMatchMissBehavior(patch.getReverseMatchMissBehavior());
+        }
+        AniUtil.sync();
+        pluginHook.fire(PluginManager.SubscriptionEvent.UPDATED, current);
+        return current.getReverseMatchAssignments();
+    }
+
     /** 测试区使用正式的 Java 规则判定，不请求 RSS、不触发插件或写入路由记录。 */
     public List<List<String>> testReverseMatch(ReverseMatchTestDTO request) {
         List<String> titles = request.getTitles();
@@ -564,12 +589,14 @@ public class AniService {
             }
         }
         Ani probe = new Ani().setReverseMatchEnabled(true).setReverseMatchRules(rules)
+                .setDisabledReverseMatchSubgroups(request.getDisabledReverseMatchSubgroups())
                 .setGlobalReverseMatch(request.isIncludeGlobal()).setReverseMatchMissBehavior("SKIP");
         return titles.stream().map(title -> MatchRuleUtil.evaluate(probe, title, "").subgroups()).toList();
     }
 
     public Map<String, Object> previewAni(Ani ani) {
-        // 预览请求可能来自旧订阅或只带部分字段，先补齐默认值，避免过滤与缺集检测出现空指针。
+        // 旧页面提交部分数据时，不能意外启用已经停用的组。
+        boolean preserveDisabled = ani.getDisabledReverseMatchSubgroups() == null;
         DefaultAniFactory.normalize(ani);
         if (StrUtil.isBlank(ani.getUrl())) {
             throw new IllegalArgumentException("RSS 地址不能为空");
@@ -577,7 +604,10 @@ public class AniService {
         boolean reverseEnabled = MatchRuleUtil.isReverseEnabled(ani);
         if (reverseEnabled) {
             AniUtil.ANI_LIST.stream().filter(saved -> Objects.equals(saved.getId(), ani.getId())).findFirst()
-                    .ifPresent(saved -> MatchRuleUtil.mergeAssignments(saved, ani));
+                    .ifPresent(saved -> {
+                        if (preserveDisabled) ani.setDisabledReverseMatchSubgroups(saved.getDisabledReverseMatchSubgroups());
+                        MatchRuleUtil.mergeAssignments(saved, ani);
+                    });
         }
         List<Item> items = ItemsUtil.getItems(ani);
 

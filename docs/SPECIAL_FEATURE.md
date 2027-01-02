@@ -136,10 +136,11 @@
 ### 字幕组标记与路由记录
 
 - 把订阅字幕组填为 `反匹配`（或 `REVERSE_MATCH`）即可进入反匹配模式；该标识只作开关，不写入标签、重命名或保存路径。
-- 命中规则的字幕组按集数和组名记录在 `reverseMatchAssignments`（`episode`、`subgroup`、`infoHash`、`title`、`updatedAt`），刷新结束后持久化。原有记录缺少 `infoHash` 时在下次匹配补齐。同集不同组分别保留，同组同集只选一个种子，重复命中不写盘，超过 500 条时淘汰最旧记录。
+- 命中规则的字幕组按集数和组名记录在 `reverseMatchAssignments`（`episode`、`subgroup`、`subgroupOffset`、`infoHash`、`title`、`updatedAt`），刷新结束后持久化。原有记录缺少 `infoHash` 时在下次匹配补齐。同集不同组分别保留，同组同集只选一个种子，重复命中不写盘，超过 500 条时淘汰最旧记录。
 - `ItemsUtil` 仅将实际命中反匹配并通过过滤的条目交给 `MatchRuleUtil.selectReverseTorrents`。普通条目（包括 `NORMAL` 和 `ALLOW` 未命中回退）沿用普通种子缓存键，按集优先选择 V2，再比较发布时间，不使用反匹配偏移或种子记忆。
 - `MatchRuleUtil.selectReverseTorrents` 在插件过滤、改写、集数和偏移解析后，跨主备 RSS 统一选种，再执行共存模式和文件名去重。对于只命中同一目标字幕组的单集，优先级为已记住的 V2 > 新出现的 V2 > 已记住的普通版 > 其他普通版。首次同版本竞争按主备来源顺序、发布时间降序和标识升序选择。V2 通过发布标题识别，替换原记录的标题、种子标识和时间；普通版不再作为 V2 的本地文件判重依据。同级种子缺失时不自动改选；小合集与已选种子部分冲突时，不重复提交整包。自动推断偏移时不写入种子记忆。
 - `reverseMatchMissBehavior` 可作为全局默认，订阅留空表示跟随全局。
+- `Ani.disabledReverseMatchSubgroups` 是本订阅停用组名集合。先收集命中，再剔除停用组；仅命中停用组直接拒绝，不走未命中放行分支。未设置时默认全部启用。
 - `reverseMatchSubgroupOffsets` 按字幕组设置独立集数偏移，叠加在订阅的 `offset` 之上，只作用于该字幕组的条目；订阅的「反匹配」页列出已命中的字幕组与集数范围。
 
 ## 通知

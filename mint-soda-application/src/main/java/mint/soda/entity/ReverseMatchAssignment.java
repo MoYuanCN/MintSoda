@@ -23,6 +23,9 @@ public class ReverseMatchAssignment implements Serializable {
     @Schema(description = "集数")
     private Double episode;
 
+    @Schema(description = "记录时的字幕组偏移，用于修改偏移后移动种子记忆")
+    private Integer subgroupOffset;
+
     /**
      * 目标字幕组
      */

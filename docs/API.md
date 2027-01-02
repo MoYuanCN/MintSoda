@@ -139,7 +139,8 @@ curl -s -X POST http://127.0.0.1:17789/api/listAni \
 | `/api/refreshAni` | POST | 刷新单条订阅，请求体 `{"id":"..."}` |
 | `/api/updateTotalEpisodeNumber` | POST | 更新总集数；`?force=` |
 | `/api/rssToAni` | POST | 将 RSS 解析为订阅草稿 |
-| `/api/testReverseMatch` | POST | 需登录，提交 `titles`（最多 100 条，每条 1024 字符）、`rules`（最多 500 条 `pattern` + `subgroup`）、`includeGlobal`（可选）。返回与标题顺序对应的字幕组二维数组，未命中为 `[]`；不执行插件或下载 |
+| `/api/setReverseMatch` | POST | 需登录。提交 `id` 及要修改的反匹配字段。`disabledReverseMatchSubgroups` 为本订阅停用的目标组名数组，`[]` 恢复全部；`reverseMatchSubgroupOffsets` 为组名到整数偏移的映射。返回更新后的命中记录，不修改普通订阅字段 |
+| `/api/testReverseMatch` | POST | 需登录，提交 `titles`（最多 100 条，每条 1024 字符）、`rules`（最多 500 条 `pattern` + `subgroup`）、`includeGlobal` 和 `disabledReverseMatchSubgroups`（可选）。返回与标题顺序对应的字幕组二维数组，未命中为 `[]`；不执行插件或下载 |
 | `/api/previewAni` | POST | 预览订阅条目，支持内网 RSS；仅开启反匹配时返回包含所选种子 `infoHash` 的 `reverseMatchAssignments`（预览不写入订阅文件），命中条目带 `reverseMatchSubgroups` 数组，`subgroup` 为实际处理组 |
 | `/api/downloadPath` | POST | 计算订阅的下载位置 |
 | `/api/importAni` | POST | 导入订阅数据 |

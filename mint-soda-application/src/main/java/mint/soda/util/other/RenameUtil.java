@@ -74,7 +74,7 @@ public class RenameUtil {
     public static Boolean rename(Ani ani, Item item) {
         boolean reverseHit = MatchRuleUtil.isReverseHit(ani, item);
         int offset = ObjectUtil.defaultIfNull(ani.getOffset(), 0);
-        if (reverseHit) offset += reverseSubgroupOffset(ani, item.getSubgroup());
+        if (reverseHit) offset = Math.addExact(offset, reverseSubgroupOffset(ani, item.getReverseMatchSubgroups().getFirst()));
         int season = ObjectUtil.defaultIfNull(ani.getSeason(), 1);
         String title = ani.getTitle();
         Boolean ova = Boolean.TRUE.equals(ani.getOva());
@@ -236,7 +236,7 @@ public class RenameUtil {
      * @param subgroup 资源项字幕组
      * @return 该字幕组的额外偏移，未配置时为 0
      */
-    private static int reverseSubgroupOffset(Ani ani, String subgroup) {
+    static int reverseSubgroupOffset(Ani ani, String subgroup) {
         if (StrUtil.isBlank(subgroup) || MatchRuleUtil.isReverseMarker(subgroup)) {
             return 0;
         }

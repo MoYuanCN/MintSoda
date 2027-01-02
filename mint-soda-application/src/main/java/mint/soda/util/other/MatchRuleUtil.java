@@ -60,6 +60,10 @@ public final class MatchRuleUtil {
                 collectTargets(CONFIG.getGlobalReverseMatchRules(), title, subgroupName, targets);
             }
             if (!targets.isEmpty()) {
+                // 命中后才过滤停用组，避免 NORMAL / ALLOW 把已停用的资源重新放行。
+                Set<String> disabled = ani.getDisabledReverseMatchSubgroups();
+                if (disabled != null && !disabled.isEmpty()) targets.removeIf(disabled::contains);
+                if (targets.isEmpty()) return Evaluation.reject(currentSubgroup);
                 return new Evaluation(true, targets.getFirst(), List.copyOf(targets));
             }
 
@@ -164,12 +168,22 @@ public final class MatchRuleUtil {
 
     private record AssignmentKey(double episode, String subgroup) {}
 
-    private static LinkedHashMap<AssignmentKey, ReverseMatchAssignment> assignmentIndex(Ani ani) {
+    private static LinkedHashMap<AssignmentKey, ReverseMatchAssignment> assignmentIndex(Ani ani, Ani offsets, Ani legacy) {
         LinkedHashMap<AssignmentKey, ReverseMatchAssignment> records = new LinkedHashMap<>();
         if (ani.getReverseMatchAssignments() != null) {
             for (ReverseMatchAssignment record : ani.getReverseMatchAssignments()) {
                 if (record == null || record.getEpisode() == null || StrUtil.isBlank(record.getSubgroup())) continue;
-                records.put(new AssignmentKey(record.getEpisode(), record.getSubgroup().trim()), record);
+                String group = record.getSubgroup().trim();
+                int current = RenameUtil.reverseSubgroupOffset(offsets, group);
+                int original = record.getSubgroupOffset() == null
+                        ? RenameUtil.reverseSubgroupOffset(legacy, group) : record.getSubgroupOffset();
+                double episode = record.getEpisode() - original + current;
+                // 重新建立索引而不是原地修改，避免偏移 +1 时覆盖相邻集的记忆。
+                if (original != current || record.getSubgroupOffset() == null) {
+                    record = new ReverseMatchAssignment().setEpisode(episode).setSubgroup(group).setSubgroupOffset(current)
+                            .setTitle(record.getTitle()).setInfoHash(record.getInfoHash()).setUpdatedAt(record.getUpdatedAt());
+                }
+                records.put(new AssignmentKey(episode, group), record);
             }
         }
         return records;
@@ -179,11 +193,11 @@ public final class MatchRuleUtil {
     public static void mergeAssignments(Ani saved, Ani draft) {
         if (!isReverseEnabled(draft)) {
             // 关闭反匹配时只保留旧记录，不让普通预览或编辑更新选种。
-            draft.setReverseMatchAssignments(saved.getReverseMatchAssignments());
+            draft.setReverseMatchAssignments(saved.getReverseMatchAssignments() == null ? List.of() : saved.getReverseMatchAssignments());
             return;
         }
-        var records = assignmentIndex(saved);
-        assignmentIndex(draft).forEach((key, value) -> {
+        var records = assignmentIndex(saved, draft, saved);
+        assignmentIndex(draft, draft, saved).forEach((key, value) -> {
             ReverseMatchAssignment current = records.get(key);
             if (current == null || current.getInfoHash() == null) {
                 records.put(key, value);
@@ -215,14 +229,15 @@ public final class MatchRuleUtil {
         return false;
     }
 
-    private static void remember(LinkedHashMap<AssignmentKey, ReverseMatchAssignment> records,
+    private static void remember(Ani ani, LinkedHashMap<AssignmentKey, ReverseMatchAssignment> records,
                                  AssignmentKey key, Item item, long now) {
         records.putLast(key, new ReverseMatchAssignment().setEpisode(key.episode()).setSubgroup(key.subgroup())
+                .setSubgroupOffset(RenameUtil.reverseSubgroupOffset(ani, key.subgroup()))
                 .setInfoHash(item.getInfoHash()).setTitle(StrUtil.nullToEmpty(item.getTitle())).setUpdatedAt(now));
     }
 
     /** 先跨主备源选出单目标修正版，再应用普通版记忆，避免先遍历到的旧版锁住这一集。 */
-    private static Map<AssignmentKey, Item> preferV2(List<Item> candidates,
+    private static Map<AssignmentKey, Item> preferV2(Ani ani, List<Item> candidates,
                                                       LinkedHashMap<AssignmentKey, ReverseMatchAssignment> records,
                                                       long now) {
         Map<AssignmentKey, Item> winners = new LinkedHashMap<>();
@@ -237,7 +252,7 @@ public final class MatchRuleUtil {
                 // 已选的 V2 优先于其他同级修正版，即使暂时不在源中也不降级。
                 if (!item.getInfoHash().equalsIgnoreCase(saved.getInfoHash())) continue;
             } else {
-                remember(records, key, item, now);
+                remember(ani, records, key, item, now);
             }
             winners.put(key, item);
         }
@@ -250,12 +265,12 @@ public final class MatchRuleUtil {
         if (candidates.stream().anyMatch(item -> !isReverseHit(ani, item))) {
             throw new IllegalArgumentException("反匹配选种只接受命中反匹配的条目");
         }
-        LinkedHashMap<AssignmentKey, ReverseMatchAssignment> records = assignmentIndex(ani);
+        LinkedHashMap<AssignmentKey, ReverseMatchAssignment> records = assignmentIndex(ani, ani, ani);
         Map<AssignmentKey, Set<String>> sources = new LinkedHashMap<>();
         Set<AssignmentKey> selectedKeys = new HashSet<>();
         List<Item> selected = new ArrayList<>();
         long now = System.currentTimeMillis();
-        Map<AssignmentKey, Item> corrections = preferV2(candidates, records, now);
+        Map<AssignmentKey, Item> corrections = preferV2(ani, candidates, records, now);
         for (Item item : candidates) {
             List<String> targets = item.getReverseMatchSubgroups();
             String hash = item.getInfoHash();
@@ -276,7 +291,7 @@ public final class MatchRuleUtil {
                     AssignmentKey key = new AssignmentKey(episode, group);
                     ReverseMatchAssignment saved = records.get(key);
                     if (saved != null && StrUtil.isNotBlank(saved.getInfoHash())) continue;
-                    remember(records, key, item, now);
+                    remember(ani, records, key, item, now);
                 }
             }
             selected.add(item.setReverseMatchSubgroups(List.copyOf(groups)));

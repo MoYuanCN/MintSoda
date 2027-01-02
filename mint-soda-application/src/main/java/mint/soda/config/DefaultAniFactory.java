@@ -9,6 +9,7 @@ import wushuo.tmdb.api.entity.Tmdb;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -71,6 +72,7 @@ public class DefaultAniFactory {
         if (ani.getNotDownload() == null) ani.setNotDownload(new ArrayList<>());
         if (ani.getCustomTags() == null) ani.setCustomTags(new ArrayList<>());
         if (ani.getCustomPriorityKeywords() == null) ani.setCustomPriorityKeywords(new ArrayList<>());
+        if (ani.getDisabledReverseMatchSubgroups() == null) ani.setDisabledReverseMatchSubgroups(new LinkedHashSet<>());
         if (ani.getReverseMatchRules() == null) ani.setReverseMatchRules(new ArrayList<>());
         if (ani.getReverseMatchAssignments() == null) ani.setReverseMatchAssignments(new ArrayList<>());
         if (ani.getReverseMatchSubgroupOffsets() == null) ani.setReverseMatchSubgroupOffsets(new LinkedHashMap<>());
@@ -107,6 +109,7 @@ public class DefaultAniFactory {
                 .setReverseMatchRules(new ArrayList<>())
                 .setReverseMatchAssignments(new ArrayList<>())
                 .setReverseMatchSubgroupOffsets(new LinkedHashMap<>())
+                .setDisabledReverseMatchSubgroups(new LinkedHashSet<>())
                 // 留空表示跟随设置中的全局默认，避免新建订阅时固化旧默认值。
                 .setReverseMatchMissBehavior("")
                 .setExclude(List.of("720[Pp]", "特别篇"))

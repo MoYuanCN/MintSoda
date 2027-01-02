@@ -5,6 +5,7 @@ import mint.soda.commons.ExceptionUtils;
 import mint.soda.entity.Ani;
 import mint.soda.entity.ListAni;
 import mint.soda.entity.RssStatus;
+import mint.soda.entity.ReverseMatchAssignment;
 import mint.soda.entity.dto.GlobalRuleSyncDTO;
 import mint.soda.entity.dto.IdDTO;
 import mint.soda.entity.dto.ImportAniDataDTO;
@@ -56,6 +57,13 @@ public class AniController extends BaseController {
     public Result<Void> deleteAni(@RequestBody List<String> ids, @RequestParam("deleteFiles") Boolean deleteFiles) {
         aniService.deleteAni(ids, deleteFiles);
         return Result.success("删除订阅成功");
+    }
+
+    @Auth
+    @Operation(summary = "仅修改指定订阅的反匹配规则、字幕组状态及偏移")
+    @PostMapping("/setReverseMatch")
+    public Result<List<ReverseMatchAssignment>> setReverseMatch(@RequestBody Ani patch) {
+        return Result.success(aniService.setReverseMatch(patch)).setMessage("反匹配规则已保存");
     }
 
     @Auth

@@ -166,6 +166,7 @@ public class AniUtil {
     }
 
     private static void normalizeReverseRules(Ani ani) {
+        if (ani.getDisabledReverseMatchSubgroups() == null) ani.setDisabledReverseMatchSubgroups(new LinkedHashSet<>());
         if (ani.getReverseMatchRules() == null) ani.setReverseMatchRules(new ArrayList<>());
         if (ani.getReverseMatchSubgroupOffsets() == null) {
             ani.setReverseMatchSubgroupOffsets(new java.util.LinkedHashMap<>());
