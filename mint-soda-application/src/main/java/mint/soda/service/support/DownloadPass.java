@@ -1,11 +1,15 @@
 package mint.soda.service.support;
 
 import mint.soda.commons.FileUtils;
+import mint.soda.enums.StringEnum;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 单轮刷新内的临时缓存。
@@ -18,6 +22,8 @@ import java.util.Map;
 public final class DownloadPass {
 
     private static final ThreadLocal<Cache> CURRENT = new ThreadLocal<>();
+    private static final Pattern EPISODE = Pattern.compile(StringEnum.SEASON_REG);
+    private record DirectorySeason(String path, Integer season) {}
 
     private DownloadPass() {
     }
@@ -27,6 +33,7 @@ public final class DownloadPass {
      */
     private static final class Cache {
         private final Map<String, List<File>> dirFiles = new HashMap<>();
+        private final Map<DirectorySeason, Map<Double, List<String>>> episodes = new HashMap<>();
         private final Map<String, String> downloadPaths = new HashMap<>();
     }
 
@@ -65,6 +72,36 @@ public final class DownloadPass {
         return cache.dirFiles.computeIfAbsent(path, FileUtils::listFileList);
     }
 
+    public static Double parseSeasonEpisode(Integer season, String filename) {
+        Matcher matcher = EPISODE.matcher(filename);
+        if (!matcher.find()) return null;
+        try {
+            if (season != null && season != Integer.parseInt(matcher.group(1))) return null;
+            return Double.parseDouble(matcher.group(2));
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    /** 同一目录、季度在本轮只解析一次；按集保留文件名，供字幕组与修正版进一步判重。 */
+    public static Map<Double, List<String>> episodeFiles(String path, Integer season) {
+        Cache cache = CURRENT.get();
+        DirectorySeason key = new DirectorySeason(path, season);
+        if (cache != null) return cache.episodes.computeIfAbsent(key, DownloadPass::indexEpisodes);
+        return indexEpisodes(key);
+    }
+
+    private static Map<Double, List<String>> indexEpisodes(DirectorySeason key) {
+        Map<Double, List<String>> result = new HashMap<>();
+        for (File file : listFiles(key.path())) {
+            String name = file.getName();
+            if (!FileUtils.isVideoFormat(name)) continue;
+            Double episode = parseSeasonEpisode(key.season(), name);
+            if (episode != null) result.computeIfAbsent(episode, ignored -> new ArrayList<>()).add(name);
+        }
+        return result;
+    }
+
     /**
      * 删除文件后使目录缓存失效，避免同一轮内继续使用过期列表。
      *
@@ -74,6 +111,7 @@ public final class DownloadPass {
         Cache cache = CURRENT.get();
         if (cache != null) {
             cache.dirFiles.remove(path);
+            cache.episodes.keySet().removeIf(key -> key.path().equals(path));
         }
     }
 
