@@ -69,7 +69,7 @@ public class ItemsUtil {
         boolean standbyRss = Boolean.TRUE.equals(CONFIG.getStandbyRss());
         for (Ani ani : aniList) {
             if (StrUtil.isNotBlank(ani.getUrl())) {
-                urls.add(ani.getUrl());
+                urls.add(StrUtil.trim(ani.getUrl()));
             }
             if (!standbyRss) {
                 continue;
@@ -79,6 +79,7 @@ public class ItemsUtil {
                     .stream()
                     .map(StandbyRss::getUrl)
                     .filter(StrUtil::isNotBlank)
+                    .map(StrUtil::trim)
                     .forEach(urls::add);
         }
 
@@ -589,20 +590,21 @@ public class ItemsUtil {
         Integer season = ani.getSeason();
         String id = ani.getId();
 
-        Ani summary = NotificationStatusUtil.summary(ani, items);
+        Ani summary = null;
         ArrayList<String> sList = new ArrayList<>();
 
         for (Integer ep : list) {
-            String episodeLabel = StrFormatter.format("S{}E{}", String.format("%02d", season), String.format("%02d", ep));
-            String key = StrFormatter.format("omit:{}:ep-{}", id, ep);
+            String key = StrFormatter.format("omit:{}:s{}:ep-{}", id, season, ep);
             if (CacheUtils.containsKey(key)) {
                 // 一天内已经提醒过了
                 continue;
             }
+            if (summary == null) summary = NotificationStatusUtil.summary(ani, items);
+            String episodeLabel = String.format("S%02dE%02d", season, ep);
             String s = NotificationStatusUtil.text(NotificationStatusEnum.OMIT, summary, episodeLabel, "");
             log.info(s);
             // 缓存一天 不重复发送
-            CacheUtils.put(key, s, TimeUnit.DAYS.toMillis(1));
+            CacheUtils.put(key, Boolean.TRUE, TimeUnit.DAYS.toMillis(1));
             sList.add(s);
         }
 

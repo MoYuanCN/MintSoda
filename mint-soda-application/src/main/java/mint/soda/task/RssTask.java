@@ -75,19 +75,21 @@ public class RssTask implements BaseTask {
     }
 
     public static void download(List<Ani> aniList) {
+        List<Ani> list = aniList.stream()
+                .filter(ani -> Boolean.TRUE.equals(ani.getEnable()))
+                .toList();
+        RSS_STATUS.setTotal(list.size());
+        if (list.isEmpty()) return;
+
         DownloadService downloadService = SpringUtil.getBean(DownloadService.class);
         if (!TorrentUtil.login()) {
             return;
         }
         ItemsUtil.beginRssBatch();
-        TorrentUtil.beginPass();
-        DownloadService.beginPass();
-        AniUtil.beginDeferredSync();
         try {
-            List<Ani> list = aniList.stream()
-                    .filter(ani -> Boolean.TRUE.equals(ani.getEnable()))
-                    .toList();
-            RSS_STATUS.setTotal(list.size());
+            TorrentUtil.beginPass();
+            DownloadService.beginPass();
+            AniUtil.beginDeferredSync();
             // 只为启用的订阅并发预取 RSS，后续逐个订阅只做本地解析，避免串行等待。
             Integer concurrency = ConfigUtil.CONFIG.getRssConcurrency();
             ItemsUtil.prefetchRss(list,
@@ -117,10 +119,14 @@ public class RssTask implements BaseTask {
                 RSS_STATUS.setCompleted(++count);
             }
         } finally {
-            AniUtil.endDeferredSync();
-            DownloadService.endPass();
-            TorrentUtil.endPass();
-            ItemsUtil.endRssBatch();
+            try {
+                AniUtil.endDeferredSync();
+            } finally {
+                // 下载器初始化或订阅写盘失败也必须释放轮次，避免预览继续命中过期响应。
+                DownloadService.endPass();
+                TorrentUtil.endPass();
+                ItemsUtil.endRssBatch();
+            }
         }
     }
 
