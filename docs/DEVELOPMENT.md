@@ -145,7 +145,7 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 - 用户未要求测试时不要主动新增测试；需要验证时优先选择可离线覆盖的点：模板渲染、匹配优先级、插件权限解析。
 - 提交前至少运行 `mvn -B package -DskipTests --file pom.xml`；改动了前端则先执行一次 `pnpm build`。
 - 提交信息可以用仓库脚本自查：`bash .github/scripts/check-commit-messages.sh`；启用本地钩子后每次提交都会自动检查，见[贡献指南 · 分支与提交](CONTRIBUTING.md#分支与提交)。
-- 改动工作流时用 `actionlint` 校验 `.github/workflows/*.yml` 与 `.github/actions/*/action.yml`。
+- 改动工作流时用 `actionlint` 校验 `.github/workflows/*.yml`。复合 Action 不是工作流，应将 `.github/actions/*/action.yml` 的输入、步骤、输出映射到临时工作流后交给 `actionlint`，另用 `bash -n` 检查内嵌脚本。
 
 ## 匹配规则维护
 
@@ -159,13 +159,13 @@ Linux 安装脚本使用 Java 直接运行 JAR，并将服务配置目录指向�
 | `release.yml` | 手动 | 构建产物、校验哈希与标签唯一性，创建 GitHub Release |
 | `delete-old-releases.yml` | 手动 | 按保留数量清理旧 Release，可先试运行 |
 
-- CI 的 `build` 任务依赖 `workflows`、`commit-messages` 与 `security` 通过后才执行，避免格式、工作流或凭据检查失败时浪费构建时间；仅修改文档、示例插件、Issue 模板、安装脚本或说明文件时，推送到 `main` 不触发 CI（PR 仍会全量校验）。
-- `security` 任务通过 `.github/scripts/check-forbidden-files.sh` 检查变更文件中的真实配置、备份、日志、本机工具目录与常见凭据模式。
-- `build` 任务与发布共用 `.github/actions/build-artifacts`，一次构建同时产出 `MintSoda.jar`、`MintSoda.exe` 与 `sha256.txt`，校验 JAR 内包含前端资源与产物哈希后作为工作流附件上传（默认保留 7 天）。前端工具链缓存键包含 `mint-soda-ui/package.json`，依赖升级时缓存自动失效。
-- 发布工作流先执行 `prepare` 任务校验标签格式与标签唯一性，校验通过后才开始构建，标签冲突时不会浪费时间；构建完成后由 `release` 任务核验 `sha256.txt` 并发布。标签默认由 `pom.xml` 的版本生成（`v` 前缀），也可在手动触发时指定符合格式的标签，例如带 `-rc.1` 后缀的预发布版本。
+- CI 的 `verify` 任务只完整检出一次，依次校验 PR 标题、提交、禁止文件、工作流和脚本。仅编辑 PR 描述或标题、仅修改文档、示例、Issue 模板、Linux 安装脚本等仍执行检查，但跳过打包；手动运行始终打包。
+- `.github/scripts/check-forbidden-files.sh` 逐提交检查真实配置、备份、日志、本机工具目录与常见凭据模式。第三方 Action 固定到完整提交 SHA，更新时核对来源和版本。
+- CI 和发布共用 `.github/actions/build-artifacts`，按平台、架构和工具链 POM 缓存 Node/pnpm，依赖仓库另外按 `package.json` 和锁文件缓存。`.github/scripts/project-version.py` 只读取根项目版本；`.github/scripts/verify-artifacts.py --write` 校验 EXE 文件头、JAR 内嵌前端模块的入口并生成哈希。上传前再次校验清单，附件仅含两个产物和清单，默认保留 7 天。
+- 发布工作流在只读的 `build` 任务先校验标签格式和唯一性，通过后构建。标签默认由 `pom.xml` 版本加 `v` 生成，也可指定符合格式的预发布标签。`release` 任务不检出项目代码，先核对清单自身摘要，再复核两个产物。发布指向本次构建的提交，不覆盖同名附件。
 - Release 附加 `MintSoda.jar`、`MintSoda.exe` 与 `sha256.txt`，说明由 GitHub 按 `.github/release.yml` 的分类规则自动生成。程序检查更新时读取 Release 资产的 `digest`（缺失则跳过更新），因此不要手工替换已发布资产。
 - 工作流权限按实际操作设置最小范围：工作流默认 `contents: read`，仅发布与清理任务所在 job 授予 `contents: write`。
-- 清理旧版本工作流先校验 `keep-count` 为正整数，`dry-run` 为真时只列出待删除项；同一时间只运行一个清理任务。
+- 清理旧版本工作流先校验 `keep-count` 为正整数，默认 `dry-run=true`，仅列出待删除项；发布与清理共用并发组，避免同时修改 Release。
 - 变更 Maven profile 或构建工具版本时，确认 JAR 与 EXE 都仍包含前端资源；不要恢复 Docker 镜像或 macOS 打包步骤。
 
 ## 延伸阅读

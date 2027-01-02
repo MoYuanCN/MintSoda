@@ -104,7 +104,7 @@ bash ./package.sh                            # JAR + Windows EXE
 3. 推送后在 `ci.yml` 中确认提交信息、PR 标题与构建全部通过。
 4. 手动触发 `release.yml`：标签默认取 `pom.xml` 的版本并加 `v` 前缀，标签已存在会失败，需要先提升版本号。
 5. Release 附加 `MintSoda.jar` 与 `MintSoda.exe`，说明由 GitHub 按 `.github/release.yml` 的分类自动生成；仓库中不维护独立的更新说明文件。
-6. 旧 Release 由 `delete-old-releases.yml` 手动清理，可先以试运行确认删除范围。
+6. 旧 Release 由 `delete-old-releases.yml` 手动清理，默认试运行，确认删除范围后再关闭试运行。
 
 ## 安全问题
 

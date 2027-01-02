@@ -11,13 +11,13 @@ on:
         description: 只列出将删除的版本，不实际删除
         required: false
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: delete-old-releases
+  group: mint-soda-releases
   cancel-in-progress: false
 
 jobs:
@@ -37,7 +37,7 @@ jobs:
             echo "keep-count 必须为正整数：$KEEP_COUNT" >&2
             exit 1
           fi
-      - uses: Nats-ji/delete-old-releases@v1
+      - uses: Nats-ji/delete-old-releases@d247c0e597d4507f7bbba8e75fdba710e6821b43 # v1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           remove-tags: true
